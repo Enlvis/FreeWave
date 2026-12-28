@@ -70,17 +70,17 @@ private fun NowPlaying(player:Player,nav:Nav,song:Track) = BoxWithConstraints(Mo
 private fun SideBySide(player:Player,nav:Nav,song:Track) {
     Layers(under={
         Mood(player,song,Modifier.fillMaxSize())
-        Row(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal+WindowInsetsSides.Top)).padding(top=52.dp)) {
+        Row(Modifier.fillMaxSize().windowInsetsPadding(safeArea.only(WindowInsetsSides.Horizontal+WindowInsetsSides.Top)).padding(top=52.dp)) {
             Spacer(Modifier.weight(.46f))
             AnimatedContent(nav.view==View.Queue,Modifier.weight(.54f).fillMaxHeight(),transitionSpec={ fadeIn(tween(260)) togetherWith fadeOut(tween(160)) }) { queue ->
                 Column(Modifier.fillMaxSize().padding(start=26.dp,end=44.dp)) { if(queue) Queue(player) else Lyrics(player,song) }
             }
         }
     }) {
-        Box(Modifier.align(Alignment.TopCenter).statusBarsPadding().size(120.dp,44.dp).press { nav.player=false }.semantics { contentDescription="Zamknij odtwarzacz" },contentAlignment=Alignment.Center) {
+        Box(Modifier.align(Alignment.TopCenter).windowInsetsPadding(safeArea.only(WindowInsetsSides.Top)).size(120.dp,44.dp).press { nav.player=false }.semantics { contentDescription=t("Zamknij odtwarzacz") },contentAlignment=Alignment.Center) {
             Box(Modifier.size(40.dp,5.dp).clip(CircleShape).background(Color.White.copy(.75f)))
         }
-        Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(.46f).fillMaxHeight().safeDrawingPadding().padding(start=44.dp,top=48.dp,bottom=8.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+        Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(.46f).fillMaxHeight().windowInsetsPadding(safeArea).padding(start=44.dp,top=48.dp,bottom=8.dp),horizontalAlignment=Alignment.CenterHorizontally) {
             Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
                 val size by animateFloatAsState(if(player.playing) 1f else .9f,spring(.7f,260f))
                 Cover(player,song,Modifier.aspectRatio(1f).graphicsLayer { scaleX=size; scaleY=size }.shadow(34.dp,RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp)))
@@ -109,15 +109,15 @@ private fun Stacked(player:Player,nav:Nav,song:Track) {
             })
         }
         AnimatedContent(nav.view,Modifier.fillMaxSize(),transitionSpec={ fadeIn(tween(260)) togetherWith fadeOut(tween(160)) }) { view ->
-            if(view!=View.Cover) Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal+WindowInsetsSides.Top)).padding(top=34.dp),contentAlignment=Alignment.TopCenter) {
+            if(view!=View.Cover) Box(Modifier.fillMaxSize().windowInsetsPadding(safeArea.only(WindowInsetsSides.Horizontal+WindowInsetsSides.Top)).padding(top=34.dp),contentAlignment=Alignment.TopCenter) {
                 Column(Modifier.widthIn(max=560.dp).fillMaxSize().padding(horizontal=28.dp)) { if(view==View.Lyrics) Lyrics(player,song) else Queue(player) }
             }
         }
     }) {
-        Column(Modifier.align(Alignment.TopCenter).widthIn(max=560.dp).fillMaxSize().safeDrawingPadding(),horizontalAlignment=Alignment.CenterHorizontally) {
-            Column(Modifier.fillMaxWidth().press(label="Zamknij odtwarzacz") { nav.player=false }.semantics { contentDescription="Zamknij odtwarzacz" }.heightIn(min=44.dp).padding(top=12.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+        Column(Modifier.align(Alignment.TopCenter).widthIn(max=560.dp).fillMaxSize().windowInsetsPadding(safeArea),horizontalAlignment=Alignment.CenterHorizontally) {
+            Column(Modifier.fillMaxWidth().press(label=t("Zamknij odtwarzacz")) { nav.player=false }.semantics { contentDescription=t("Zamknij odtwarzacz") }.heightIn(min=44.dp).padding(top=12.dp),horizontalAlignment=Alignment.CenterHorizontally) {
                 Box(Modifier.size(40.dp,5.dp).clip(CircleShape).background(Color.White.copy(.75f)))
-                val from=if(player.output.isNotEmpty()) "Gra na: ${player.output}" else player.source.ifEmpty { song.album }.let { if(it.isEmpty()) "" else "Gra z: $it" }
+                val from=if(player.output.isNotEmpty()) t("Gra na:")+" ${player.output}" else player.source.ifEmpty { song.album }.let { if(it.isEmpty()) "" else t("Gra z:")+" $it" }
                 if(from.isNotEmpty() && nav.view==View.Cover) Text(from,Modifier.padding(top=8.dp,start=40.dp,end=40.dp),fontSize=13.sp,lineHeight=17.sp,fontWeight=FontWeight.SemiBold,color=Color.White,maxLines=1,overflow=TextOverflow.Ellipsis)
             }
             AnimatedContent(nav.view,Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.BottomCenter,transitionSpec={ fadeIn(tween(260)) togetherWith fadeOut(tween(160)) }) { view ->
@@ -144,31 +144,31 @@ private fun Controls(player:Player,nav:Nav,song:Track) {
 private fun Transport(player:Player,nav:Nav,side:Boolean) {
     Column {
         Row(Modifier.fillMaxWidth().padding(top=if(side) 2.dp else 18.dp,bottom=if(side) 4.dp else 20.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
-            IconTap(Glyph.rewind,"Poprzedni",Modifier.size(84.dp),56.dp,Color.White,player::previous)
+            IconTap(Glyph.rewind,t("Poprzedni"),Modifier.size(84.dp),56.dp,Color.White,player::previous)
             PlayTap(player,Modifier.size(84.dp),58.dp)
-            IconTap(Glyph.forward,"Następny",Modifier.size(84.dp),56.dp,Color.White,player::next)
+            IconTap(Glyph.forward,t("Następny"),Modifier.size(84.dp),56.dp,Color.White,player::next)
         }
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             Icon(Glyph.quiet,null,Modifier.size(19.dp),tint=Color.White)
-            Bar(player.volume,"Głośność",Modifier.weight(1f).padding(horizontal=12.dp),change=player::gain)
+            Bar(player.volume,t("Głośność"),Modifier.weight(1f).padding(horizontal=12.dp),change=player::gain)
             Icon(Glyph.loud,null,Modifier.size(21.dp),tint=Color.White)
         }
         Row(Modifier.fillMaxWidth().padding(top=10.dp,bottom=if(side) 10.dp else 22.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
-            IconTap(Glyph.lyrics,"Tekst utworu",Modifier.size(50.dp),27.dp,if(side && nav.view!=View.Queue) Tone.accentSoft else Color.White) { nav.view=View.Lyrics }
+            IconTap(Glyph.lyrics,t("Tekst utworu"),Modifier.size(50.dp),27.dp,if(side && nav.view!=View.Queue) Tone.accentSoft else Color.White) { nav.view=View.Lyrics }
             Row(Modifier.glass(CircleShape,4.dp,Tone.frost),verticalAlignment=Alignment.CenterVertically) {
-                Mode(Glyph.shuffle,if(player.shuffled) "Wyłącz losowanie" else "Losowo",player.shuffled) { player.shuffle() }
+                Mode(Glyph.shuffle,if(player.shuffled) t("Wyłącz losowanie") else t("Losowo"),player.shuffled) { player.shuffle() }
                 Box(Modifier.size(1.dp,26.dp).background(Color.White.copy(.22f)))
                 if(player.audio.outputs!=null) {
-                    Mode(Glyph.tv,if(player.output.isEmpty()) "Odtwarzaj na telewizorze" else "Gra na: ${player.output}",player.output.isNotEmpty()) { player.audio.outputs?.let { if(it.system) it.open() else nav.casting=true } }
+                    Mode(Glyph.tv,if(player.output.isEmpty()) t("Odtwarzaj na telewizorze") else t("Gra na:")+" ${player.output}",player.output.isNotEmpty()) { player.audio.outputs?.let { if(it.system) it.open() else nav.casting=true } }
                     Box(Modifier.size(1.dp,26.dp).background(Color.White.copy(.22f)))
                 }
                 Mode(if(player.loop==Loop.One) Glyph.repeatOne else Glyph.repeat,loopLabel(player),player.loop!=Loop.Off,player::cycle)
             }
-            IconTap(Glyph.queue,"Kolejka",Modifier.size(50.dp),27.dp,if(side && nav.view==View.Queue) Tone.accentSoft else Color.White) { nav.view=View.Queue }
+            IconTap(Glyph.queue,t("Kolejka"),Modifier.size(50.dp),27.dp,if(side && nav.view==View.Queue) Tone.accentSoft else Color.White) { nav.view=View.Queue }
         }
     }
 }
-internal fun loopLabel(player:Player)=when(player.loop) { Loop.Off -> "Powtarzaj kolejkę"; Loop.All -> "Powtarzaj utwór"; Loop.One -> "Wyłącz powtarzanie" }
+internal fun loopLabel(player:Player)=when(player.loop) { Loop.Off -> t("Powtarzaj kolejkę"); Loop.All -> t("Powtarzaj utwór"); Loop.One -> t("Wyłącz powtarzanie") }
 
 @Composable
 private fun Mode(icon:ImageVector,label:String,on:Boolean,action:()->Unit) {
@@ -183,7 +183,7 @@ private fun Teaser(player:Player,song:Track,modifier:Modifier,open:()->Unit) {
     val source=player.lyrics[song.url].orEmpty()
     val lines=remember(source) { verses(source) }
     val line=lines.lastOrNull { it.seconds!=null && it.seconds<=player.time+.15 } ?: return
-    Row(modifier.fillMaxWidth().press(label="Pokaż tekst",action=open),verticalAlignment=Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().press(label=t("Pokaż tekst"),action=open),verticalAlignment=Alignment.CenterVertically) {
         Icon(Glyph.note,null,Modifier.size(19.dp),tint=Color.White)
         AnimatedContent(line.words,Modifier.weight(1f,false).padding(start=9.dp,end=3.dp),transitionSpec={ fadeIn(tween(220)) togetherWith fadeOut(tween(140)) }) {
             Text(it,color=soft,fontSize=16.sp,lineHeight=21.sp,fontWeight=FontWeight.Medium,maxLines=1,overflow=TextOverflow.Ellipsis)
@@ -198,16 +198,16 @@ private fun ControlCard(player:Player,nav:Nav,song:Track,view:View) {
     val shape=RoundedCornerShape(32.dp)
     Column(Modifier.padding(horizontal=14.dp).padding(top=8.dp,bottom=26.dp).fillMaxWidth().glass(shape,16.dp,Tone.frost).padding(horizontal=18.dp).padding(top=18.dp,bottom=12.dp),horizontalAlignment=Alignment.CenterHorizontally) {
         Text(song.name,fontSize=17.sp,lineHeight=22.sp,fontWeight=FontWeight.Bold,color=Color.White,maxLines=1,overflow=TextOverflow.Ellipsis)
-        Text(player.problem.ifEmpty { song.artist.ifEmpty { "Nieznany artysta" } },fontSize=16.sp,lineHeight=21.sp,color=soft,maxLines=1,overflow=TextOverflow.Ellipsis)
+        Text(player.problem.ifEmpty { song.artist.ifEmpty { t("Nieznany artysta") } },fontSize=16.sp,lineHeight=21.sp,color=soft,maxLines=1,overflow=TextOverflow.Ellipsis)
         Progress(player,Modifier.padding(top=2.dp),true)
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
             val liked=player.liked(song)
-            IconTap(if(liked) Glyph.heartFull else Glyph.heart,if(liked) "Usuń z ulubionych" else "Dodaj do ulubionych",Modifier.size(48.dp),25.dp,if(liked) Tone.accentSoft else Color.White) { player.like(song) }
-            IconTap(Glyph.rewind,"Poprzedni",Modifier.size(60.dp),40.dp,Color.White,player::previous)
+            IconTap(if(liked) Glyph.heartFull else Glyph.heart,if(liked) t("Usuń z ulubionych") else t("Dodaj do ulubionych"),Modifier.size(48.dp),25.dp,if(liked) Tone.accentSoft else Color.White) { player.like(song) }
+            IconTap(Glyph.rewind,t("Poprzedni"),Modifier.size(60.dp),40.dp,Color.White,player::previous)
             PlayTap(player,Modifier.size(60.dp),42.dp)
-            IconTap(Glyph.forward,"Następny",Modifier.size(60.dp),40.dp,Color.White,player::next)
+            IconTap(Glyph.forward,t("Następny"),Modifier.size(60.dp),40.dp,Color.White,player::next)
             Box(Modifier.size(48.dp).press { nav.view=View.Cover }.padding(4.dp).clip(RoundedCornerShape(12.dp)).background(Color.White),contentAlignment=Alignment.Center) {
-                Icon(if(view==View.Lyrics) Glyph.lyrics else Glyph.queue,if(view==View.Lyrics) "Ukryj tekst" else "Ukryj kolejkę",Modifier.size(24.dp),tint=Tone.base)
+                Icon(if(view==View.Lyrics) Glyph.lyrics else Glyph.queue,if(view==View.Lyrics) t("Ukryj tekst") else t("Ukryj kolejkę"),Modifier.size(24.dp),tint=Tone.base)
             }
         }
     }
@@ -218,13 +218,13 @@ private fun Title(player:Player,nav:Nav,song:Track) {
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end=12.dp)) {
             Text(song.name,Modifier.semantics { heading() },fontSize=23.sp,lineHeight=28.sp,fontWeight=FontWeight.Bold,letterSpacing=(-.5).sp,color=Color.White,maxLines=1,overflow=TextOverflow.Ellipsis)
-            Text(player.problem.ifEmpty { song.artist.ifEmpty { "Nieznany artysta" } },fontSize=20.sp,lineHeight=25.sp,color=Color.White.copy(.85f),maxLines=1,overflow=TextOverflow.Ellipsis)
+            Text(player.problem.ifEmpty { song.artist.ifEmpty { t("Nieznany artysta") } },fontSize=20.sp,lineHeight=25.sp,color=Color.White.copy(.85f),maxLines=1,overflow=TextOverflow.Ellipsis)
         }
         val liked=player.liked(song)
         val beat by animateFloatAsState(if(liked) 1f else .94f,spring(.35f,600f))
-        Round(if(liked) Glyph.heartFull else Glyph.heart,if(liked) "Usuń z ulubionych" else "Dodaj do ulubionych",Modifier.graphicsLayer { scaleX=beat; scaleY=beat },if(liked) Tone.accentSoft else Color.White) { player.like(song) }
+        Round(if(liked) Glyph.heartFull else Glyph.heart,if(liked) t("Usuń z ulubionych") else t("Dodaj do ulubionych"),Modifier.graphicsLayer { scaleX=beat; scaleY=beat },if(liked) Tone.accentSoft else Color.White) { player.like(song) }
         Spacer(Modifier.width(6.dp))
-        Round(Glyph.more,"Więcej opcji") { nav.menu=Menu(song) }
+        Round(Glyph.more,t("Więcej opcji")) { nav.menu=Menu(song) }
     }
 }
 
@@ -245,7 +245,7 @@ private fun Progress(player:Player,modifier:Modifier=Modifier,inline:Boolean=fal
     val left=clock(at)
     val right=if(total>0) "-"+clock(total-at) else "0:00"
     @Composable fun time(text:String)=Text(text,color=if(inline) Color.White else soft,fontSize=13.sp,fontWeight=FontWeight.Medium,maxLines=1)
-    @Composable fun bar(modifier:Modifier)=Bar(part,"Pozycja utworu",modifier,enabled=total>0,thickness=if(inline) 6.dp else 11.dp,change={aim=it}) { player.seek(it*total); aim=null }
+    @Composable fun bar(modifier:Modifier)=Bar(part,t("Pozycja utworu"),modifier,enabled=total>0,thickness=if(inline) 6.dp else 11.dp,change={aim=it}) { player.seek(it*total); aim=null }
     if(inline) Row(modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
         time(left); bar(Modifier.weight(1f).padding(horizontal=14.dp)); time(right)
     } else Column(modifier) {
@@ -304,15 +304,15 @@ internal fun Lyrics(player:Player,song:Track,still:Boolean=false) {
             when {
                 state==LyricsState.Loading && known -> CircularProgressIndicator(color=Color.White,strokeWidth=3.dp)
                 state==LyricsState.Failed -> {
-                    Text("Nie udało się pobrać tekstu",fontWeight=FontWeight.Bold,fontSize=20.sp,color=Color.White)
-                    Text("Sprawdź połączenie z internetem.",Modifier.padding(top=4.dp,bottom=18.dp),color=soft)
-                    Pill("Spróbuj ponownie",null,true) { attempt++ }
+                    Text(t("Nie udało się pobrać tekstu"),fontWeight=FontWeight.Bold,fontSize=20.sp,color=Color.White)
+                    Text(t("Sprawdź połączenie z internetem."),Modifier.padding(top=4.dp,bottom=18.dp),color=soft)
+                    Pill(t("Spróbuj ponownie"),null,true) { attempt++ }
                 }
                 state==LyricsState.Missing -> {
-                    Text("Brak tekstu",fontWeight=FontWeight.Bold,fontSize=20.sp,color=Color.White)
-                    Text("Nie ma go w bazie LRCLIB.",Modifier.padding(top=4.dp),color=soft)
+                    Text(t("Brak tekstu"),fontWeight=FontWeight.Bold,fontSize=20.sp,color=Color.White)
+                    Text(t("Nie ma go w bazie LRCLIB."),Modifier.padding(top=4.dp),color=soft)
                 }
-                else -> Text("Włącz utwór, aby wczytać tekst.",color=soft)
+                else -> Text(t("Włącz utwór, aby wczytać tekst."),color=soft)
             }
         }
         return
@@ -345,14 +345,14 @@ internal fun Lyrics(player:Player,song:Track,still:Boolean=false) {
 @Composable
 private fun Queue(player:Player) {
     Row(Modifier.fillMaxWidth().padding(top=10.dp,bottom=6.dp),verticalAlignment=Alignment.CenterVertically) {
-        Text("Następne",Modifier.weight(1f).semantics { heading() },fontWeight=FontWeight.Bold,fontSize=20.sp,color=Color.White)
-        Round(Glyph.shuffle,if(player.shuffled) "Wyłącz losowanie" else "Losowo",on=player.shuffled) { player.shuffle() }
+        Text(t("Następne"),Modifier.weight(1f).semantics { heading() },fontWeight=FontWeight.Bold,fontSize=20.sp,color=Color.White)
+        Round(Glyph.shuffle,if(player.shuffled) t("Wyłącz losowanie") else t("Losowo"),on=player.shuffled) { player.shuffle() }
         Spacer(Modifier.width(8.dp))
         Round(if(player.loop==Loop.One) Glyph.repeatOne else Glyph.repeat,loopLabel(player),on=player.loop!=Loop.Off,action=player::cycle)
     }
     val rest=player.queue.drop(player.index+1)
     LazyColumn(Modifier.fillMaxSize(),contentPadding=WindowInsets.systemBars.only(WindowInsetsSides.Bottom).asPaddingValues().let { PaddingValues(bottom=it.calculateBottomPadding()+250.dp) }) {
-        if(rest.isEmpty()) item { Text(if(player.loop==Loop.Off) "To ostatni utwór w kolejce." else "Dalej kolejka zagra od początku.",Modifier.padding(vertical=22.dp),color=soft) }
+        if(rest.isEmpty()) item { Text(if(player.loop==Loop.Off) t("To ostatni utwór w kolejce.") else t("Dalej kolejka zagra od początku."),Modifier.padding(vertical=22.dp),color=soft) }
         itemsIndexed(rest) { i,track ->
             val at=player.index+1+i
             Row(Modifier.fillMaxWidth().press { player.jump(at) }.padding(vertical=7.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -361,7 +361,7 @@ private fun Queue(player:Player) {
                     Text(track.name,color=Color.White,maxLines=1,overflow=TextOverflow.Ellipsis,fontSize=16.sp,lineHeight=20.sp)
                     if(track.artist.isNotEmpty()) Text(track.artist,color=soft,maxLines=1,overflow=TextOverflow.Ellipsis,fontSize=14.sp,lineHeight=18.sp)
                 }
-                IconTap(Glyph.close,"Usuń z kolejki",size=17.dp,tint=soft) { player.dequeue(at) }
+                IconTap(Glyph.close,t("Usuń z kolejki"),size=17.dp,tint=soft) { player.dequeue(at) }
             }
         }
     }

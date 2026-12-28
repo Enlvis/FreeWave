@@ -23,7 +23,7 @@ internal class Spot(val title:String,val button:String,val songs:List<Track>,val
 internal fun HomeScreen(player:Player,nav:Nav) {
     val rail=LocalRail.current
     val state=rememberLazyListState()
-    val inset=WindowInsets.safeDrawing.asPaddingValues()
+    val inset=safeArea.asPaddingValues()
     val moved by remember { derivedStateOf { state.firstVisibleItemIndex>0 || state.firstVisibleItemScrollOffset>500 } }
     val solid by animateFloatAsState(if(moved) 1f else 0f)
     val recent=player.resolve(player.recent)
@@ -35,8 +35,8 @@ internal fun HomeScreen(player:Player,nav:Nav) {
             if(player.songs.isEmpty()) {
                 if(popular.isNotEmpty()) {
                     item(key="hero") { Hero(player,spots(player,nav,recent,liked,popular),inset.calculateTopPadding()) { if(state.firstVisibleItemIndex==0) state.firstVisibleItemScrollOffset.toFloat() else 0f } }
-                    beside(rail) { Heading("Popularne na Audius") { nav.open(Kind.Genre) } }
-                    beside(rail) { Shelf(player,popular.take(15),156.dp) { player.play(popular,it,from="Popularne, Audius") } }
+                    beside(rail) { Heading(t("Popularne na Audius")) { nav.open(Kind.Genre) } }
+                    beside(rail) { Shelf(player,popular.take(15),156.dp) { player.play(popular,it,from=t("Popularne, Audius")) } }
                 }
                 beside(rail) { Box(Modifier.padding(top=if(popular.isEmpty()) inset.calculateTopPadding()+80.dp else 0.dp)) { Welcome(player) } }
                 return@LazyColumn
@@ -46,34 +46,34 @@ internal fun HomeScreen(player:Player,nav:Nav) {
             }
             val picks=picks(player,nav)
             if(picks.isNotEmpty()) {
-                beside(rail) { Heading("Wybrane dla Ciebie") }
+                beside(rail) { Heading(t("Wybrane dla Ciebie")) }
                 beside(rail) { val row=rememberLazyListState(); LazyRow(Modifier.grab(row),row,contentPadding=PaddingValues(horizontal=20.dp),horizontalArrangement=Arrangement.spacedBy(14.dp)) { items(picks) { PickCard(it) } } }
             }
             if(recent.isNotEmpty()) {
-                beside(rail) { Heading("Wróć do słuchania") }
-                beside(rail) { Shelf(player,recent,156.dp) { player.play(recent,it,from="Ostatnio słuchane") } }
+                beside(rail) { Heading(t("Wróć do słuchania")) }
+                beside(rail) { Shelf(player,recent,156.dp) { player.play(recent,it,from=t("Ostatnio słuchane")) } }
             }
             if(popular.isNotEmpty()) {
-                beside(rail) { Heading("Popularne na Audius") { nav.open(Kind.Genre) } }
-                beside(rail) { Shelf(player,popular.take(15),156.dp) { player.play(popular,it,from="Popularne, Audius") } }
+                beside(rail) { Heading(t("Popularne na Audius")) { nav.open(Kind.Genre) } }
+                beside(rail) { Shelf(player,popular.take(15),156.dp) { player.play(popular,it,from=t("Popularne, Audius")) } }
             }
-            beside(rail) { Heading("Ostatnio dodane") { nav.choose(Tab.Library); nav.open(Kind.Songs) } }
-            beside(rail) { Shelf(player,player.newest.take(12),156.dp) { player.play(player.newest,it,from="Ostatnio dodane") } }
+            beside(rail) { Heading(t("Ostatnio dodane")) { nav.choose(Tab.Library); nav.open(Kind.Songs) } }
+            beside(rail) { Shelf(player,player.newest.take(12),156.dp) { player.play(player.newest,it,from=t("Ostatnio dodane")) } }
             if(liked.isNotEmpty()) {
-                beside(rail) { Heading("Ulubione") { nav.choose(Tab.Library); nav.open(Kind.Liked) } }
-                beside(rail) { Shelf(player,liked.take(12),156.dp) { player.play(liked,it,from="Ulubione") } }
+                beside(rail) { Heading(t("Ulubione")) { nav.choose(Tab.Library); nav.open(Kind.Liked) } }
+                beside(rail) { Shelf(player,liked.take(12),156.dp) { player.play(liked,it,from=t("Ulubione")) } }
             }
         }
         Box(Modifier.fillMaxWidth().height(inset.calculateTopPadding()+96.dp).graphicsLayer { alpha=solid }.background(Brush.verticalGradient(.5f to Tone.base.copy(.94f),1f to Color.Transparent)))
     }) {
         if(rail==0.dp) Box(Modifier.fillMaxWidth().padding(top=inset.calculateTopPadding()+10.dp).padding(horizontal=16.dp).height(48.dp)) {
             Icon(Glyph.logo,"FreeWave",Modifier.align(Alignment.CenterStart).size(46.dp),tint=Color.White)
-            Row(Modifier.align(Alignment.Center).press(label="Szukaj") { nav.search() }.height(42.dp).glass(CircleShape,6.dp,Tone.clear).padding(start=15.dp,end=19.dp),verticalAlignment=Alignment.CenterVertically) {
+            Row(Modifier.align(Alignment.Center).press(label=t("Szukaj")) { nav.search() }.height(42.dp).glass(CircleShape,6.dp,Tone.clear).padding(start=15.dp,end=19.dp),verticalAlignment=Alignment.CenterVertically) {
                 Icon(Glyph.search,null,Modifier.size(17.dp),tint=Color.White)
-                Text("Szukaj",Modifier.padding(start=8.dp),fontSize=16.sp,fontWeight=FontWeight.Medium,color=Color.White)
+                Text(t("Szukaj"),Modifier.padding(start=8.dp),fontSize=16.sp,fontWeight=FontWeight.Medium,color=Color.White)
             }
             Box(Modifier.align(Alignment.CenterEnd).size(44.dp).press(action={ nav.open(Kind.Account) }).glass(CircleShape,6.dp,Tone.clear),contentAlignment=Alignment.Center) {
-                Icon(Glyph.user,"Konto",Modifier.size(22.dp),tint=Color.White)
+                Icon(Glyph.user,t("Konto"),Modifier.size(22.dp),tint=Color.White)
             }
         }
     }
@@ -83,14 +83,14 @@ internal fun HomeScreen(player:Player,nav:Nav) {
 private fun LazyListScope.beside(rail:Dp,content:@Composable ()->Unit)=item { Box(Modifier.padding(start=rail)) { content() } }
 
 internal fun spots(player:Player,nav:Nav,recent:List<Track>,liked:List<Track>,popular:List<Track>)=buildList {
-    val hits=Spot("Popularne w tym tygodniu","Odtwórz",popular) { player.play(popular,from="Popularne, Audius") }
+    val hits=Spot(t("Popularne w tym tygodniu"),t("Odtwórz"),popular) { player.play(popular,from=t("Popularne, Audius")) }
     if(player.songs.isEmpty()) { add(hits); return@buildList }
     val mix=if(liked.size>=3) liked else player.newest
-    add(Spot(if(liked.size>=3) "Ulubione w nowej kolejności" else "Cała biblioteka w nowej kolejności","Odtwórz",mix) { player.play(mix,shuffle=true,from="Twój miks") })
+    add(Spot(if(liked.size>=3) t("Ulubione w nowej kolejności") else t("Cała biblioteka w nowej kolejności"),t("Odtwórz"),mix) { player.play(mix,shuffle=true,from=t("Twój miks")) })
     player.playlists.lastOrNull { player.resolve(it.urls).isNotEmpty() }?.let { list ->
-        add(Spot(list.name,"Otwórz",player.resolve(list.urls)) { nav.open(Kind.List,list.name) })
+        add(Spot(list.name,t("Otwórz"),player.resolve(list.urls)) { nav.open(Kind.List,list.name) })
     }
-    recent.firstOrNull()?.let { last -> add(Spot(last.name,"Słuchaj dalej",recent) { player.play(recent,last,from="Ostatnio słuchane") }) }
+    recent.firstOrNull()?.let { last -> add(Spot(last.name,t("Słuchaj dalej"),recent) { player.play(recent,last,from=t("Ostatnio słuchane")) }) }
     if(popular.isNotEmpty()) add(hits)
 }
 
@@ -147,18 +147,18 @@ internal class Pick(val name:String,val info:String,val cover:@Composable (Modif
 
 internal fun picks(player:Player,nav:Nav)=buildList {
     val lists=player.playlists.asReversed().map { it to player.resolve(it.urls) }.filter { it.second.isNotEmpty() }.take(3)
-        .map { (list,songs) -> Pick(list.name,"Playlista, "+songCount(songs.size),{ PlaylistCover(player,list,it) }) { nav.open(Kind.List,list.name) } }
+        .map { (list,songs) -> Pick(list.name,t("Playlista")+", "+songCount(songs.size),{ PlaylistCover(player,list,it) }) { nav.open(Kind.List,list.name) } }
     val albums=player.newest.filter { it.album.isNotEmpty() }.groupBy { it.album }.entries.take(4)
         .map { (name,songs) -> Pick(name,"Album, "+songs.first().artist.ifEmpty { songCount(songs.size) },{ Cover(player,songs.first(),it) }) { nav.open(Kind.Album,name) } }
     val artists=player.newest.filter { it.artist.isNotEmpty() }.groupBy { it.artist }.entries.filter { it.value.size>1 }.take(3)
-        .map { (name,songs) -> Pick(name,"Artysta, "+songCount(songs.size),{ Cover(player,songs.last(),it) }) { nav.open(Kind.Artist,name) } }
+        .map { (name,songs) -> Pick(name,t("Artysta")+", "+songCount(songs.size),{ Cover(player,songs.last(),it) }) { nav.open(Kind.Artist,name) } }
     for(i in 0..3) { lists.getOrNull(i)?.let(::add); albums.getOrNull(i)?.let(::add); artists.getOrNull(i)?.let(::add) }
 }
 
 @Composable
 private fun PickCard(pick:Pick) {
     val shape=RoundedCornerShape(24.dp)
-    Box(Modifier.size(222.dp,284.dp).press(label="Otwórz",action=pick.open).clip(shape).border(.8.dp,Color.White.copy(.16f),shape)) {
+    Box(Modifier.size(222.dp,284.dp).press(label=t("Otwórz"),action=pick.open).clip(shape).border(.8.dp,Color.White.copy(.16f),shape)) {
         pick.cover(Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.45f to Color.Transparent,.8f to Color.Black.copy(.66f),1f to Color.Black.copy(.8f))))
         Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {

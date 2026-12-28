@@ -62,7 +62,7 @@ fun trackOf(file:String,url:String,title:String?=null,artist:String?=null,album:
     val plain=if(file.substringAfterLast('.',"").lowercase() in extensions) file.substringBeforeLast('.') else file
     val split=" - " in plain
     return Track(
-        title?.trim().orEmpty().ifEmpty { if(split) plain.substringAfter(" - ").trim() else plain.trim() }.ifEmpty { "Bez tytułu" },
+        title?.trim().orEmpty().ifEmpty { if(split) plain.substringAfter(" - ").trim() else plain.trim() }.ifEmpty { t("Bez tytułu") },
         url,
         artist?.trim().orEmpty().ifEmpty { if(split) plain.substringBefore(" - ").trim() else "" },
         album?.trim().orEmpty())
@@ -79,6 +79,8 @@ class Player(val audio:Audio,private val store:Store=NoStore) {
     var lyrics by mutableStateOf(emptyMap<String,String>()); private set
     var host by mutableStateOf(""); private set
     var jamendo by mutableStateOf(""); private set
+    /** "pl" albo "en". Pusty oznacza pierwsze uruchomienie, więc aplikacja pokazuje powitanie. */
+    var language by mutableStateOf(""); private set
     /** Utwory z sieci, które były słuchane, ale nie trafiły do biblioteki. */
     private var guests by mutableStateOf(emptyList<Track>())
 
@@ -107,10 +109,10 @@ class Player(val audio:Audio,private val store:Store=NoStore) {
     /** Komunikat pod tytułem, gdy utwór nie chce grać. */
     val problem get()=when {
         !failed -> ""
-        blocked -> "Podaj klucz Jamendo w Koncie"
-        output.isNotEmpty() && current?.let { sourceOf(it.url) }==null && audio.outputs?.system==false -> "Na telewizorze zagra tylko muzyka z sieci"
-        current?.let { sourceOf(it.url) }!=null -> "Nie można odtworzyć. Sprawdź internet"
-        else -> "Nie można odtworzyć pliku"
+        blocked -> t("Podaj klucz Jamendo w Koncie")
+        output.isNotEmpty() && current?.let { sourceOf(it.url) }==null && audio.outputs?.system==false -> t("Na telewizorze zagra tylko muzyka z sieci")
+        current?.let { sourceOf(it.url) }!=null -> t("Nie można odtworzyć. Sprawdź internet")
+        else -> t("Nie można odtworzyć pliku")
     }
 
     init { restore() }
@@ -218,6 +220,7 @@ class Player(val audio:Audio,private val store:Store=NoStore) {
     private fun keep(song:Track) { if(!owns(song)) { songs=songs+song; guests=guests.filter { it.url!=song.url } } }
     fun key(value:String) { jamendo=value.trim(); save() }
     fun server(value:String) { host=value; save() }
+    fun speak(value:String) { language=value; english=value=="en"; save() }
 
     fun create(name:String):Boolean {
         val title=name.trim()
@@ -251,6 +254,7 @@ class Player(val audio:Audio,private val store:Store=NoStore) {
         putJsonObject("lyrics") { lyrics.forEach { (url,text) -> put(url,text) } }
         put("host",host)
         put("jamendo",jamendo)
+        put("language",language)
     }.toString())
 
     private fun restore() {
@@ -270,6 +274,7 @@ class Player(val audio:Audio,private val store:Store=NoStore) {
         lyrics=(root["lyrics"] as? JsonObject).orEmpty().mapNotNull { (url,text) -> (text as? JsonPrimitive)?.contentOrNull?.let { url to it } }.toMap()
         host=(root["host"] as? JsonPrimitive)?.contentOrNull.orEmpty()
         jamendo=(root["jamendo"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+        language=(root["language"] as? JsonPrimitive)?.contentOrNull.orEmpty()
         // Ostatni utwór wraca do miniodtwarzacza, ale nie gra bez kliknięcia.
         resolve(recent.take(1)).firstOrNull()?.let { last ->
             queue=if(owns(last)) newest else listOf(last); ordered=queue; index=queue.indexOf(last)
@@ -283,4 +288,4 @@ internal fun plural(n:Int,one:String,few:String,many:String)="$n "+when {
     n%10 in 2..4 && n%100 !in 12..14 -> few
     else -> many
 }
-internal fun songCount(n:Int)=plural(n,"utwór","utwory","utworów")
+internal fun songCount(n:Int)=if(english) "$n song${if(n==1) "" else "s"}" else plural(n,"utwór","utwory","utworów")

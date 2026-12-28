@@ -16,7 +16,10 @@ import androidx.compose.ui.window.*
 import java.awt.Dimension
 import java.awt.FileDialog
 import java.awt.Frame
+import java.awt.Robot
+import java.awt.event.InputEvent
 import java.awt.image.BufferedImage
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.net.URI
 import java.util.concurrent.CountDownLatch
@@ -27,6 +30,7 @@ import javafx.scene.image.Image
 import javafx.scene.media.*
 import javafx.util.Duration
 import javax.imageio.ImageIO
+import javax.sound.sampled.*
 import javax.swing.SwingUtilities
 import kotlinx.coroutines.runBlocking
 
@@ -42,7 +46,7 @@ class DesktopAudio : Audio {
     override val time get() = player?.currentTime?.toSeconds() ?: 0.0
     override val duration get() = player?.totalDuration?.toSeconds() ?: 0.0
 
-    override fun pick(add:(List<Track>)->Unit)=read(choose("Dodaj muzykę",sounds,true),add)
+    override fun pick(add:(List<Track>)->Unit)=read(choose(t("Dodaj muzykę"),sounds,true),add)
     /** Czyta pliki i całe foldery w tle, żeby okno się nie zacinało. */
     fun read(files:List<File>,add:(List<Track>)->Unit) {
         if(files.isEmpty()) return
@@ -83,7 +87,7 @@ class DesktopAudio : Audio {
     }
     private val pictures=File(System.getProperty("user.home"),".freewave/covers")
     override fun pickImage(done:(String)->Unit) {
-        val source=choose("Wybierz okładkę",listOf("jpg","jpeg","png"),false).firstOrNull() ?: return
+        val source=choose(t("Wybierz okładkę"),listOf("jpg","jpeg","png"),false).firstOrNull() ?: return
         val name="${java.util.UUID.randomUUID()}.${source.extension}"
         if(runCatching { source.copyTo(File(pictures,name)) }.isSuccess) done(name)
     }
@@ -94,6 +98,7 @@ class DesktopAudio : Audio {
     override fun start(url:String) {
         ended=false
         failed=false
+        problem=""
         Platform.runLater {
             player?.dispose()
             player=null
@@ -144,9 +149,12 @@ fun main(args:Array<String>) {
     val icon=ImageIO.read(DesktopAudio::class.java.getResource("/icon.png")).toComposeImageBitmap()
     if("--check" in args) check(audio,File(args.last()))
     application {
-        Window({ Platform.exit(); exitApplication() },rememberWindowState(size=if(tv) DpSize(960.dp,580.dp) else DpSize(1240.dp,820.dp),position=WindowPosition(Alignment.Center)),
-            title="FreeWave",icon=BitmapPainter(icon),onPreviewKeyEvent={ if(tv) false else desk.key(it) }) {
-            LaunchedEffect(Unit) { window.minimumSize=Dimension(400,640); darken(window); opened.countDown() }
+        val state=rememberWindowState(size=if(tv) DpSize(960.dp,580.dp) else DpSize(1240.dp,820.dp),position=WindowPosition(Alignment.Center))
+        val close={ Platform.exit(); exitApplication() }
+        // Mac zostawia swoje trzy kropki na tle aplikacji, a Windows i Linux dostają pasek z WindowBar.kt.
+        val own=!tv && !mac
+        Window(close,state,title="FreeWave",icon=BitmapPainter(icon),undecorated=own,onPreviewKeyEvent={ if(tv) false else desk.key(it) }) {
+            LaunchedEffect(Unit) { window.minimumSize=Dimension(400,640); dress(window); frame=window; opened.countDown() }
             val target=remember { object:DragAndDropTarget {
                 override fun onDrop(event:DragAndDropEvent):Boolean {
                     val files=(event.dragData() as? DragData.FilesList)?.readFiles() ?: return false
@@ -154,24 +162,51 @@ fun main(args:Array<String>) {
                     return true
                 }
             } }
-            Box(Modifier.dragAndDropTarget({ it.dragData() is DragData.FilesList },target)) { App(audio,store,tv=tv,glass=::skiaGlass,desk=desk) }
+            Box(Modifier.dragAndDropTarget({ it.dragData() is DragData.FilesList },target)) {
+                App(audio,store,tv=tv,glass=::skiaGlass,desk=desk,bar=if(tv) 0.dp else barHeight)
+                if(own) WindowBar(state,close)
+            }
         }
     }
 }
 
 private val opened=CountDownLatch(1)
+private var frame:Frame?=null
+
+/** Przeciąga okno za pasek i klika maksymalizację jak użytkownik. */
+private fun tryBar():String = runCatching {
+    val window=frame ?: return "brak okna"
+    Thread.sleep(3000)
+    val robot=Robot().apply { autoDelay=60 }
+    val before=window.bounds
+    fun at(x:Int,y:Int)=robot.mouseMove(x,y)
+    at(before.x+before.width/2,before.y+18); robot.mousePress(InputEvent.BUTTON1_DOWN_MASK)
+    for(i in 1..10) at(before.x+before.width/2-i*4,before.y+18+i*3)
+    robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK); Thread.sleep(800)
+    val moved=window.bounds
+    at(moved.x+moved.width-72,moved.y+18); robot.mousePress(InputEvent.BUTTON1_DOWN_MASK); robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK); Thread.sleep(1500)
+    val full=window.bounds
+    "przesunięcie ${moved.x-before.x}, ${moved.y-before.y}, maksymalizacja z ${moved.width}x${moved.height} do ${full.width}x${full.height} w punkcie ${full.x}, ${full.y}"
+}.getOrElse { "$it" }
 
 /** Kończy z kodem 0, gdy okno się otworzyło i serwis z muzyką odpowiedział. Serwery budujące nie mają głośników, więc dźwięk tylko opisuje. */
 private fun check(audio:DesktopAudio,report:File) {
     Thread {
         val window=opened.await(60,TimeUnit.SECONDS)
+        val bar=tryBar()
         val songs=runCatching { runBlocking { Catalog(Internet).trending() } }
         val song=songs.getOrNull()?.firstOrNull()
         if(song!=null) {
             audio.start(streamUrl(song.url,"")!!)
             for(i in 1..60) if(audio.time<.5 && !audio.failed) Thread.sleep(500)
         }
-        report.writeText("okno: $window\nutwory: ${songs.getOrNull()?.size ?: songs.exceptionOrNull()}\ndźwięk: ${audio.time} s z ${audio.duration}, ${audio.problem.ifEmpty { "bez błędu" }}\n")
+        val online="${audio.time} s z ${audio.duration}, ${audio.problem.ifEmpty { "bez błędu" }}"
+        // Cichy plik WAV odróżnia brak karty dźwiękowej od kłopotu z siecią albo z MP3.
+        val quiet=File.createTempFile("freewave",".wav")
+        AudioSystem.write(AudioInputStream(ByteArrayInputStream(ByteArray(44100*4*5)),AudioFormat(44100f,16,2,true,false),44100L*5),AudioFileFormat.Type.WAVE,quiet)
+        audio.start(quiet.toURI().toASCIIString())
+        for(i in 1..20) if(audio.time<.5 && !audio.failed) Thread.sleep(500)
+        report.writeText("okno: $window\npasek: $bar\nutwory: ${songs.getOrNull()?.size ?: songs.exceptionOrNull()}\ndźwięk z sieci: $online\ndźwięk z pliku: ${audio.time} s z ${audio.duration}, ${audio.problem.ifEmpty { "bez błędu" }}\n")
         Runtime.getRuntime().halt(if(window && song!=null) 0 else 1)
     }.start()
 }

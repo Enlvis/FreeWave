@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
@@ -76,13 +77,16 @@ internal enum class View { Cover,Lyrics,Queue }
 internal data class Menu(val song:Track,val list:String?=null,val choosing:Boolean=false)
 
 @Composable
-fun App(audio:Audio,store:Store,embed:((String)->Unit)?=null,blur:Boolean=true,tv:Boolean=false,glass:((Lens)->RenderEffect)?=null,desk:Desk?=null,back:@Composable (Boolean,()->Unit)->Unit={ _,_ -> }) {
-    val player=remember { Player(audio,store) }
+fun App(audio:Audio,store:Store,embed:((String)->Unit)?=null,blur:Boolean=true,tv:Boolean=false,glass:((Lens)->RenderEffect)?=null,desk:Desk?=null,bar:Dp=0.dp,back:@Composable (Boolean,()->Unit)->Unit={ _,_ -> }) {
+    val player=remember { Player(audio,store).also { english=(it.language.ifEmpty { Locale.current.language })!="pl" } }
     val nav=remember { Nav() }
     LaunchedEffect(player) { while(true) { player.poll(); delay(200) } }
-    back(nav.canGoBack,nav::back)
+    val fresh=player.language.isEmpty()
+    if(!fresh) back(nav.canGoBack,nav::back)
     if(desk!=null) SideEffect { desk.key={ shortcut(player,nav,it) }; desk.drop=player::add }
-    CompositionLocalProvider(LocalBlur provides blur,LocalGlass provides glass) { if(tv) TvShell(player,nav) else Shell(player,nav,embed) }
+    CompositionLocalProvider(LocalBar provides bar,LocalBlur provides blur,LocalGlass provides glass) {
+        Crossfade(fresh,animationSpec=tween(500)) { hello -> if(hello) Welcome(player,tv=tv,back=back,done=player::speak) else if(tv) TvShell(player,nav) else Shell(player,nav,embed) }
+    }
 }
 
 @Composable
@@ -163,8 +167,8 @@ private fun BottomBar(player:Player,nav:Nav,modifier:Modifier) {
             if(song!=null) MiniPlayer(player,song,Modifier.offset(x=(h+gap)*c,y=(h+gap-(h-mini)/2)*c).width(full-(h+gap)*c).height(mini)) { nav.view=View.Cover; nav.player=true }
             Box(Modifier.align(Alignment.BottomStart).size(mix(full,h,c).coerceAtLeast(h),h).glass(CircleShape)) {
                 if(c<.6f) Tabs(nav,Modifier.requiredWidth(full).fillMaxHeight().graphicsLayer { alpha=(1f-c*1.8f).coerceIn(0f,1f) })
-                if(c>.4f) Box(Modifier.fillMaxSize().graphicsLayer { alpha=((c-.4f)*2f).coerceIn(0f,1f) }.press(label="Pokaż zakładki") { nav.compact=false },contentAlignment=Alignment.Center) {
-                    Icon(nav.tab.icon,nav.tab.label,Modifier.size(26.dp),tint=Tone.accentSoft)
+                if(c>.4f) Box(Modifier.fillMaxSize().graphicsLayer { alpha=((c-.4f)*2f).coerceIn(0f,1f) }.press(label=t("Pokaż zakładki")) { nav.compact=false },contentAlignment=Alignment.Center) {
+                    Icon(nav.tab.icon,t(nav.tab.label),Modifier.size(26.dp),tint=Tone.accentSoft)
                 }
             }
         }
@@ -187,7 +191,7 @@ private fun Tabs(nav:Nav,modifier:Modifier) {
                 Column(Modifier.weight(1f).fillMaxHeight().semantics { this.selected=active }.press { nav.choose(tab) },
                     horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
                     Icon(tab.icon,null,Modifier.size(25.dp),tint=tint)
-                    Text(tab.label,Modifier.padding(top=2.dp),color=tint,fontSize=11.sp,lineHeight=13.sp,fontWeight=FontWeight.SemiBold,maxLines=1)
+                    Text(t(tab.label),Modifier.padding(top=2.dp),color=tint,fontSize=11.sp,lineHeight=13.sp,fontWeight=FontWeight.SemiBold,maxLines=1)
                 }
             }
         }
@@ -195,13 +199,13 @@ private fun Tabs(nav:Nav,modifier:Modifier) {
 }
 
 @Composable
-internal fun SearchField(nav:Nav,modifier:Modifier,hint:String="Utwór, artysta lub link YouTube") {
+internal fun SearchField(nav:Nav,modifier:Modifier,hint:String=t("Utwór, artysta lub link YouTube")) {
     val focus=LocalFocusManager.current
     val target=remember { FocusRequester() }
     LaunchedEffect(nav.typing) { if(nav.typing) { nav.typing=false; runCatching { target.requestFocus() } } }
     Row(modifier.height(50.dp).clip(CircleShape).background(Color.White.copy(.10f)).border(.8.dp,Color.White.copy(.10f),CircleShape).padding(start=16.dp,end=4.dp),verticalAlignment=Alignment.CenterVertically) {
         Icon(Glyph.search,null,Modifier.size(20.dp),tint=Tone.muted)
-        BasicTextField(nav.query,{nav.query=it},Modifier.weight(1f).padding(horizontal=10.dp).focusRequester(target).writing().semantics { contentDescription="Szukaj muzyki" },singleLine=true,
+        BasicTextField(nav.query,{nav.query=it},Modifier.weight(1f).padding(horizontal=10.dp).focusRequester(target).writing().semantics { contentDescription=t("Szukaj muzyki") },singleLine=true,
             textStyle=LocalTextStyle.current.copy(fontSize=17.sp,color=Tone.text),cursorBrush=SolidColor(Tone.accent),
             keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),keyboardActions=KeyboardActions(onSearch={focus.clearFocus()}),
             decorationBox={ field ->
@@ -210,13 +214,13 @@ internal fun SearchField(nav:Nav,modifier:Modifier,hint:String="Utwór, artysta 
                     field()
                 }
             })
-        if(nav.query.isNotEmpty()) IconTap(Glyph.close,"Wyczyść",size=18.dp,tint=Tone.muted) { nav.query="" }
+        if(nav.query.isNotEmpty()) IconTap(Glyph.close,t("Wyczyść"),size=18.dp,tint=Tone.muted) { nav.query="" }
     }
 }
 
 @Composable
 private fun MiniPlayer(player:Player,song:Track,modifier:Modifier,open:()->Unit) {
-    BoxWithConstraints(modifier.press(label="Otwórz odtwarzacz",action=open).glass(CircleShape)) {
+    BoxWithConstraints(modifier.press(label=t("Otwórz odtwarzacz"),action=open).glass(CircleShape)) {
         val roomy=maxWidth>300.dp
         Row(Modifier.fillMaxSize().padding(start=if(roomy) 18.dp else 12.dp,end=if(roomy) 10.dp else 5.dp),verticalAlignment=Alignment.CenterVertically) {
             Cover(player,song,Modifier.size(38.dp).clip(RoundedCornerShape(9.dp)))
@@ -226,7 +230,7 @@ private fun MiniPlayer(player:Player,song:Track,modifier:Modifier,open:()->Unit)
                 if(under.isNotEmpty()) Text(under,maxLines=1,overflow=TextOverflow.Ellipsis,fontSize=13.sp,lineHeight=17.sp,color=if(player.failed) Tone.accentSoft else Color.White.copy(.72f))
             }
             PlayTap(player,Modifier,25.dp)
-            if(roomy) IconTap(Glyph.forward,"Następny",size=27.dp,action=player::next)
+            if(roomy) IconTap(Glyph.forward,t("Następny"),size=27.dp,action=player::next)
         }
     }
 }
@@ -235,8 +239,8 @@ private fun MiniPlayer(player:Player,song:Track,modifier:Modifier,open:()->Unit)
 @Composable
 internal fun PlayTap(player:Player,modifier:Modifier,size:Dp) {
     if(player.loading) Box(modifier.sizeIn(minWidth=44.dp,minHeight=44.dp),contentAlignment=Alignment.Center) {
-        CircularProgressIndicator(Modifier.size(size*.72f).semantics { contentDescription="Wczytywanie" },color=Color.White,strokeWidth=size*.08f)
-    } else IconTap(if(player.playing) Glyph.pause else Glyph.play,if(player.playing) "Pauza" else "Odtwórz",modifier,size,Color.White,player::toggle)
+        CircularProgressIndicator(Modifier.size(size*.72f).semantics { contentDescription=t("Wczytywanie") },color=Color.White,strokeWidth=size*.08f)
+    } else IconTap(if(player.playing) Glyph.pause else Glyph.play,if(player.playing) t("Pauza") else t("Odtwórz"),modifier,size,Color.White,player::toggle)
 }
 
 /** Panel wysuwany od dołu. Podczas zamykania pokazuje ostatnią treść. */
@@ -250,7 +254,7 @@ private fun <T:Any> BoxScope.Sheet(value:T?,close:()->Unit,content:@Composable C
     AnimatedVisibility(value!=null,Modifier.align(Alignment.BottomCenter),
         enter=slideInVertically(spring(.9f,450f)) { it },exit=slideOutVertically(tween(180)) { it }) {
         val shown=value ?: last ?: return@AnimatedVisibility
-        Column(Modifier.widthIn(max=560.dp).fillMaxWidth().safeDrawingPadding().padding(8.dp).clip(RoundedCornerShape(34.dp)).background(Tone.sheet)
+        Column(Modifier.widthIn(max=560.dp).fillMaxWidth().windowInsetsPadding(safeArea).padding(8.dp).clip(RoundedCornerShape(34.dp)).background(Tone.sheet)
             .pointerInput(Unit) { detectTapGestures { } }.padding(vertical=10.dp).verticalScroll(rememberScrollState())) { content(shown) }
     }
 }
@@ -265,25 +269,25 @@ private fun BoxScope.SongMenu(player:Player,nav:Nav) = Sheet(nav.menu,{nav.menu=
         Cover(player,song,Modifier.size(52.dp).clip(RoundedCornerShape(10.dp)))
         Column(Modifier.weight(1f).padding(start=13.dp)) {
             Text(song.name,fontWeight=FontWeight.Bold,fontSize=17.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
-            Text(song.artist.ifEmpty { "Nieznany artysta" },color=Tone.muted,fontSize=14.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+            Text(song.artist.ifEmpty { t("Nieznany artysta") },color=Tone.muted,fontSize=14.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
         }
     }
     HorizontalDivider(Modifier.padding(vertical=6.dp),color=Tone.line)
     if(menu.choosing) {
-        if(naming) NameField("Nazwa playlisty") { name -> if(player.create(name)) done { player.put(name.trim(),song) } }
-        else MenuRow(Glyph.plus,"Nowa playlista",Tone.accentSoft) { naming=true }
+        if(naming) NameField(t("Nazwa playlisty")) { name -> if(player.create(name)) done { player.put(name.trim(),song) } }
+        else MenuRow(Glyph.plus,t("Nowa playlista"),Tone.accentSoft) { naming=true }
         player.playlists.forEach { list -> MenuRow(Glyph.playlist,list.name) { done { player.put(list.name,song) } } }
     } else {
         val liked=player.liked(song)
-        MenuRow(if(liked) Glyph.heartFull else Glyph.heart,if(liked) "Usuń z ulubionych" else "Dodaj do ulubionych") { done { player.like(song) } }
-        MenuRow(Glyph.playNext,"Odtwórz jako następny") { done { player.playNext(song) } }
-        MenuRow(Glyph.queue,"Dodaj na koniec kolejki") { done { player.enqueue(song) } }
-        MenuRow(Glyph.playlist,"Dodaj do playlisty") { nav.menu=menu.copy(choosing=true) }
-        if(menu.list!=null) MenuRow(Glyph.close,"Usuń z tej playlisty") { done { player.take(menu.list,song) } }
+        MenuRow(if(liked) Glyph.heartFull else Glyph.heart,if(liked) t("Usuń z ulubionych") else t("Dodaj do ulubionych")) { done { player.like(song) } }
+        MenuRow(Glyph.playNext,t("Odtwórz jako następny")) { done { player.playNext(song) } }
+        MenuRow(Glyph.queue,t("Dodaj na koniec kolejki")) { done { player.enqueue(song) } }
+        MenuRow(Glyph.playlist,t("Dodaj do playlisty")) { nav.menu=menu.copy(choosing=true) }
+        if(menu.list!=null) MenuRow(Glyph.close,t("Usuń z tej playlisty")) { done { player.take(menu.list,song) } }
         val source=sourceOf(song.url)
-        if(source!=null && song.link.isNotEmpty()) MenuRow(Glyph.link,"Otwórz w ${source.label}") { done { runCatching { handler.openUri(song.link) } } }
-        if(player.owns(song)) MenuRow(Glyph.trash,"Usuń z biblioteki",Tone.accentSoft) { done { player.remove(song) } }
-        else MenuRow(Glyph.plus,"Dodaj do biblioteki",Tone.accentSoft) { done { player.add(listOf(song)) } }
+        if(source!=null && song.link.isNotEmpty()) MenuRow(Glyph.link,t("Otwórz w")+" ${source.label}") { done { runCatching { handler.openUri(song.link) } } }
+        if(player.owns(song)) MenuRow(Glyph.trash,t("Usuń z biblioteki"),Tone.accentSoft) { done { player.remove(song) } }
+        else MenuRow(Glyph.plus,t("Dodaj do biblioteki"),Tone.accentSoft) { done { player.add(listOf(song)) } }
     }
 }
 
@@ -291,21 +295,21 @@ private fun BoxScope.SongMenu(player:Player,nav:Nav) = Sheet(nav.menu,{nav.menu=
 private fun BoxScope.CoverMenu(player:Player,nav:Nav) = Sheet(nav.dressing,{nav.dressing=null}) { name ->
     val list=player.playlists.firstOrNull { it.name==name } ?: return@Sheet
     fun choose(cover:String) { player.dress(name,cover); nav.dressing=null }
-    Text("Okładka playlisty",Modifier.padding(horizontal=22.dp,vertical=12.dp).semantics { heading() },fontWeight=FontWeight.Bold,fontSize=20.sp)
+    Text(t("Okładka playlisty"),Modifier.padding(horizontal=22.dp,vertical=12.dp).semantics { heading() },fontWeight=FontWeight.Bold,fontSize=20.sp)
     Column(Modifier.padding(horizontal=20.dp).padding(bottom=8.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         (0 until PresetCount).chunked(3).forEach { row ->
             Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                 row.forEach { i ->
                     val on=list.cover=="set:$i"
                     val shape=RoundedCornerShape(16.dp)
-                    Preset(i,Modifier.weight(1f).aspectRatio(1f).semantics { selected=on; contentDescription="Okładka ${i+1}" }.press { choose("set:$i") }
+                    Preset(i,Modifier.weight(1f).aspectRatio(1f).semantics { selected=on; contentDescription=t("Okładka")+" ${i+1}" }.press { choose("set:$i") }
                         .border(if(on) 3.dp else 0.dp,if(on) Color.White else Color.Transparent,shape).padding(if(on) 5.dp else 0.dp).clip(if(on) RoundedCornerShape(12.dp) else shape))
                 }
             }
         }
     }
-    MenuRow(Glyph.image,"Wgraj własną",Tone.accentSoft) { player.audio.pickImage { choose("own:$it") } }
-    if(list.urls.isNotEmpty()) MenuRow(Glyph.album,"Użyj okładki pierwszego utworu") { choose("") }
+    MenuRow(Glyph.image,t("Wgraj własną"),Tone.accentSoft) { player.audio.pickImage { choose("own:$it") } }
+    if(list.urls.isNotEmpty()) MenuRow(Glyph.album,t("Użyj okładki pierwszego utworu")) { choose("") }
 }
 
 /** Lista telewizorów i głośników w tej samej sieci Wi-Fi. */
@@ -314,15 +318,15 @@ private fun BoxScope.OutputMenu(player:Player,nav:Nav) {
     val outputs=player.audio.outputs ?: return
     if(nav.casting) DisposableEffect(outputs) { outputs.open(); onDispose { outputs.close() } }
     Sheet(if(nav.casting) outputs else null,{nav.casting=false}) { found ->
-        Text("Gdzie ma grać?",Modifier.padding(horizontal=22.dp,vertical=12.dp).semantics { heading() },fontWeight=FontWeight.Bold,fontSize=20.sp)
+        Text(t("Gdzie ma grać?"),Modifier.padding(horizontal=22.dp,vertical=12.dp).semantics { heading() },fontWeight=FontWeight.Bold,fontSize=20.sp)
         fun pick(device:Output?) { found.choose(device); nav.casting=false }
-        MenuRow(Glyph.phone,"Ten telefon",if(player.output.isEmpty()) Tone.accentSoft else Tone.text) { pick(null) }
+        MenuRow(Glyph.phone,t("Ten telefon"),if(player.output.isEmpty()) Tone.accentSoft else Tone.text) { pick(null) }
         found.devices.forEach { device -> MenuRow(Glyph.tv,device.name,if(player.output==device.name) Tone.accentSoft else Tone.text) { pick(device) } }
         if(found.devices.isEmpty()) Row(Modifier.padding(horizontal=22.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically) {
             CircularProgressIndicator(Modifier.size(20.dp),color=Tone.accentSoft,strokeWidth=2.dp)
-            Text("Szukam telewizorów w tej samej sieci Wi-Fi",Modifier.padding(start=17.dp),color=Tone.muted,fontSize=15.sp,lineHeight=20.sp)
+            Text(t("Szukam telewizorów w tej samej sieci Wi-Fi"),Modifier.padding(start=17.dp),color=Tone.muted,fontSize=15.sp,lineHeight=20.sp)
         }
-        Text("Na telewizorze zagra muzyka z Audius, Internet Archive i Jamendo. Pliki z telefonu grają tylko tutaj.",Modifier.padding(horizontal=22.dp,vertical=12.dp),color=Tone.muted,fontSize=14.sp,lineHeight=19.sp)
+        Text(t("Na telewizorze zagra muzyka z Audius, Internet Archive i Jamendo. Pliki z telefonu grają tylko tutaj."),Modifier.padding(horizontal=22.dp,vertical=12.dp),color=Tone.muted,fontSize=14.sp,lineHeight=19.sp)
     }
 }
 
@@ -341,7 +345,7 @@ internal fun NameField(hint:String,done:(String)->Unit) {
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     Row(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
         Entry(text,{text=it},hint,Modifier.weight(1f).focusRequester(focus)) { done(text) }
-        IconTap(Glyph.check,"Zapisz",tint=if(text.isBlank()) Tone.muted else Tone.accentSoft) { done(text) }
+        IconTap(Glyph.check,t("Zapisz"),tint=if(text.isBlank()) Tone.muted else Tone.accentSoft) { done(text) }
     }
 }
 

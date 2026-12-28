@@ -14,6 +14,10 @@ import androidx.compose.ui.unit.*
 
 /** Miejsce zajęte przez panel boczny tabletu. Na telefonie zero. */
 internal val LocalRail=staticCompositionLocalOf { 0.dp }
+/** Miejsce na własny pasek okna na komputerze. */
+internal val LocalBar=staticCompositionLocalOf { 0.dp }
+/** Obszar bez wcięć ekranu, pasków systemu i paska okna. */
+internal val safeArea:WindowInsets @Composable get()=WindowInsets.safeDrawing.add(WindowInsets(top=LocalBar.current))
 /** Ile kafelków mieści się obok siebie. */
 internal val LocalColumns=staticCompositionLocalOf { 2 }
 internal val railWidth=262.dp
@@ -23,25 +27,25 @@ internal val wide:Boolean @Composable get()=LocalRail.current>0.dp
 @Composable
 internal fun Sidebar(player:Player,nav:Nav,modifier:Modifier) {
     val shape=RoundedCornerShape(30.dp)
-    Column(modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical+WindowInsetsSides.Start)).padding(start=12.dp,top=12.dp,bottom=12.dp).width(railWidth-22.dp).fillMaxHeight().glass(shape,14.dp).padding(10.dp)) {
+    Column(modifier.windowInsetsPadding(safeArea.only(WindowInsetsSides.Vertical+WindowInsetsSides.Start)).padding(start=12.dp,top=if(LocalBar.current>0.dp) 0.dp else 12.dp,bottom=12.dp).width(railWidth-22.dp).fillMaxHeight().glass(shape,14.dp).padding(10.dp)) {
         Row(Modifier.padding(start=8.dp,top=2.dp,bottom=10.dp),verticalAlignment=Alignment.CenterVertically) {
             Icon(Glyph.logo,null,Modifier.size(40.dp),tint=Tone.accent)
             Text("FreeWave",Modifier.padding(start=5.dp),fontSize=20.sp,fontWeight=FontWeight.Bold,letterSpacing=(-.6).sp)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             val page=nav.page
-            Tab.entries.forEach { tab -> Entry(tab.icon,tab.label,nav.tab==tab && page.kind==Kind.Root) { nav.choose(tab) } }
-            Caption("Biblioteka")
+            Tab.entries.forEach { tab -> Entry(tab.icon,t(tab.label),nav.tab==tab && page.kind==Kind.Root) { nav.choose(tab) } }
+            Caption(t("Biblioteka"))
             fun shelf(kind:Kind) { nav.choose(Tab.Library); nav.open(kind) }
-            listOf(Triple(Kind.Songs,"Utwory",Glyph.note),Triple(Kind.Liked,"Ulubione",Glyph.heart),Triple(Kind.Albums,"Albumy",Glyph.album),Triple(Kind.Artists,"Artyści",Glyph.artist))
+            listOf(Triple(Kind.Songs,t("Utwory"),Glyph.note),Triple(Kind.Liked,t("Ulubione"),Glyph.heart),Triple(Kind.Albums,t("Albumy"),Glyph.album),Triple(Kind.Artists,t("Artyści"),Glyph.artist))
                 .forEach { (kind,label,icon) -> Entry(icon,label,page.kind==kind) { shelf(kind) } }
-            Caption("Playlisty")
-            Entry(Glyph.playlist,"Wszystkie",page.kind==Kind.Playlists) { shelf(Kind.Playlists) }
+            Caption(t("Playlisty"))
+            Entry(Glyph.playlist,t("Wszystkie"),page.kind==Kind.Playlists) { shelf(Kind.Playlists) }
             player.playlists.forEach { list ->
                 Entry(null,list.name,page.kind==Kind.List && page.key==list.name,{ PlaylistCover(player,list,it) }) { nav.choose(Tab.Library); nav.open(Kind.List,list.name) }
             }
         }
-        Entry(Glyph.user,"Konto",nav.page.kind in listOf(Kind.Account,Kind.Privacy,Kind.Terms)) { nav.open(Kind.Account) }
+        Entry(Glyph.user,t("Konto"),nav.page.kind in listOf(Kind.Account,Kind.Privacy,Kind.Terms)) { nav.open(Kind.Account) }
     }
 }
 @Composable

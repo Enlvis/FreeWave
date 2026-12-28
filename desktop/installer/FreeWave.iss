@@ -59,13 +59,20 @@ Name: "{autodesktop}\FreeWave"; Filename: "{app}\FreeWave.exe"; Check: WantsShor
 var
   Percent, Full: Integer;
   Back, Tick, Bar: TBitmapImage;
-  Folder, Change, Action, TickArea: TLabel;
-  Shortcut: Boolean;
+  Folder, Change, Action, TickArea, Hide, Leave: TLabel;
+  Shortcut, Quiet: Boolean;
+  Hook: Longword;
 
 function GetDC(Window: HWND): LongWord; external 'GetDC@user32.dll stdcall';
 function ReleaseDC(Window: HWND; DC: LongWord): Integer; external 'ReleaseDC@user32.dll stdcall';
 function GetDeviceCaps(DC: LongWord; Index: Integer): Integer; external 'GetDeviceCaps@gdi32.dll stdcall';
 function DwmSetWindowAttribute(Window: HWND; Kind: LongWord; var Value: Integer; Size: LongWord): Integer; external 'DwmSetWindowAttribute@dwmapi.dll stdcall delayload';
+
+function SetWindowSubclass(Window: HWND; Proc, Id, Data: Longword): Boolean; external 'SetWindowSubclass@comctl32.dll stdcall';
+function RemoveWindowSubclass(Window: HWND; Proc, Id: Longword): Boolean; external 'RemoveWindowSubclass@comctl32.dll stdcall';
+function DefSubclassProc(Window: HWND; Msg, W, L: Longword): Longword; external 'DefSubclassProc@comctl32.dll stdcall';
+function ScreenToClient(Window: HWND; var Where: TPoint): Boolean; external 'ScreenToClient@user32.dll stdcall';
+function ShowWindow(Window: HWND; Command: Integer): Boolean; external 'ShowWindow@user32.dll stdcall';
 
 function WantsShortcut: Boolean;
 begin
@@ -149,6 +156,36 @@ begin
   end;
 end;
 
+{ Okno nie ma belki systemu, więc górny pas udaje ją dla Windows i daje się przeciągać. }
+function Drag(Window: HWND; Msg, W, L, Id, Data: Longword): Longword;
+var
+  Where: TPoint;
+begin
+  Result := DefSubclassProc(Window, Msg, W, L);
+  if (Msg = $84) and (Result = 1) then
+  begin
+    Where.X := Smallint(L and $FFFF);
+    Where.Y := Smallint((L shr 16) and $FFFF);
+    if ScreenToClient(Window, Where) and (Where.Y < Px(40)) and (Where.X < Px(664)) then Result := 2;
+  end;
+end;
+
+procedure MinimizeWindow(Sender: TObject);
+begin
+  ShowWindow(WizardForm.Handle, 6);
+end;
+
+procedure CloseWindow(Sender: TObject);
+begin
+  if WizardForm.CurPageID = wpFinished then
+  begin
+    { Krzyżyk na końcu tylko zamyka instalator, bez otwierania aplikacji. }
+    Quiet := True;
+    WizardForm.NextButton.OnClick(WizardForm.NextButton);
+  end
+  else WizardForm.CancelButton.OnClick(WizardForm.CancelButton);
+end;
+
 procedure Darken;
 var
   Value: Integer;
@@ -156,8 +193,11 @@ begin
   try
     Value := 1;
     DwmSetWindowAttribute(WizardForm.Handle, 20, Value, 4);
-    Value := $130C0D;
-    DwmSetWindowAttribute(WizardForm.Handle, 35, Value, 4);
+    { Zaokrąglone rogi z cieniem w Windows 11. }
+    Value := 2;
+    DwmSetWindowAttribute(WizardForm.Handle, 33, Value, 4);
+    Value := $33292B;
+    DwmSetWindowAttribute(WizardForm.Handle, 34, Value, 4);
   except
   end;
 end;
@@ -167,6 +207,7 @@ begin
   FindScale;
   Shortcut := True;
   Full := Px(320);
+  WizardForm.BorderStyle := bsNone;
   Darken;
   WizardForm.Color := $130C0D;
   WizardForm.ClientWidth := Px(760);
@@ -200,6 +241,28 @@ begin
   Change.Cursor := crHand;
   Change.OnClick := @ChangeFolder;
   ShowFolder;
+
+  Hide := Caption(664, 0, 48, 40, 10, '', clWhite);
+  Hide.Hint := 'Minimalizuj';
+  Hide.ShowHint := True;
+  Hide.OnClick := @MinimizeWindow;
+  Leave := Caption(712, 0, 48, 40, 10, '', clWhite);
+  Leave.Hint := 'Zamknij';
+  Leave.ShowHint := True;
+  Leave.OnClick := @CloseWindow;
+  Hook := CreateCallback(@Drag);
+  SetWindowSubclass(WizardForm.Handle, Hook, 1, 0);
+end;
+
+procedure DeinitializeSetup;
+begin
+  if Hook <> 0 then RemoveWindowSubclass(WizardForm.Handle, Hook, 1);
+end;
+
+{ Przed instalacją nie ma czego przerywać, więc krzyżyk zamyka okno bez pytania. }
+procedure CancelButtonClick(Page: Integer; var Cancel, Confirm: Boolean);
+begin
+  Confirm := Page = wpInstalling;
 end;
 
 procedure CurPageChanged(Page: Integer);
@@ -236,7 +299,7 @@ function NextButtonClick(Page: Integer): Boolean;
 var
   Code: Integer;
 begin
-  if (Page = wpFinished) and not WizardSilent then
+  if (Page = wpFinished) and not WizardSilent and not Quiet then
     Exec(ExpandConstant('{app}\FreeWave.exe'), '', ExpandConstant('{app}'), SW_SHOWNORMAL, ewNoWait, Code);
   Result := True;
 end;

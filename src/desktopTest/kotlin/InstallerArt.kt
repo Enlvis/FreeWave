@@ -5,6 +5,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
@@ -51,12 +52,20 @@ class InstallerArt {
             Icon(Glyph.logo,null,Modifier.offset(300.dp,(-70).dp).requiredSize(560.dp),tint=Color.White.copy(.09f))
             pile.asReversed().forEachIndexed { i,item ->
                 val deep=pile.lastIndex-i
-                Cover(player,item,Modifier.offset((424+42*deep).dp,(152-32*deep).dp).size(212.dp).graphicsLayer { rotationZ=1.8f*deep; shadowElevation=22.dp.toPx(); shape=RoundedCornerShape(24.dp); clip=true })
+                Cover(player,item,Modifier.offset((424+42*deep).dp,(168-32*deep).dp).size(212.dp).graphicsLayer { rotationZ=1.8f*deep; shadowElevation=22.dp.toPx(); shape=RoundedCornerShape(24.dp); clip=true })
             }
             Icon(Glyph.logo,null,Modifier.offset(36.dp,40.dp).size(68.dp),tint=Tone.accent)
             Text(title,Modifier.offset(44.dp,118.dp),fontSize=46.sp,lineHeight=52.sp,letterSpacing=(-1.6).sp,fontWeight=FontWeight.Bold,color=Color.White)
             Text(about,Modifier.offset(45.dp,178.dp),fontSize=17.sp,lineHeight=24.sp,color=Color.White.copy(.78f))
             below()
+            Text("Instalator FreeWave",Modifier.align(Alignment.TopCenter).padding(top=12.dp),fontSize=13.sp,color=Color.White.copy(.6f))
+            for((x,close) in listOf(664 to false,712 to true)) Canvas(Modifier.offset(x.dp,0.dp).size(48.dp,40.dp)) {
+                val r=5.dp.toPx()
+                val pen=1.3.dp.toPx()
+                val ink=Color.White.copy(.85f)
+                if(close) { drawLine(ink,center.minus(Offset(r,r)),center.plus(Offset(r,r)),pen,StrokeCap.Round); drawLine(ink,center.plus(Offset(-r,r)),center.plus(Offset(r,-r)),pen,StrokeCap.Round) }
+                else drawLine(ink,center.minus(Offset(r,0f)),center.plus(Offset(r,0f)),pen,StrokeCap.Round)
+            }
         }
     }
     @Composable private fun Action(label:String) {

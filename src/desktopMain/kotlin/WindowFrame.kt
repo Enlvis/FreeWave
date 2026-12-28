@@ -8,13 +8,14 @@ private val system=System.getProperty("os.name").lowercase()
 internal val windows=system.startsWith("windows")
 internal val mac=system.startsWith("mac")
 
-/** Belka okna w kolorze aplikacji. Bez tego Windows rysuje białą nad ciemnym ekranem. */
-internal fun darken(window:ComposeWindow) {
+/** Wtapia okno w aplikację: na Macu chowa belkę, a w Windows 11 zaokrągla rogi i dodaje cień. */
+internal fun dress(window:ComposeWindow) {
     window.background=Color(0x0D0C13)
-    if(mac) window.rootPane.putClientProperty("apple.awt.transparentTitleBar",true)
+    if(mac) for(name in listOf("apple.awt.fullWindowContent","apple.awt.transparentTitleBar")) window.rootPane.putClientProperty(name,true)
+    if(mac) window.rootPane.putClientProperty("apple.awt.windowTitleVisible",false)
     if(windows) runCatching {
         val set=NativeLibrary.getInstance("dwmapi").getFunction("DwmSetWindowAttribute")
-        // 20 włącza ciemną belkę, a 35 ustawia jej kolor (BGR) w Windows 11. Starsze systemy to pomijają.
-        for((kind,value) in listOf(20 to 1,35 to 0x130C0D)) set.invokeInt(arrayOf(Pointer(window.windowHandle),kind,IntByReference(value),4))
+        // 20 to ciemna ramka, 33 zaokrąglenie, a 34 kolor obwódki (BGR). Starsze systemy to pomijają.
+        for((kind,value) in listOf(20 to 1,33 to 2,34 to 0x33292B)) set.invokeInt(arrayOf(Pointer(window.windowHandle),kind,IntByReference(value),4))
     }
 }

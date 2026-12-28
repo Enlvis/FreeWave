@@ -1,5 +1,6 @@
 package freewave.app
 
+import t
 import android.net.Uri
 import android.os.Bundle
 import android.webkit.*
@@ -27,7 +28,7 @@ class WebPlayerActivity: ComponentActivity() {
         if(page.scheme!="https" || page.host !in setOf("www.youtube.com","w.soundcloud.com")) { finish(); return }
         setContent {
             Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-                TextButton({finish()}) { Text("Wróć do FreeWave",color=Color(0xFFFF4D9E),fontWeight=FontWeight.SemiBold) }
+                TextButton({finish()}) { Text(t("Wróć do FreeWave"),color=Color(0xFFFF4D9E),fontWeight=FontWeight.SemiBold) }
                 AndroidView(modifier=Modifier.fillMaxSize(),factory={ ctx ->
                     WebView(ctx).apply {
                         web=this

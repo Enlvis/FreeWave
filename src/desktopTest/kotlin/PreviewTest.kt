@@ -4,6 +4,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.unit.Density
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import java.io.File
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.coroutines.CoroutineContext
@@ -31,7 +34,7 @@ class PreviewTest {
         .mapIndexed { i,(name,artist) -> Track(name,"$i",artist,listOf("Fala","Sól","Peron 4","Zorza","Kwiaty")[i%5]) }
 
     @OptIn(ExperimentalComposeUiApi::class)
-    private fun shot(name:String,full:Boolean=true,glass:Boolean=true,tv:Boolean=false,outputs:Boolean=false,size:Pair<Int,Int> =if(tv) 1920 to 1080 else 824 to 1740,setup:(Player,Nav,FakeAudio)->Unit={_,_,_->}) {
+    private fun shot(name:String,full:Boolean=true,glass:Boolean=true,tv:Boolean=false,outputs:Boolean=false,size:Pair<Int,Int> =if(tv) 1920 to 1080 else 824 to 1740,view:(@androidx.compose.runtime.Composable (Player)->Unit)?=null,setup:(Player,Nav,FakeAudio)->Unit={_,_,_->}) {
         // SHOTS ogranicza zrzuty do pasujących nazw, na przykład SHOTS=tv.
         System.getenv("SHOTS")?.let { if(!Regex(it).containsMatchIn(name)) return }
         val audio=FakeAudio()
@@ -53,12 +56,14 @@ class PreviewTest {
         setup(player,nav,audio)
         val dir=File("screenshots/redesign").apply { mkdirs() }
         val queue=FrameQueue()
-        val scene=ImageComposeScene(size.first,size.second,Density(2f),queue) { CompositionLocalProvider(LocalGlass provides if(glass) ::skiaGlass else null,LocalBlur provides glass,LocalWeb provides FakeWeb) { if(tv) TvShell(player,nav) else Shell(player,nav) } }
+        val scene=ImageComposeScene(size.first,size.second,Density(2f),queue) { CompositionLocalProvider(LocalGlass provides if(glass) ::skiaGlass else null,LocalBlur provides glass,LocalWeb provides FakeWeb) { if(view!=null) view(player) else if(tv) TvShell(player,nav) else if(size==2480 to 1580) CompositionLocalProvider(LocalBar provides barHeight) {
+            Box { Shell(player,nav); Box(Modifier.align(Alignment.TopEnd)) { Controls(false,{},{},{}) } }
+        } else Shell(player,nav) } }
         try {
             var frame=scene.render(0)
             for(i in 1..90) { Thread.sleep(9); queue.drain(); frame=scene.render(i*32_000_000L) }
             File(dir,"$name.png").writeBytes(frame.encodeToData()!!.bytes)
-        } finally { scene.close(); System.gc() }
+        } finally { scene.close(); english=false; System.gc() }
     }
     @Test fun screens() {
         shot("01-start")
@@ -82,6 +87,16 @@ class PreviewTest {
         shot("tab-7-start-pion",size=tall)
         shot("tab-8-odtwarzacz-pion",size=tall,outputs=true) { p,n,_ -> n.player=true; p.write(library[6],song) }
         val window=2480 to 1580
+        shot("start-1-powitanie",full=false,view={ Welcome(it) { } })
+        shot("start-2-jezyk",full=false,view={ Welcome(it,1) { } })
+        shot("start-3-pc",full=false,size=window,view={ Welcome(it) { } })
+        shot("start-4-pc-jezyk",full=false,size=window,view={ Welcome(it,1) { } })
+        shot("start-5-tablet",full=false,size=tall,view={ Welcome(it,1) { } })
+        shot("start-6-tv",full=false,size=1920 to 1080,view={ Welcome(it,1,true) { } })
+        shot("en-1-start") { _,_,_ -> english=true }
+        shot("en-2-konto") { _,n,_ -> english=true; n.open(Kind.Account) }
+        shot("en-3-pc",size=window) { _,n,_ -> english=true; n.tab=Tab.Search; n.query="night" }
+        shot("en-4-tv",tv=true) { _,n,_ -> english=true; n.tab=Tab.Library }
         shot("pc-1-start",size=window)
         shot("pc-2-odtwarzacz",size=window) { p,n,_ -> n.player=true; p.write(library[6],song) }
         shot("pc-3-utwory",size=window) { _,n,_ -> n.tab=Tab.Library; n.open(Kind.Songs) }

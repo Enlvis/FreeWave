@@ -23,9 +23,9 @@ internal fun Screen(title:String,back:(()->Unit)?=null,large:Boolean=true,action
     val state=rememberLazyListState()
     val moved by remember { derivedStateOf { state.firstVisibleItemIndex>0 || state.firstVisibleItemScrollOffset>110 } }
     val shown by animateFloatAsState(if(moved) 1f else 0f)
-    val top=WindowInsets.safeDrawing.only(WindowInsetsSides.Top+WindowInsetsSides.Horizontal)
+    val top=safeArea.only(WindowInsetsSides.Top+WindowInsetsSides.Horizontal)
     Layers(under={
-        LazyColumn(Modifier.fillMaxSize(),state,contentPadding=WindowInsets.safeDrawing.asPaddingValues().let { inset ->
+        LazyColumn(Modifier.fillMaxSize(),state,contentPadding=safeArea.asPaddingValues().let { inset ->
             PaddingValues(top=inset.calculateTopPadding()+if(back!=null) 60.dp else 14.dp,bottom=inset.calculateBottomPadding()+160.dp) }) {
             if(large) item(key="title") {
                 Row(Modifier.fillMaxWidth().padding(start=side,end=side,bottom=10.dp).heightIn(min=46.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -39,7 +39,7 @@ internal fun Screen(title:String,back:(()->Unit)?=null,large:Boolean=true,action
         }
     }) {
         Row(Modifier.fillMaxWidth().windowInsetsPadding(top).padding(horizontal=16.dp,vertical=8.dp).padding(top=if(back==null) 7.dp else 0.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-            if(back!=null) GlassTap(Glyph.back,"Wróć",back)
+            if(back!=null) GlassTap(Glyph.back,t("Wróć"),back)
             Spacer(Modifier.weight(1f))
             actions()
         }
@@ -67,7 +67,7 @@ private fun Names(player:Player,song:Track) {
 
 @Composable
 internal fun Heading(label:String,more:(()->Unit)?=null) {
-    val row=Modifier.fillMaxWidth().then(if(more!=null) Modifier.press(label="Pokaż wszystko",action=more) else Modifier).padding(start=side,end=side,top=24.dp,bottom=12.dp)
+    val row=Modifier.fillMaxWidth().then(if(more!=null) Modifier.press(label=t("Pokaż wszystko"),action=more) else Modifier).padding(start=side,end=side,top=24.dp,bottom=12.dp)
     Row(row,verticalAlignment=Alignment.CenterVertically) {
         Text(label,Modifier.semantics { heading() },fontSize=22.sp,fontWeight=FontWeight.Bold,letterSpacing=(-.5).sp)
         if(more!=null) Icon(Glyph.next,null,Modifier.padding(start=3.dp).size(20.dp),tint=Tone.muted)
@@ -78,9 +78,9 @@ internal fun Heading(label:String,more:(()->Unit)?=null) {
 internal fun Welcome(player:Player) {
     Column(Modifier.fillMaxWidth().padding(horizontal=36.dp).padding(top=70.dp),horizontalAlignment=Alignment.CenterHorizontally) {
         Icon(Glyph.logo,null,Modifier.size(150.dp),tint=Color.Unspecified)
-        Text("Twoja muzyka, bez reklam",Modifier.padding(top=10.dp),fontWeight=FontWeight.Bold,fontSize=24.sp,letterSpacing=(-.6).sp,textAlign=TextAlign.Center)
-        Text("Dodaj pliki z urządzenia. Tytuły, artystów i okładki FreeWave odczyta sam.",Modifier.padding(top=8.dp,bottom=24.dp),color=Tone.muted,textAlign=TextAlign.Center,lineHeight=22.sp)
-        Pill("Dodaj muzykę",Glyph.plus,true) { player.audio.pick(player::add) }
+        Text(t("Twoja muzyka, bez reklam"),Modifier.padding(top=10.dp),fontWeight=FontWeight.Bold,fontSize=24.sp,letterSpacing=(-.6).sp,textAlign=TextAlign.Center)
+        Text(t("Dodaj pliki z urządzenia. Tytuły, artystów i okładki FreeWave odczyta sam."),Modifier.padding(top=8.dp,bottom=24.dp),color=Tone.muted,textAlign=TextAlign.Center,lineHeight=22.sp)
+        Pill(t("Dodaj muzykę"),Glyph.plus,true) { player.audio.pick(player::add) }
     }
 }
 
@@ -98,27 +98,27 @@ internal fun Pill(label:String,icon:ImageVector?,strong:Boolean,modifier:Modifie
 internal fun LibraryScreen(player:Player,nav:Nav) {
     val columns=LocalColumns.current
     val wide=wide
-    Screen("Biblioteka",actions={ GlassTap(Glyph.plus,"Dodaj muzykę") { player.audio.pick(player::add) }; if(!wide) GlassTap(Glyph.user,"Konto") { nav.open(Kind.Account) } }) {
+    Screen(t("Biblioteka"),actions={ GlassTap(Glyph.plus,t("Dodaj muzykę")) { player.audio.pick(player::add) }; if(!wide) GlassTap(Glyph.user,t("Konto")) { nav.open(Kind.Account) } }) {
         // Na tablecie te same skróty stoją już w panelu bocznym.
         if(!wide) item {
             Column {
-                Line(Glyph.playlist,"Playlisty",player.playlists.size) { nav.open(Kind.Playlists) }
-                Line(Glyph.artist,"Artyści",player.songs.mapNotNull { it.artist.ifEmpty { null } }.distinct().size) { nav.open(Kind.Artists) }
-                Line(Glyph.album,"Albumy",player.songs.mapNotNull { it.album.ifEmpty { null } }.distinct().size) { nav.open(Kind.Albums) }
-                Line(Glyph.note,"Utwory",player.songs.size) { nav.open(Kind.Songs) }
-                Line(Glyph.heart,"Ulubione",player.likes.size) { nav.open(Kind.Liked) }
+                Line(Glyph.playlist,t("Playlisty"),player.playlists.size) { nav.open(Kind.Playlists) }
+                Line(Glyph.artist,t("Artyści"),player.songs.mapNotNull { it.artist.ifEmpty { null } }.distinct().size) { nav.open(Kind.Artists) }
+                Line(Glyph.album,t("Albumy"),player.songs.mapNotNull { it.album.ifEmpty { null } }.distinct().size) { nav.open(Kind.Albums) }
+                Line(Glyph.note,t("Utwory"),player.songs.size) { nav.open(Kind.Songs) }
+                Line(Glyph.heart,t("Ulubione"),player.likes.size) { nav.open(Kind.Liked) }
             }
         }
         if(player.songs.isEmpty()) item {
             Column(Modifier.fillMaxWidth().padding(horizontal=36.dp).padding(top=54.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-                Text("Tu pojawi się Twoja muzyka",fontWeight=FontWeight.Bold,fontSize=20.sp)
-                Text("Zacznij od dodania plików z urządzenia.",Modifier.padding(top=6.dp,bottom=20.dp),color=Tone.muted,textAlign=TextAlign.Center)
-                Pill("Dodaj muzykę",Glyph.plus,true) { player.audio.pick(player::add) }
+                Text(t("Tu pojawi się Twoja muzyka"),fontWeight=FontWeight.Bold,fontSize=20.sp)
+                Text(t("Zacznij od dodania plików z urządzenia."),Modifier.padding(top=6.dp,bottom=20.dp),color=Tone.muted,textAlign=TextAlign.Center)
+                Pill(t("Dodaj muzykę"),Glyph.plus,true) { player.audio.pick(player::add) }
             }
         } else {
-            item { Heading("Ostatnio dodane") }
+            item { Heading(t("Ostatnio dodane")) }
             tiles(player.newest,columns) { song ->
-                Column(Modifier.press { player.play(player.newest,song,from="Biblioteka") }) {
+                Column(Modifier.press { player.play(player.newest,song,from=t("Biblioteka")) }) {
                     Cover(player,song,Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(14.dp)))
                     Names(player,song)
                 }
@@ -158,8 +158,8 @@ internal fun SongRow(player:Player,nav:Nav,song:Track,number:Int?=null,list:Stri
             val under=listOf(song.artist,sourceOf(song.url)?.label.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ")
             if(under.isNotEmpty() && number==null) Text(under,maxLines=1,overflow=TextOverflow.Ellipsis,fontSize=14.sp,lineHeight=18.sp,color=Tone.muted)
         }
-        if(player.liked(song)) Icon(Glyph.heartFull,"Ulubiony",Modifier.size(14.dp),tint=Tone.accent)
-        IconTap(Glyph.more,"Więcej opcji",size=21.dp,tint=Tone.muted) { nav.menu=Menu(song,list) }
+        if(player.liked(song)) Icon(Glyph.heartFull,t("Ulubiony"),Modifier.size(14.dp),tint=Tone.accent)
+        IconTap(Glyph.more,t("Więcej opcji"),size=21.dp,tint=Tone.muted) { nav.menu=Menu(song,list) }
     }
     HorizontalDivider(Modifier.padding(start=if(number!=null) 50.dp else 81.dp),thickness=.7.dp,color=Tone.line)
 }
@@ -167,8 +167,8 @@ internal fun SongRow(player:Player,nav:Nav,song:Track,number:Int?=null,list:Stri
 @Composable
 private fun PlayButtons(player:Player,songs:List<Track>,from:String) {
     Row(Modifier.widthIn(max=460.dp).fillMaxWidth().padding(horizontal=side).padding(top=6.dp,bottom=14.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-        Pill("Odtwórz",Glyph.play,true,Modifier.weight(1f)) { player.play(songs,from=from) }
-        Pill("Losowo",Glyph.shuffle,false,Modifier.weight(1f)) { player.play(songs,shuffle=true,from=from) }
+        Pill(t("Odtwórz"),Glyph.play,true,Modifier.weight(1f)) { player.play(songs,from=from) }
+        Pill(t("Losowo"),Glyph.shuffle,false,Modifier.weight(1f)) { player.play(songs,shuffle=true,from=from) }
     }
 }
 
@@ -184,19 +184,19 @@ private fun Empty(title:String,text:String) {
 internal fun LibraryPage(player:Player,nav:Nav,page:Page,session:SoundCloudSession) {
     val columns=LocalColumns.current
     when(page.kind) {
-        Kind.Songs -> SongList(player,nav,"Utwory",player.newest,"Brak utworów","Dodaj muzykę przyciskiem plus w Bibliotece.")
-        Kind.Liked -> SongList(player,nav,"Ulubione",player.newest.filter(player::liked),"Brak ulubionych","Dotknij serca w odtwarzaczu, a utwór pojawi się tutaj.")
+        Kind.Songs -> SongList(player,nav,t("Utwory"),player.newest,t("Brak utworów"),t("Dodaj muzykę przyciskiem plus w Bibliotece."))
+        Kind.Liked -> SongList(player,nav,t("Ulubione"),player.newest.filter(player::liked),t("Brak ulubionych"),t("Dotknij serca w odtwarzaczu, a utwór pojawi się tutaj."))
         Kind.Artists -> {
             val all=player.songs.filter { it.artist.isNotEmpty() }.groupBy { it.artist }.toList().sortedBy { it.first.lowercase() }
-            Screen("Artyści",nav::back) {
-                if(all.isEmpty()) item { Empty("Brak artystów","Pojawią się, gdy dodasz pliki z zapisanym wykonawcą.") }
+            Screen(t("Artyści"),nav::back) {
+                if(all.isEmpty()) item { Empty(t("Brak artystów"),t("Pojawią się, gdy dodasz pliki z zapisanym wykonawcą.")) }
                 items(all,key={it.first}) { (name,songs) -> GroupRow({ Cover(player,songs.first(),it) },name,songCount(songs.size),CircleShape) { nav.open(Kind.Artist,name) } }
             }
         }
         Kind.Albums -> {
             val all=player.songs.filter { it.album.isNotEmpty() }.groupBy { it.album }.toList().sortedBy { it.first.lowercase() }
-            Screen("Albumy",nav::back) {
-                if(all.isEmpty()) item { Empty("Brak albumów","Pojawią się, gdy dodasz pliki z zapisaną nazwą albumu.") }
+            Screen(t("Albumy"),nav::back) {
+                if(all.isEmpty()) item { Empty(t("Brak albumów"),t("Pojawią się, gdy dodasz pliki z zapisaną nazwą albumu.")) }
                 tiles(all,columns) { (name,songs) ->
                     Column(Modifier.press { nav.open(Kind.Album,name) }) {
                         Cover(player,songs.first(),Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(14.dp)))
@@ -206,19 +206,19 @@ internal fun LibraryPage(player:Player,nav:Nav,page:Page,session:SoundCloudSessi
                 }
             }
         }
-        Kind.Artist -> SongList(player,nav,page.key,player.newest.filter { it.artist==page.key },"Brak utworów","Ten artysta nie ma już utworów w bibliotece.")
+        Kind.Artist -> SongList(player,nav,page.key,player.newest.filter { it.artist==page.key },t("Brak utworów"),t("Ten artysta nie ma już utworów w bibliotece."))
         Kind.Album -> Collection(player,nav,page.key,player.songs.filter { it.album==page.key },null)
         Kind.List -> Collection(player,nav,page.key,player.resolve(player.playlists.firstOrNull { it.name==page.key }?.urls.orEmpty()),page.key)
         Kind.Playlists -> Playlists(player,nav)
-        Kind.Account -> Screen("Konto",nav::back) { item { SoundCloudAccount(session,player.host,player::server,player.jamendo,player::key) { nav.open(it) } } }
+        Kind.Account -> Screen(t("Konto"),nav::back) { item { SoundCloudAccount(session,player.host,player::server,player.jamendo,player::key,player::speak) { nav.open(it) } } }
         Kind.Genre -> GenrePage(player,nav,page.key)
         Kind.Archive -> ArchivePage(player,nav,page.key)
-        Kind.Privacy -> Reading("Polityka prywatności",PrivacyText,nav::back)
-        Kind.Terms -> Reading("Regulamin",TermsText,nav::back)
+        Kind.Privacy -> Reading(t("Polityka prywatności"),PrivacyText,nav::back)
+        Kind.Terms -> Reading(t("Regulamin"),TermsText,nav::back)
         Kind.Root -> Unit
     }
 }
-internal fun artists(songs:List<Track>)=songs.map { it.artist }.filter { it.isNotEmpty() }.distinct().let { if(it.size>2) "Różni artyści" else it.joinToString(", ") }
+internal fun artists(songs:List<Track>)=songs.map { it.artist }.filter { it.isNotEmpty() }.distinct().let { if(it.size>2) t("Różni artyści") else it.joinToString(", ") }
 
 @Composable
 private fun SongList(player:Player,nav:Nav,title:String,songs:List<Track>,empty:String,hint:String) {
@@ -245,9 +245,9 @@ internal fun GroupRow(cover:@Composable (Modifier)->Unit,name:String,info:String
 @Composable
 private fun Playlists(player:Player,nav:Nav) {
     var naming by remember { mutableStateOf(false) }
-    Screen("Playlisty",nav::back,actions={ GlassTap(if(naming) Glyph.close else Glyph.plus,if(naming) "Anuluj" else "Nowa playlista") { naming=!naming } }) {
-        if(naming) item { NameField("Nazwa playlisty") { if(player.create(it)) naming=false } }
-        if(player.playlists.isEmpty() && !naming) item { Empty("Brak playlist","Utwórz pierwszą przyciskiem plus u góry.") }
+    Screen(t("Playlisty"),nav::back,actions={ GlassTap(if(naming) Glyph.close else Glyph.plus,if(naming) t("Anuluj") else t("Nowa playlista")) { naming=!naming } }) {
+        if(naming) item { NameField(t("Nazwa playlisty")) { if(player.create(it)) naming=false } }
+        if(player.playlists.isEmpty() && !naming) item { Empty(t("Brak playlist"),t("Utwórz pierwszą przyciskiem plus u góry.")) }
         items(player.playlists,key={it.name}) { list ->
             val songs=player.resolve(list.urls)
             GroupRow({ PlaylistCover(player,list,it) },list.name,songCount(songs.size),RoundedCornerShape(10.dp)) { nav.open(Kind.List,list.name) }
@@ -260,9 +260,9 @@ private fun Playlists(player:Player,nav:Nav) {
 private fun Collection(player:Player,nav:Nav,title:String,songs:List<Track>,list:String?,note:String="") {
     var asking by remember { mutableStateOf(false) }
     val wide=wide
-    Screen(title,nav::back,large=false,actions={ if(list!=null) { GlassTap(Glyph.image,"Zmień okładkę") { nav.dressing=list }; GlassTap(Glyph.trash,"Usuń playlistę") { asking=true } } }) {
+    Screen(title,nav::back,large=false,actions={ if(list!=null) { GlassTap(Glyph.image,t("Zmień okładkę")) { nav.dressing=list }; GlassTap(Glyph.trash,t("Usuń playlistę")) { asking=true } } }) {
         val own=player.playlists.firstOrNull { it.name==list }
-        val by=if(list!=null) "Playlista" else artists(songs)
+        val by=if(list!=null) t("Playlista") else artists(songs)
         if(wide) item {
             Row(Modifier.fillMaxWidth().padding(horizontal=side).padding(top=6.dp,bottom=20.dp),verticalAlignment=Alignment.Bottom) {
                 val art=Modifier.size(224.dp).shadow(26.dp,RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp))
@@ -283,14 +283,14 @@ private fun Collection(player:Player,nav:Nav,title:String,songs:List<Track>,list
         }
         if(asking) item {
             Column(Modifier.padding(horizontal=side,vertical=8.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Tone.raised).padding(18.dp)) {
-                Text("Usunąć tę playlistę? Utwory zostaną w bibliotece.",lineHeight=22.sp)
+                Text(t("Usunąć tę playlistę? Utwory zostaną w bibliotece."),lineHeight=22.sp)
                 Row(Modifier.padding(top=14.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                    Pill("Usuń",null,true) { nav.back(); player.delete(title) }
-                    Pill("Anuluj",null,false) { asking=false }
+                    Pill(t("Usuń"),null,true) { nav.back(); player.delete(title) }
+                    Pill(t("Anuluj"),null,false) { asking=false }
                 }
             }
         }
-        if(songs.isEmpty()) { item { Empty("Pusta playlista","Dodaj utwory z menu z trzema kropkami przy tytule.") }; return@Screen }
+        if(songs.isEmpty()) { item { Empty(t("Pusta playlista"),t("Dodaj utwory z menu z trzema kropkami przy tytule.")) }; return@Screen }
         if(!wide) item { PlayButtons(player,songs,title) }
         itemsIndexed(songs,key={_,s->s.url}) { i,song -> SongRow(player,nav,song,if(list==null) i+1 else null,list) { player.play(songs,song,from=title) } }
         item { Text(songCount(songs.size)+note,Modifier.padding(horizontal=side,vertical=18.dp),color=Tone.muted,fontSize=14.sp) }
@@ -302,12 +302,12 @@ private fun Collection(player:Player,nav:Nav,title:String,songs:List<Track>,list
 private fun GenrePage(player:Player,nav:Nav,key:String) {
     val catalog=LocalCatalog.current
     val genre=genres.firstOrNull { it.label==key }
-    val title=genre?.label ?: "Popularne"
+    val title=t(genre?.label ?: t("Popularne"))
     val found=rememberFetch(key) { catalog.trending(genre?.audius.orEmpty()) }
     val songs=found.value.orEmpty()
     Screen(title,nav::back) {
-        if(songs.isEmpty()) { item { Waiting(found,"Nic tu teraz nie ma") }; return@Screen }
-        item { Text("Najczęściej słuchane w tym tygodniu na Audius",Modifier.padding(horizontal=side).padding(bottom=12.dp),color=Tone.muted,fontSize=15.sp) }
+        if(songs.isEmpty()) { item { Waiting(found,t("Nic tu teraz nie ma")) }; return@Screen }
+        item { Text(t("Najczęściej słuchane w tym tygodniu na Audius"),Modifier.padding(horizontal=side).padding(bottom=12.dp),color=Tone.muted,fontSize=15.sp) }
         item { PlayButtons(player,songs,"$title, Audius") }
         items(songs,key={it.url}) { song -> SongRow(player,nav,song) { player.play(songs,song,from="$title, Audius") } }
     }
@@ -319,7 +319,7 @@ private fun ArchivePage(player:Player,nav:Nav,id:String) {
     val found=rememberFetch(id) { catalog.album(id) }
     val album=found.value
     if(album!=null && album.second.isNotEmpty()) Collection(player,nav,album.first.title,album.second,null," z Internet Archive")
-    else Screen("Album",nav::back) { item { Waiting(found,"Brak plików MP3",album!=null) } }
+    else Screen("Album",nav::back) { item { Waiting(found,t("Brak plików MP3"),album!=null) } }
 }
 
 /** Kółko, błąd z ponowieniem albo informacja, że nic nie ma. */
@@ -328,9 +328,9 @@ internal fun Waiting(fetch:Fetch<*>,empty:String,done:Boolean=!fetch.busy) {
     Column(Modifier.fillMaxWidth().padding(horizontal=36.dp,vertical=54.dp),horizontalAlignment=Alignment.CenterHorizontally) {
         when {
             fetch.failed -> {
-                Text("Nie udało się pobrać",fontWeight=FontWeight.Bold,fontSize=20.sp)
-                Text("Sprawdź internet i spróbuj jeszcze raz.",Modifier.padding(top=6.dp,bottom=18.dp),color=Tone.muted,textAlign=TextAlign.Center)
-                Pill("Spróbuj ponownie",null,false) { fetch.attempt++ }
+                Text(t("Nie udało się pobrać"),fontWeight=FontWeight.Bold,fontSize=20.sp)
+                Text(t("Sprawdź internet i spróbuj jeszcze raz."),Modifier.padding(top=6.dp,bottom=18.dp),color=Tone.muted,textAlign=TextAlign.Center)
+                Pill(t("Spróbuj ponownie"),null,false) { fetch.attempt++ }
             }
             done -> Text(empty,color=Tone.muted)
             else -> CircularProgressIndicator(color=Tone.accentSoft,strokeWidth=3.dp)

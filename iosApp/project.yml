@@ -10,7 +10,7 @@ targets:
       properties:
         CFBundleDisplayName: FreeWave
         CFBundleShortVersionString: "0.2"
-        CFBundleVersion: "2"
+        CFBundleVersion: "3"
         CADisableMinimumFrameDurationOnPhone: true
         UIUserInterfaceStyle: Dark
         UIBackgroundModes: [audio]

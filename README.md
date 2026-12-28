@@ -9,6 +9,7 @@ i Compose Multiplatform jest w src/commonMain. Kod jest na licencji MIT.
 
 Biblioteka, ulubione, playlisty i kolejka działają na plikach z urządzenia. Tytuły, artystów
 i okładki FreeWave odczytuje z tagów, a gdy ich brakuje, z nazwy "Artysta - Tytuł".
+Aplikacja mówi po polsku i po angielsku. Język wybierasz przy pierwszym uruchomieniu, a później zmieniasz w Koncie.
 Dane zostają na urządzeniu. Zobacz [politykę prywatności](PRIVACY.md) i [regulamin](TERMS.md).
 
 ## Skąd gra muzyka
@@ -59,6 +60,7 @@ po wypchnięciu taga zaczynającego się od v.
 - **macOS:** osobny `.dmg` na Apple Silicon i na Intela.
 - **Linux:** `.deb` na Ubuntu i Debiana oraz `.tar.gz` na inne dystrybucje. Dźwięk potrzebuje bibliotek FFmpeg (libavcodec).
 - Muzykę dodasz też, upuszczając pliki lub cały folder na okno. Czyta MP3, M4A, WAV i AIFF.
+- Okno ma własny pasek. Podwójne kliknięcie je powiększa, a przeciągnięcie do krawędzi ekranu ustawia na całym ekranie lub połowie.
 - Skróty: spacja odtwarza i zatrzymuje, Ctrl i strzałki zmieniają utwór, Ctrl+F szuka, a Esc cofa. Na Macu zamiast Ctrl jest Cmd.
 - Linki YouTube i SoundCloud otwierają się w przeglądarce. Rzucania na telewizor na komputerze nie ma.
 

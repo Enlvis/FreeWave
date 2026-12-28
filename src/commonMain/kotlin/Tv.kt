@@ -84,7 +84,7 @@ internal fun TvShell(player:Player,nav:Nav) = FreeWaveTheme {
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Tone.base.copy(.25f),Tone.base.copy(.78f),Tone.base)))) 
                 AnimatedContent(Triple(nav.tab,nav.page,nav.depth),transitionSpec={ fadeIn(tween(220)) togetherWith fadeOut(tween(140)) }) { (tab,page) ->
                     when {
-                        page.kind==Kind.Account -> TvAbout()
+                        page.kind==Kind.Account -> TvAbout(player)
                         page.kind!=Kind.Root -> TvPage(player,page) { lit=it }
                         tab==Tab.Home -> TvHome(player,nav) { lit=it }
                         tab==Tab.Search -> TvSearch(player,nav) { lit=it }
@@ -102,13 +102,13 @@ private fun BoxScope.TvBar(player:Player,nav:Nav) {
         Icon(Glyph.logo,"FreeWave",Modifier.size(46.dp),tint=Tone.accent)
         Spacer(Modifier.weight(1f))
         Row(Modifier.glass(CircleShape,10.dp).padding(4.dp),horizontalArrangement=Arrangement.spacedBy(2.dp)) {
-            Tab.entries.forEach { tab -> TvTab(tab.label,tab.icon,nav.tab==tab) { nav.choose(tab) } }
+            Tab.entries.forEach { tab -> TvTab(t(tab.label),tab.icon,nav.tab==tab) { nav.choose(tab) } }
             TvTab("",Glyph.user,nav.page.kind==Kind.Account) { nav.open(Kind.Account) }
         }
         Spacer(Modifier.weight(1f))
         val song=player.current
         if(song==null) Spacer(Modifier.width(46.dp))
-        else Row(Modifier.width(188.dp).height(48.dp).remote(CircleShape,"Otwórz odtwarzacz",1.05f) { nav.player=true }.background(Color.White.copy(.12f)).padding(start=6.dp,end=14.dp),verticalAlignment=Alignment.CenterVertically) {
+        else Row(Modifier.width(188.dp).height(48.dp).remote(CircleShape,t("Otwórz odtwarzacz"),1.05f) { nav.player=true }.background(Color.White.copy(.12f)).padding(start=6.dp,end=14.dp),verticalAlignment=Alignment.CenterVertically) {
             Cover(player,song,Modifier.size(36.dp).clip(CircleShape))
             Column(Modifier.weight(1f).padding(start=9.dp)) {
                 Text(song.name,fontSize=13.sp,lineHeight=16.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
@@ -124,7 +124,7 @@ private fun TvTab(label:String,icon:ImageVector,on:Boolean,action:()->Unit) {
     val fill by animateColorAsState(when { focused -> Color.White; on -> Color.White.copy(.18f); else -> Color.Transparent })
     val tint=when { focused -> Tone.base; on -> Tone.accentSoft; else -> Color.White }
     Row(Modifier.fillMaxHeight().clip(CircleShape).background(fill).onFocusChanged { focused=it.isFocused }.clickable(remember { MutableInteractionSource() },null,role=Role.Tab,onClick=action)
-        .semantics { selected=on; if(label.isEmpty()) contentDescription="O aplikacji" }.padding(horizontal=if(label.isEmpty()) 12.dp else 17.dp),verticalAlignment=Alignment.CenterVertically) {
+        .semantics { selected=on; if(label.isEmpty()) contentDescription=t("O aplikacji") }.padding(horizontal=if(label.isEmpty()) 12.dp else 17.dp),verticalAlignment=Alignment.CenterVertically) {
         Icon(icon,null,Modifier.size(18.dp),tint=tint)
         if(label.isNotEmpty()) Text(label,Modifier.padding(start=7.dp),color=tint,fontSize=14.sp,fontWeight=FontWeight.SemiBold)
     }
@@ -149,9 +149,9 @@ private fun TvHome(player:Player,nav:Nav,light:(Track)->Unit) {
     if(songs.isEmpty() && player.songs.isEmpty()) {
         Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
             if(popular.failed) {
-                Text("Brak połączenia z Audius",fontSize=26.sp,fontWeight=FontWeight.Bold)
-                Text("Sprawdź internet w telewizorze.",Modifier.padding(top=6.dp,bottom=20.dp),color=Tone.muted)
-                TvButton("Spróbuj ponownie",null,Modifier.focusRequester(start),true) { popular.attempt++ }
+                Text(t("Brak połączenia z Audius"),fontSize=26.sp,fontWeight=FontWeight.Bold)
+                Text(t("Sprawdź internet w telewizorze."),Modifier.padding(top=6.dp,bottom=20.dp),color=Tone.muted)
+                TvButton(t("Spróbuj ponownie"),null,Modifier.focusRequester(start),true) { popular.attempt++ }
             } else CircularProgressIndicator(color=Tone.accentSoft)
         }
         return
@@ -165,7 +165,7 @@ private fun TvHome(player:Player,nav:Nav,light:(Track)->Unit) {
                     Text(spot.title,Modifier.padding(bottom=18.dp).widthIn(max=440.dp).semantics { heading() },fontSize=40.sp,lineHeight=45.sp,letterSpacing=(-1.2).sp,fontWeight=FontWeight.Bold)
                     Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                         TvButton(spot.button,Glyph.play,Modifier.focusRequester(start).onFocusChanged { if(it.isFocused) light(spot.songs.first()) },true) { spot.open(); nav.player=true }
-                        TvButton("Losowo",Glyph.shuffle) { player.play(spot.songs,shuffle=true,from=spot.title); nav.player=true }
+                        TvButton(t("Losowo"),Glyph.shuffle) { player.play(spot.songs,shuffle=true,from=spot.title); nav.player=true }
                     }
                 }
                 Box(Modifier.width(360.dp).fillMaxHeight()) {
@@ -178,10 +178,10 @@ private fun TvHome(player:Player,nav:Nav,light:(Track)->Unit) {
             }
         }
         val picks=picks(player,nav)
-        if(picks.isNotEmpty()) item { TvRow("Wybrane dla Ciebie",picks) { TvTile(it.name,it.info,it.cover,open=it.open) } }
-        if(recent.isNotEmpty()) item { TvSongs(player,nav,"Wróć do słuchania",recent,"Ostatnio słuchane",light) }
-        if(songs.isNotEmpty()) item { TvSongs(player,nav,"Popularne na Audius",songs,"Popularne, Audius",light) }
-        if(liked.isNotEmpty()) item { TvSongs(player,nav,"Ulubione",liked,"Ulubione",light) }
+        if(picks.isNotEmpty()) item { TvRow(t("Wybrane dla Ciebie"),picks) { TvTile(it.name,it.info,it.cover,open=it.open) } }
+        if(recent.isNotEmpty()) item { TvSongs(player,nav,t("Wróć do słuchania"),recent,t("Ostatnio słuchane"),light) }
+        if(songs.isNotEmpty()) item { TvSongs(player,nav,t("Popularne na Audius"),songs,t("Popularne, Audius"),light) }
+        if(liked.isNotEmpty()) item { TvSongs(player,nav,t("Ulubione"),liked,t("Ulubione"),light) }
     }
 }
 
@@ -215,24 +215,24 @@ private fun TvSearch(player:Player,nav:Nav,light:(Track)->Unit) {
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(top=92.dp,bottom=40.dp)) {
         item(key="field") {
             Row(Modifier.fillMaxWidth().padding(horizontal=edge),verticalAlignment=Alignment.CenterVertically) {
-                Text("Przeglądaj",Modifier.weight(1f).semantics { heading() },fontSize=34.sp,fontWeight=FontWeight.Bold,letterSpacing=(-1).sp)
+                Text(t("Przeglądaj"),Modifier.weight(1f).semantics { heading() },fontSize=34.sp,fontWeight=FontWeight.Bold,letterSpacing=(-1).sp)
                 var on by remember { mutableStateOf(false) }
-                SearchField(nav,Modifier.width(400.dp).onFocusChanged { on=it.hasFocus }.border(if(on) 3.dp else 0.dp,if(on) Color.White else Color.Transparent,CircleShape),"Utwór lub artysta")
+                SearchField(nav,Modifier.width(400.dp).onFocusChanged { on=it.hasFocus }.border(if(on) 3.dp else 0.dp,if(on) Color.White else Color.Transparent,CircleShape),t("Utwór lub artysta"))
             }
         }
         if(asked.length<2) items(genres.indices.chunked(4)) { row ->
             Row(Modifier.fillMaxWidth().padding(horizontal=edge).padding(top=18.dp),horizontalArrangement=Arrangement.spacedBy(18.dp)) {
                 row.forEach { i ->
-                    Box(Modifier.weight(1f).aspectRatio(1.35f).then(if(i==0) Modifier.focusRequester(start) else Modifier).remote(RoundedCornerShape(18.dp),genres[i].label,1.06f) { nav.open(Kind.Genre,genres[i].label) }) {
+                    Box(Modifier.weight(1f).aspectRatio(1.35f).then(if(i==0) Modifier.focusRequester(start) else Modifier).remote(RoundedCornerShape(18.dp),t(genres[i].label),1.06f) { nav.open(Kind.Genre,genres[i].label) }) {
                         Artwork(60+i,Modifier.fillMaxSize())
                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent,Color.Black.copy(.72f)))))
-                        Text(genres[i].label,Modifier.align(Alignment.BottomStart).padding(15.dp),fontSize=18.sp,fontWeight=FontWeight.Bold)
+                        Text(t(genres[i].label),Modifier.align(Alignment.BottomStart).padding(15.dp),fontSize=18.sp,fontWeight=FontWeight.Bold)
                     }
                 }
             }
         } else {
             val mine=player.newest.filter { s -> listOf(s.name,s.artist,s.album).any { it.contains(asked,true) } }
-            if(mine.isNotEmpty()) item { TvSongs(player,nav,"W Twojej bibliotece",mine,"Wyniki wyszukiwania",light) }
+            if(mine.isNotEmpty()) item { TvSongs(player,nav,t("W Twojej bibliotece"),mine,t("Wyniki wyszukiwania"),light) }
             item(key="audius") { TvFound(asked,"Audius",{ catalog.audius(asked) }) { TvSongs(player,nav,"Audius",it,"Audius",light) } }
             if(validKey(player.jamendo)) item(key="jamendo") { TvFound(asked,"Jamendo",{ catalog.jamendo(asked,player.jamendo) }) { TvSongs(player,nav,"Jamendo",it,"Jamendo",light) } }
             item(key="archive") { TvFound(asked,"Internet Archive",{ catalog.archive(asked) }) { found ->
@@ -247,8 +247,8 @@ private fun <T> TvFound(query:String,title:String,load:suspend ()->List<T>,show:
     val all=found.value
     if(!all.isNullOrEmpty()) show(all)
     else if(all==null) Row(Modifier.padding(horizontal=edge,vertical=22.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
-        Text(if(found.failed) "$title nie odpowiada" else title,color=Tone.muted,fontSize=16.sp)
-        if(found.failed) TvButton("Ponów",null) { found.attempt++ } else CircularProgressIndicator(Modifier.size(20.dp),color=Tone.accentSoft,strokeWidth=2.dp)
+        Text(if(found.failed) "$title "+t("nie odpowiada") else title,color=Tone.muted,fontSize=16.sp)
+        if(found.failed) TvButton(t("Ponów"),null) { found.attempt++ } else CircularProgressIndicator(Modifier.size(20.dp),color=Tone.accentSoft,strokeWidth=2.dp)
     }
 }
 
@@ -260,19 +260,19 @@ private fun TvLibrary(player:Player,nav:Nav,light:(Track)->Unit) {
     fun songs(list:List<Track>,from:String)=list.map { s -> TvItem(s.name,s.artist,{ Cover(player,s,it) },s) { player.play(list,s,from=from); nav.player=true } }
     fun groups(by:(Track)->String,kind:Kind)=player.newest.filter { by(it).isNotEmpty() }.groupBy(by).toList().sortedBy { it.first.lowercase() }
         .map { (name,list) -> TvItem(name,songCount(list.size),{ Cover(player,list.first(),it) },list.first()) { nav.open(kind,name) } }
-    val shelves=listOf(Kind.Songs to "Utwory",Kind.Liked to "Ulubione",Kind.Playlists to "Playlisty",Kind.Albums to "Albumy",Kind.Artists to "Artyści")
+    val shelves=listOf(Kind.Songs to t("Utwory"),Kind.Liked to t("Ulubione"),Kind.Playlists to t("Playlisty"),Kind.Albums to t("Albumy"),Kind.Artists to t("Artyści"))
     val all=when(nav.shelf) {
-        Kind.Liked -> songs(player.newest.filter(player::liked),"Ulubione")
+        Kind.Liked -> songs(player.newest.filter(player::liked),t("Ulubione"))
         Kind.Playlists -> player.playlists.map { list -> TvItem(list.name,songCount(player.resolve(list.urls).size),{ PlaylistCover(player,list,it) },null) { nav.open(Kind.List,list.name) } }
         Kind.Albums -> groups({ it.album },Kind.Album)
         Kind.Artists -> groups({ it.artist },Kind.Artist)
-        else -> songs(player.newest,"Biblioteka")
+        else -> songs(player.newest,t("Biblioteka"))
     }
     LazyVerticalGrid(GridCells.Fixed(6),Modifier.fillMaxSize(),contentPadding=PaddingValues(start=edge,end=edge,top=92.dp,bottom=40.dp),
         horizontalArrangement=Arrangement.spacedBy(16.dp),verticalArrangement=Arrangement.spacedBy(20.dp)) {
         item(span={ GridItemSpan(maxLineSpan) }) {
             Column {
-                Text("Biblioteka",Modifier.semantics { heading() },fontSize=34.sp,fontWeight=FontWeight.Bold,letterSpacing=(-1).sp)
+                Text(t("Biblioteka"),Modifier.semantics { heading() },fontSize=34.sp,fontWeight=FontWeight.Bold,letterSpacing=(-1).sp)
                 Row(Modifier.padding(top=12.dp,bottom=4.dp).focusGroup(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                     shelves.forEach { (kind,label) -> TvButton(label,null,if(kind==nav.shelf) Modifier.focusRequester(start) else Modifier,on=kind==nav.shelf) { nav.shelf=kind } }
                 }
@@ -280,9 +280,9 @@ private fun TvLibrary(player:Player,nav:Nav,light:(Track)->Unit) {
         }
         if(all.isEmpty()) item(span={ GridItemSpan(maxLineSpan) }) {
             Column(Modifier.padding(top=40.dp)) {
-                Text("Nic tu jeszcze nie ma",fontSize=22.sp,fontWeight=FontWeight.Bold)
-                Text("Dodaj serce utworowi z Audius albo wczytaj pliki z telewizora.",Modifier.padding(top=5.dp,bottom=18.dp),color=Tone.muted)
-                TvButton("Dodaj pliki",Glyph.plus) { player.audio.pick(player::add) }
+                Text(t("Nic tu jeszcze nie ma"),fontSize=22.sp,fontWeight=FontWeight.Bold)
+                Text(t("Dodaj serce utworowi z Audius albo wczytaj pliki z telewizora."),Modifier.padding(top=5.dp,bottom=18.dp),color=Tone.muted)
+                TvButton(t("Dodaj pliki"),Glyph.plus) { player.audio.pick(player::add) }
             }
         }
         items(all) { item -> TvTile(item.name,item.info,item.cover,130.dp,active=item.song!=null && nav.shelf in listOf(Kind.Songs,Kind.Liked) && item.song.url==player.current?.url,focused={ item.song?.let(light) },open=item.open) }
@@ -297,7 +297,7 @@ private fun TvPage(player:Player,page:Page,light:(Track)->Unit) {
     val list=player.playlists.firstOrNull { it.name==key }.takeIf { page.kind==Kind.List }
     val fetch=rememberFetch(page) {
         when(page.kind) {
-            Kind.Genre -> (genres.firstOrNull { it.label==key }?.label ?: "Popularne") to catalog.trending(genres.firstOrNull { it.label==key }?.audius.orEmpty())
+            Kind.Genre -> t(genres.firstOrNull { it.label==key }?.label ?: t("Popularne")) to catalog.trending(genres.firstOrNull { it.label==key }?.audius.orEmpty())
             Kind.Archive -> catalog.album(key).let { it.first.title to it.second }
             else -> key to emptyList()
         }
@@ -310,15 +310,15 @@ private fun TvPage(player:Player,page:Page,light:(Track)->Unit) {
         Kind.Liked -> player.newest.filter(player::liked)
         else -> fetch.value?.second.orEmpty()
     }
-    val title=when(page.kind) { Kind.Songs -> "Utwory"; Kind.Liked -> "Ulubione"; else -> fetch.value?.first ?: key }
-    val under=when(page.kind) { Kind.Genre -> "Najczęściej słuchane na Audius"; Kind.Archive -> "Internet Archive"; Kind.List -> "Playlista"; Kind.Album -> artists(songs); else -> "" }
+    val title=when(page.kind) { Kind.Songs -> t("Utwory"); Kind.Liked -> t("Ulubione"); else -> fetch.value?.first ?: key }
+    val under=when(page.kind) { Kind.Genre -> t("Najczęściej słuchane na Audius"); Kind.Archive -> "Internet Archive"; Kind.List -> t("Playlista"); Kind.Album -> artists(songs); else -> "" }
     val start=rememberStart(songs.isEmpty())
     if(songs.isEmpty()) {
         Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
             when {
-                fetch.failed -> { Text("Nie udało się pobrać",Modifier.padding(bottom=18.dp),fontSize=24.sp,fontWeight=FontWeight.Bold); TvButton("Spróbuj ponownie",null,Modifier.focusRequester(start),true) { fetch.attempt++ } }
+                fetch.failed -> { Text(t("Nie udało się pobrać"),Modifier.padding(bottom=18.dp),fontSize=24.sp,fontWeight=FontWeight.Bold); TvButton(t("Spróbuj ponownie"),null,Modifier.focusRequester(start),true) { fetch.attempt++ } }
                 fetch.busy -> CircularProgressIndicator(color=Tone.accentSoft)
-                else -> Text("Nic tu jeszcze nie ma",fontSize=24.sp,fontWeight=FontWeight.Bold)
+                else -> Text(t("Nic tu jeszcze nie ma"),fontSize=24.sp,fontWeight=FontWeight.Bold)
             }
         }
         return
@@ -331,7 +331,7 @@ private fun TvPage(player:Player,page:Page,light:(Track)->Unit) {
             Text(title,Modifier.padding(top=18.dp).semantics { heading() },fontSize=26.sp,lineHeight=31.sp,letterSpacing=(-.7).sp,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
             Text(listOf(under,songCount(songs.size)).filter { it.isNotEmpty() }.joinToString("\n"),Modifier.padding(top=4.dp,bottom=16.dp),color=Color.White.copy(.72f),fontSize=14.sp,lineHeight=19.sp)
             Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                TvButton("Odtwórz",Glyph.play,Modifier.focusRequester(start),true) { player.play(songs,from=title) }
+                TvButton(t("Odtwórz"),Glyph.play,Modifier.focusRequester(start),true) { player.play(songs,from=title) }
                 TvButton("",Glyph.shuffle) { player.play(songs,shuffle=true,from=title) }
             }
         }
@@ -345,7 +345,7 @@ private fun TvPage(player:Player,page:Page,light:(Track)->Unit) {
                         Text(song.name,fontSize=15.sp,lineHeight=19.sp,fontWeight=FontWeight.SemiBold,color=if(active) Tone.accentSoft else Tone.text,maxLines=1,overflow=TextOverflow.Ellipsis)
                         if(song.artist.isNotEmpty()) Text(song.artist,fontSize=13.sp,lineHeight=17.sp,color=Color.White.copy(.66f),maxLines=1,overflow=TextOverflow.Ellipsis)
                     }
-                    if(player.liked(song)) Icon(Glyph.heartFull,"Ulubiony",Modifier.size(15.dp),tint=Tone.accent)
+                    if(player.liked(song)) Icon(Glyph.heartFull,t("Ulubiony"),Modifier.size(15.dp),tint=Tone.accent)
                 }
             }
         }
@@ -353,13 +353,19 @@ private fun TvPage(player:Player,page:Page,light:(Track)->Unit) {
 }
 
 @Composable
-private fun TvAbout() {
+private fun TvAbout(player:Player) {
     val start=rememberStart(Unit)
-    val parts=listOf("FreeWave $AppVersion" to "Audius i Internet Archive grają od razu, bez konta. Własne pliki i klucz Jamendo dodasz wygodniej w wersji na telefon.")+PrivacyText+TermsText
+    val parts=listOf("FreeWave $AppVersion" to t("Audius i Internet Archive grają od razu, bez konta. Własne pliki i klucz Jamendo dodasz wygodniej w wersji na telefon."))+PrivacyText+TermsText
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(start=edge,end=edge,top=92.dp,bottom=40.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-        itemsIndexed(parts) { i,(title,text) ->
+        item {
+            Row(Modifier.padding(horizontal=18.dp).padding(bottom=10.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                TvButton("Polski",null,if(!english) Modifier.focusRequester(start) else Modifier,on=!english) { player.speak("pl") }
+                TvButton("English",null,if(english) Modifier.focusRequester(start) else Modifier,on=english) { player.speak("en") }
+            }
+        }
+        items(parts) { (title,text) ->
             var on by remember { mutableStateOf(false) }
-            Column(Modifier.widthIn(max=700.dp).then(if(i==0) Modifier.focusRequester(start) else Modifier).onFocusChanged { on=it.isFocused }.focusable().clip(RoundedCornerShape(18.dp)).background(Color.White.copy(if(on) .13f else 0f)).padding(horizontal=18.dp,vertical=13.dp)) {
+            Column(Modifier.widthIn(max=700.dp).onFocusChanged { on=it.isFocused }.focusable().clip(RoundedCornerShape(18.dp)).background(Color.White.copy(if(on) .13f else 0f)).padding(horizontal=18.dp,vertical=13.dp)) {
                 Text(title,fontSize=18.sp,fontWeight=FontWeight.Bold)
                 Text(text,Modifier.padding(top=4.dp),color=Color.White.copy(.74f),fontSize=14.sp,lineHeight=20.sp)
             }
@@ -377,7 +383,7 @@ private fun TvPlayer(player:Player,nav:Nav,song:Track) {
             Column(Modifier.width(300.dp)) {
                 Cover(player,song,Modifier.size(268.dp).shadow(34.dp,RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp)))
                 Text(song.name,Modifier.padding(top=16.dp).semantics { heading() },fontSize=26.sp,lineHeight=31.sp,letterSpacing=(-.7).sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
-                Text(player.problem.ifEmpty { song.artist.ifEmpty { "Nieznany artysta" } },fontSize=18.sp,lineHeight=23.sp,color=if(player.failed) Tone.accentSoft else Color.White.copy(.8f),maxLines=1,overflow=TextOverflow.Ellipsis)
+                Text(player.problem.ifEmpty { song.artist.ifEmpty { t("Nieznany artysta") } },fontSize=18.sp,lineHeight=23.sp,color=if(player.failed) Tone.accentSoft else Color.White.copy(.8f),maxLines=1,overflow=TextOverflow.Ellipsis)
             }
             Box(Modifier.weight(1f).fillMaxHeight().padding(start=44.dp)) { Lyrics(player,song,true) }
         }
@@ -387,16 +393,16 @@ private fun TvPlayer(player:Player,nav:Nav,song:Track) {
             Row(Modifier.fillMaxWidth().focusGroup(),verticalAlignment=Alignment.CenterVertically) {
                 Row(Modifier.weight(1f),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     val liked=player.liked(song)
-                    TvIcon(if(liked) Glyph.heartFull else Glyph.heart,if(liked) "Usuń z ulubionych" else "Dodaj do ulubionych",on=liked) { player.like(song) }
+                    TvIcon(if(liked) Glyph.heartFull else Glyph.heart,if(liked) t("Usuń z ulubionych") else t("Dodaj do ulubionych"),on=liked) { player.like(song) }
                 }
                 Row(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically) {
-                    TvIcon(Glyph.rewind,"Poprzedni",52.dp,action=player::previous)
+                    TvIcon(Glyph.rewind,t("Poprzedni"),52.dp,action=player::previous)
                     if(player.loading) Box(Modifier.size(58.dp),contentAlignment=Alignment.Center) { CircularProgressIndicator(Modifier.size(30.dp),color=Color.White,strokeWidth=3.dp) }
-                    else TvIcon(if(player.playing) Glyph.pause else Glyph.play,if(player.playing) "Pauza" else "Odtwórz",58.dp,modifier=Modifier.focusRequester(start),action=player::toggle)
-                    TvIcon(Glyph.forward,"Następny",52.dp,action=player::next)
+                    else TvIcon(if(player.playing) Glyph.pause else Glyph.play,if(player.playing) t("Pauza") else t("Odtwórz"),58.dp,modifier=Modifier.focusRequester(start),action=player::toggle)
+                    TvIcon(Glyph.forward,t("Następny"),52.dp,action=player::next)
                 }
                 Row(Modifier.weight(1f),horizontalArrangement=Arrangement.spacedBy(6.dp,Alignment.End)) {
-                    TvIcon(Glyph.shuffle,if(player.shuffled) "Wyłącz losowanie" else "Losowo",on=player.shuffled) { player.shuffle() }
+                    TvIcon(Glyph.shuffle,if(player.shuffled) t("Wyłącz losowanie") else t("Losowo"),on=player.shuffled) { player.shuffle() }
                     TvIcon(if(player.loop==Loop.One) Glyph.repeatOne else Glyph.repeat,loopLabel(player),on=player.loop!=Loop.Off,action=player::cycle)
                 }
             }
@@ -417,7 +423,7 @@ private fun TvProgress(player:Player) {
             if(total<=0) return@onKeyEvent false
             if(it.type==KeyEventType.KeyDown) player.seek((player.time+step).coerceIn(0.0,total-1))
             true
-        }.focusable().semantics { contentDescription="Pozycja utworu" },contentAlignment=Alignment.CenterStart) {
+        }.focusable().semantics { contentDescription=t("Pozycja utworu") },contentAlignment=Alignment.CenterStart) {
             val part=if(total>0) (player.time/total).toFloat().coerceIn(0f,1f) else 0f
             Box(Modifier.fillMaxWidth().height(thick).clip(CircleShape).background(Color.White.copy(.28f))) {
                 Box(Modifier.fillMaxWidth(part).fillMaxHeight().clip(CircleShape).background(if(on) Tone.accentSoft else Color.White))

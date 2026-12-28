@@ -19,6 +19,7 @@ FreeWave 0.2 beta: Twoje pliki i muzyka z otwartych serwisów, na telefonie, tab
 - Tytuły, artyści i okładki odczytywane z plików
 - Dziewięć gotowych okładek playlist i wgrywanie własnych
 - Kolejka, losowanie i powtarzanie
+- Powitanie przy pierwszym uruchomieniu i wybór języka: polski albo angielski
 - Wersja na Windows, macOS i Linuksa ze skrótami klawiszowymi i upuszczaniem plików na okno
 - Osobna wersja na Android TV i Google TV, sterowana pilotem
 - Nowy układ na tablety z panelem bocznym i odtwarzaczem w dwóch kolumnach

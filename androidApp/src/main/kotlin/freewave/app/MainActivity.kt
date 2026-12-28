@@ -1,5 +1,6 @@
 package freewave.app
 
+import t
 import App
 import Audio
 import Store
@@ -106,7 +107,7 @@ class MainActivity : ComponentActivity(), Audio {
     }
     override fun pick(add:(List<Track>)->Unit) { addFiles=add; 
         // Wiele telewizorów nie ma systemowego wyboru plików.
-        runCatching { chooser.launch(arrayOf("audio/*")) }.onFailure { addFiles=null; Toast.makeText(this,"To urządzenie nie ma wyboru plików",Toast.LENGTH_LONG).show() }
+        runCatching { chooser.launch(arrayOf("audio/*")) }.onFailure { addFiles=null; Toast.makeText(this,t("To urządzenie nie ma wyboru plików"),Toast.LENGTH_LONG).show() }
     }
     private var player:MediaPlayer?=null
     private var gain=1f

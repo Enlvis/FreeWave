@@ -56,9 +56,9 @@ private suspend fun findVideos(host:String,query:String):Pair<List<Video>,String
     return try {
         val response=client.get("${host.trim().trimEnd('/')}/api/v1/search") { parameter("q",query); parameter("type","video") }
         if(response.status.value!=200) error("HTTP")
-        parseVideos(response.bodyAsText()).let { it to if(it.isEmpty()) "Brak wyników w YouTube." else "" }
+        parseVideos(response.bodyAsText()).let { it to if(it.isEmpty()) t("Brak wyników w YouTube.") else "" }
     } catch(e:CancellationException) { throw e }
-    catch(_:Exception) { emptyList<Video>() to "Serwer Invidious nie odpowiedział. Sprawdź adres w ustawieniach konta." }
+    catch(_:Exception) { emptyList<Video>() to t("Serwer Invidious nie odpowiedział. Sprawdź adres w ustawieniach konta.") }
     finally { client.close() }
 }
 
@@ -70,7 +70,7 @@ internal fun SearchScreen(player:Player,nav:Nav,embed:((String)->Unit)?) {
     val wide=wide
     val columns=if(wide) LocalColumns.current.coerceAtMost(4) else 2
     var note by remember(query) { mutableStateOf("") }
-    fun open(url:String) { try { handler.openUri(url) } catch(_:Exception) { note="Nie można otworzyć linku." } }
+    fun open(url:String) { try { handler.openUri(url) } catch(_:Exception) { note=t("Nie można otworzyć linku.") } }
     fun watch(id:String) { if(embed!=null) embed(youtubePlayer(id)) else open("https://www.youtube.com/watch?v=$id") }
     val video=remember(query) { youtubeId(query).takeIf { "youtu" in query } }
     val sound=remember(query) { soundCloudPlayer(query) }
@@ -78,17 +78,17 @@ internal fun SearchScreen(player:Player,nav:Nav,embed:((String)->Unit)?) {
     var asked by remember { mutableStateOf("") }
     LaunchedEffect(query) { if(query.length<2 || video!=null || sound!=null) asked="" else { delay(450); asked=query } }
 
-    Screen("Przeglądaj",actions={ if(!wide) GlassTap(Glyph.user,"Konto") { nav.open(Kind.Account) } }) {
+    Screen(t("Przeglądaj"),actions={ if(!wide) GlassTap(Glyph.user,t("Konto")) { nav.open(Kind.Account) } }) {
         item(key="search") { SearchField(nav,Modifier.widthIn(max=660.dp).fillMaxWidth().padding(horizontal=20.dp)) }
         if(query.isEmpty()) {
-            item { Heading("Gatunki") }
+            item { Heading(t("Gatunki")) }
             items(genres.indices.chunked(columns)) { pair ->
                 Row(Modifier.padding(horizontal=20.dp).padding(bottom=14.dp),horizontalArrangement=Arrangement.spacedBy(14.dp)) {
                     pair.forEach { i ->
                         Box(Modifier.weight(1f).aspectRatio(1.6f).press { nav.open(Kind.Genre,genres[i].label) }.clip(RoundedCornerShape(18.dp))) {
                             Artwork(60+i,Modifier.fillMaxSize())
                             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent,Color.Black.copy(.7f)))))
-                            Text(genres[i].label,Modifier.align(Alignment.BottomStart).padding(13.dp),color=Color.White,fontWeight=FontWeight.Bold,fontSize=16.sp)
+                            Text(t(genres[i].label),Modifier.align(Alignment.BottomStart).padding(13.dp),color=Color.White,fontWeight=FontWeight.Bold,fontSize=16.sp)
                         }
                     }
                     repeat(columns-pair.size) { Spacer(Modifier.weight(1f)) }
@@ -100,9 +100,9 @@ internal fun SearchScreen(player:Player,nav:Nav,embed:((String)->Unit)?) {
             val service=if(video!=null) "YouTube" else "SoundCloud"
             item {
                 Column(Modifier.padding(horizontal=20.dp,vertical=16.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Tone.raised).padding(22.dp)) {
-                    Text("Link z $service",fontWeight=FontWeight.Bold,fontSize=20.sp)
-                    Text(if(embed!=null) "Zagra w oknie z oficjalnym odtwarzaczem $service, poza kolejką." else "Otworzy się w przeglądarce.",Modifier.padding(top=4.dp,bottom=18.dp),color=Tone.muted,lineHeight=22.sp)
-                    Pill("Odtwórz",Glyph.play,true,Modifier.fillMaxWidth()) { if(video!=null) watch(video) else if(sound!=null) { if(embed!=null) embed(sound) else open(sound) } }
+                    Text(t("Link z")+" $service",fontWeight=FontWeight.Bold,fontSize=20.sp)
+                    Text(if(embed!=null) (if(english) "Plays in a window with the official $service player, outside the queue." else "Zagra w oknie z oficjalnym odtwarzaczem $service, poza kolejką.") else t("Otworzy się w przeglądarce."),Modifier.padding(top=4.dp,bottom=18.dp),color=Tone.muted,lineHeight=22.sp)
+                    Pill(t("Odtwórz"),Glyph.play,true,Modifier.fillMaxWidth()) { if(video!=null) watch(video) else if(sound!=null) { if(embed!=null) embed(sound) else open(sound) } }
                     if(note.isNotEmpty()) Text(note,Modifier.padding(top=12.dp),color=Tone.accentSoft)
                 }
             }
@@ -114,20 +114,20 @@ internal fun SearchScreen(player:Player,nav:Nav,embed:((String)->Unit)?) {
         val mine=player.newest.filter { s -> listOf(s.name,s.artist,s.album).any { it.contains(query,true) } }
         if(shows("Biblioteka")) {
             if(mine.isNotEmpty()) {
-                item { Heading("W Twojej bibliotece") }
-                items(if(single) mine else mine.take(4),key={it.url}) { song -> SongRow(player,nav,song) { player.play(mine,song,from="Wyniki wyszukiwania") } }
-            } else if(single) item { Text("Nie masz takiego utworu.",Modifier.padding(horizontal=20.dp,vertical=24.dp),color=Tone.muted) }
+                item { Heading(t("W Twojej bibliotece")) }
+                items(if(single) mine else mine.take(4),key={it.url}) { song -> SongRow(player,nav,song) { player.play(mine,song,from=t("Wyniki wyszukiwania")) } }
+            } else if(single) item { Text(t("Nie masz takiego utworu."),Modifier.padding(horizontal=20.dp,vertical=24.dp),color=Tone.muted) }
         }
         if(shows("Audius")) item(key="audius") {
             Songs(player,nav,Source.Audius,asked,single) { catalog.audius(asked) }
         }
         if(shows("Jamendo")) item(key="jamendo") {
             if(validKey(player.jamendo)) Songs(player,nav,Source.Jamendo,asked,single) { catalog.jamendo(asked,player.jamendo) }
-            else if(single) Column { Spacer(Modifier.height(16.dp)); LinkRow(Glyph.link,"Podłącz Jamendo","Wklej darmowy klucz w ustawieniach konta") { nav.open(Kind.Account) } }
+            else if(single) Column { Spacer(Modifier.height(16.dp)); LinkRow(Glyph.link,t("Podłącz Jamendo"),t("Wklej darmowy klucz w ustawieniach konta")) { nav.open(Kind.Account) } }
         }
         if(shows("Internet Archive")) item(key="archive") { Albums(player,nav,asked,single) { catalog.archive(asked) } }
         if(shows("YouTube")) item(key="youtube") { Videos(player,nav,asked,::watch) { open("https://www.youtube.com/results?search_query=${query.encodeURLParameter()}") } }
-        if(!single) item(key="spotify") { LinkRow(Glyph.link,"Szukaj w Spotify","Otwiera Spotify") { open("https://open.spotify.com/search/${query.encodeURLParameter()}") } }
+        if(!single) item(key="spotify") { LinkRow(Glyph.link,t("Szukaj w Spotify"),t("Otwiera Spotify")) { open("https://open.spotify.com/search/${query.encodeURLParameter()}") } }
         if(note.isNotEmpty()) item { Text(note,Modifier.padding(horizontal=20.dp,vertical=16.dp),color=Tone.muted) }
     }
 }
@@ -141,7 +141,7 @@ private fun Filters(nav:Nav) {
             val value=if(name=="Wszystko") "" else name
             val on=nav.filter==value
             Box(Modifier.heightIn(min=38.dp).semantics { selected=on }.press { nav.filter=value }.clip(CircleShape).background(if(on) Tone.accent else Color.White.copy(.10f)).padding(horizontal=16.dp),contentAlignment=Alignment.Center) {
-                Text(name,fontSize=14.sp,fontWeight=FontWeight.SemiBold,color=Color.White,maxLines=1)
+                Text(t(name),fontSize=14.sp,fontWeight=FontWeight.SemiBold,color=Color.White,maxLines=1)
             }
         }
     }
@@ -157,7 +157,7 @@ private fun <T:Any> Results(title:String,query:String,single:Boolean,open:()->Un
     if(!single && found.value!=null && all.isEmpty()) return
     Column {
         Heading(title,if(!single && all.size>4) open else null)
-        if(all.isEmpty()) Waiting(found,"Brak wyników") else (if(single) all else all.take(4)).forEach { row(it,all) }
+        if(all.isEmpty()) Waiting(found,t("Brak wyników")) else (if(single) all else all.take(4)).forEach { row(it,all) }
     }
 }
 @Composable
@@ -178,15 +178,15 @@ private fun Videos(player:Player,nav:Nav,query:String,watch:(String)->Unit,site:
     val ready=validHost(host)
     LaunchedEffect(query,host) {
         if(query.isEmpty() || !ready) return@LaunchedEffect
-        message="Szukam w YouTube…"
+        message=t("Szukam w YouTube…")
         val (found,info)=findVideos(host,query)
         results=found; message=info
     }
     Column {
-        Heading("YouTube i Spotify")
+        Heading(t("YouTube i Spotify"))
         results.forEach { video -> LinkRow(Glyph.play,video.title,null) { watch(video.id) } }
         if(message.isNotEmpty()) Text(message,Modifier.padding(horizontal=20.dp,vertical=10.dp),color=Tone.muted,lineHeight=22.sp)
-        LinkRow(Glyph.link,"Szukaj w YouTube","Otwiera YouTube. Skopiowany link zagra tutaj",site)
+        LinkRow(Glyph.link,t("Szukaj w YouTube"),t("Otwiera YouTube. Skopiowany link zagra tutaj"),site)
     }
 }
 

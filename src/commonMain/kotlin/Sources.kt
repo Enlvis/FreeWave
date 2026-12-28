@@ -61,7 +61,7 @@ internal fun parseAudius(body:String):List<Track> = root(body).list("data").mapN
     val open=row.text("is_streamable")!="false" && row.text("is_stream_gated")!="true" && row.text("is_delete")!="true" && row.child("access")?.text("stream")!="false"
     if(!open || !Regex("[a-zA-Z0-9]+").matches(id)) return@mapNotNull null
     val art=row.child("artwork")
-    Track(row.text("title").trim().ifEmpty { "Bez tytułu" },Source.Audius.prefix+id,row.child("user")?.text("name").orEmpty().trim(),
+    Track(row.text("title").trim().ifEmpty { t("Bez tytułu") },Source.Audius.prefix+id,row.child("user")?.text("name").orEmpty().trim(),
         row.child("album_backlink")?.text("playlist_name").orEmpty(),safe(art?.text("480x480").orEmpty()),
         row.text("permalink").takeIf { it.startsWith("/") }?.let { "https://audius.co$it" }.orEmpty())
 }.distinctBy { it.url }
