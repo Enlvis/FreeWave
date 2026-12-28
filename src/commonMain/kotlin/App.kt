@@ -1,248 +1,306 @@
-﻿import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.*
+import androidx.compose.foundation.text.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
-import androidx.compose.ui.draw.clip
-
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.focus.*
+import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.*
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.delay
-import kotlin.math.*
 
-data class Track(val name:String, val url:String)
-interface Audio {
-    fun volume(level:Float)
-    fun pick(add:(List<Track>)->Unit)
-    fun start(url:String)
-    fun toggle()
-    fun seek(seconds:Double)
-    val playing:Boolean
-    val ended:Boolean
-    val failed:Boolean
-    val time:Double
-    val duration:Double
+internal enum class Tab(val label:String,val icon:ImageVector) { Home("Start",Glyph.home),Library("Biblioteka",Glyph.library),Search("Szukaj",Glyph.search) }
+internal enum class Kind { Root,Songs,Liked,Artists,Albums,Playlists,Artist,Album,List,Account,Privacy,Terms }
+internal data class Page(val kind:Kind,val key:String="")
+
+/** Gdzie jest użytkownik: zakładka, otwarte strony, odtwarzacz i menu utworu. */
+@Stable
+internal class Nav {
+    var tab by mutableStateOf(Tab.Home)
+    private val stacks=mutableStateMapOf<Tab,List<Page>>()
+    val page get()=stacks[tab]?.lastOrNull() ?: Page(Kind.Root)
+    val depth get()=stacks[tab]?.size ?: 0
+    var query by mutableStateOf("")
+    var player by mutableStateOf(false)
+    var view by mutableStateOf(View.Cover)
+    var menu by mutableStateOf<Menu?>(null)
+    /** Nazwa playlisty, dla której otwarto wybór okładki. */
+    var dressing by mutableStateOf<String?>(null)
+    var compact by mutableStateOf(false)
+    fun open(kind:Kind,key:String="") { stacks[tab]=stacks[tab].orEmpty()+Page(kind,key); compact=false }
+    fun choose(next:Tab) { if(tab==next) stacks[next]=emptyList(); tab=next; compact=false }
+    val canGoBack get()=menu!=null || dressing!=null || player || depth>0 || tab!=Tab.Home
+    fun back() {
+        when {
+            menu!=null -> menu=null
+            dressing!=null -> dressing=null
+            player && view!=View.Cover -> view=View.Cover
+            player -> player=false
+            depth>0 -> stacks[tab]=stacks[tab].orEmpty().dropLast(1)
+            tab!=Tab.Home -> tab=Tab.Home
+        }
+        compact=false
+    }
 }
-private val pink = Color(0xFFFF375F)
-private val ink = Color(0xFF1C1C1E)
-internal fun clock(s:Double) = "${s.toInt()/60}:${(s.toInt()%60).toString().padStart(2,'0')}"
+internal enum class View { Cover,Lyrics,Queue }
+internal data class Menu(val song:Track,val list:String?=null,val choosing:Boolean=false)
 
 @Composable
-fun App(audio:Audio, youtube:((String)->Unit)?=null) = PlayerScreen(audio,youtube)
+fun App(audio:Audio,store:Store,youtube:((String)->Unit)?=null,back:@Composable (Boolean,()->Unit)->Unit={ _,_ -> }) {
+    val player=remember { Player(audio,store) }
+    val nav=remember { Nav() }
+    LaunchedEffect(player) { while(true) { player.poll(); delay(200) } }
+    back(nav.canGoBack,nav::back)
+    Shell(player,nav,youtube)
+}
 
 @Composable
-internal fun PlayerScreen(audio:Audio, youtube:((String)->Unit)?=null, initialTab:Int=0, initialQuery:String="", library:List<Track> = emptyList(), showPlayer:Boolean=false) {
-    var songs by remember { mutableStateOf(library) }
-    var selected by remember { mutableStateOf(library.lastOrNull()) }
-    var likes by remember { mutableStateOf(setOf<Track>()) }
-    var tab by remember { mutableStateOf(initialTab) }
-    var query by remember { mutableStateOf(initialQuery) }
-    var expanded by remember { mutableStateOf(showPlayer) }
-    var listMode by remember { mutableStateOf(false) }
-    var host by remember { mutableStateOf("") }
-    var likedQueue by remember { mutableStateOf(false) }
-    val favorites = likedQueue
-    var playing by remember { mutableStateOf(false) }
-    var time by remember { mutableStateOf(0.0) }
-    var total by remember { mutableStateOf(0.0) }
-    var error by remember { mutableStateOf(false) }
-    val queue = if(favorites) songs.filter { it in likes } else songs
-    fun play(song:Track) {
-        selected = song
-        audio.start(song.url)
-    }
-    fun step(delta:Int) {
-        if(queue.isEmpty()) return
-        val index = queue.indexOf(selected)
-        play(queue[if(index<0) 0 else (index+delta+queue.size)%queue.size])
-    }
-    LaunchedEffect(queue) {
-        while(true) {
-            delay(180)
-            playing = audio.playing
-            time = audio.time.takeIf { it.isFinite() } ?: 0.0
-            total = audio.duration.takeIf { it.isFinite() } ?: 0.0
-            error = audio.failed
-            if(audio.ended && queue.indexOf(selected) in 0 until queue.lastIndex) step(1)
+internal fun Shell(player:Player,nav:Nav,youtube:((String)->Unit)?=null) = FreeWaveTheme {
+    val session=remember { SoundCloudSession() }
+    val layer=rememberGraphicsLayer()
+    val scroll=remember {
+        object:NestedScrollConnection {
+            override fun onPreScroll(available:Offset,source:NestedScrollSource):Offset {
+                if(available.y<-5f) nav.compact=true else if(available.y>5f) nav.compact=false
+                return Offset.Zero
+            }
         }
     }
-
-    val session = remember { SoundCloudSession() }
-
-
-    val titles=listOf("Biblioteka","Ulubione","Szukaj","Konto")
-    val glyphs=listOf(Icons.Default.List,Icons.Default.Favorite,Icons.Default.Search,Icons.Default.AccountCircle)
-    fun addFiles() = audio.pick { songs=(songs+it).distinctBy { s -> s.url }; tab=0; listMode=false }
-    fun toggle() {
-        val song=selected ?: return
-        if(error || audio.ended) play(song) else audio.toggle()
-    }
-    fun like(song:Track) { likes=if(song in likes) likes-song else likes+song }
-    fun open(song:Track) { likedQueue=tab==1; play(song) }
-    val gray=Color(0xFF74747B)
-    var volume by remember { mutableStateOf(1f) }
-    val lyrics=remember { mutableStateMapOf<String,String>() }
-    MaterialTheme(colorScheme=lightColorScheme(primary=pink,onPrimary=Color.White,surface=Color.White,background=Color.White,onSurface=ink)) {
-        Surface(Modifier.fillMaxSize(),color=Color.White) {
-            Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
-                Row(Modifier.fillMaxWidth().padding(start=20.dp,end=12.dp,top=14.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically) {
-                    if(listMode || tab==3) IconButton({tab=0;listMode=false}) { Icon(Icons.Default.KeyboardArrowLeft,"Wróć",Modifier.size(34.dp),tint=pink) }
-                    Text(if(listMode) "Utwory" else titles[tab],Modifier.weight(1f),fontFamily=if(tab==2) androidx.compose.ui.text.font.FontFamily.Serif else androidx.compose.ui.text.font.FontFamily.Default,fontSize=34.sp,fontWeight=FontWeight.Bold,letterSpacing=(-1.1).sp)
-                    if(tab==0 && songs.isNotEmpty()) IconButton(::addFiles) { Icon(Icons.Default.Add,"Dodaj muzykę",Modifier.size(28.dp),tint=pink) }
-                    if(tab!=3) IconButton({tab=3;listMode=false}) {
-                        Icon(Icons.Default.AccountCircle,"Konto",Modifier.size(36.dp),tint=gray)
-                    }
+    Box(Modifier.fillMaxSize().background(Tone.base)) {
+        Box(Modifier.fillMaxSize().drawWithContent {
+            layer.record { drawRect(Tone.base); this@drawWithContent.drawContent() }
+            drawLayer(layer)
+        }.nestedScroll(scroll)) {
+            AnimatedContent(Triple(nav.tab,nav.page,nav.depth),transitionSpec={
+                if(initialState.first!=targetState.first) fadeIn(tween(180)) togetherWith fadeOut(tween(120))
+                else {
+                    val way=if(targetState.third>=initialState.third) 1 else -1
+                    (slideInHorizontally(tween(300)) { it*way/3 }+fadeIn(tween(220))) togetherWith
+                        (slideOutHorizontally(tween(300)) { -it*way/5 }+fadeOut(tween(160)))
                 }
-                val content=Modifier.weight(1f).fillMaxWidth().padding(horizontal=20.dp)
-                if(tab==3) {
-                    Box(content) { SoundCloudAccount(session,host,{host=it}) }
-                } else {
-                    val visible=when(tab) {
-                        1 -> songs.filter { it in likes }
-                        2 -> songs.filter { query.isNotBlank() && it.name.contains(query,true) }
-                        else -> songs
-                    }.reversed()
-                    key(tab,listMode) {
-                        LazyColumn(content,contentPadding=PaddingValues(bottom=20.dp)) {
-                            if(tab==0 && !listMode) {
-                                item {
-                                    LibraryRow("Utwory",0,songs.size) { listMode=true }
-                                    LibraryRow("Ulubione",1,likes.size) { tab=1 }
-                                }
-                                if(songs.isNotEmpty()) {
-                                    item { Heading("Ostatnio dodane") }
-                                    items(visible.chunked(2)) { pair ->
-                                        Row(Modifier.padding(bottom=18.dp),horizontalArrangement=Arrangement.spacedBy(14.dp)) {
-                                            pair.forEach { song ->
-                                                Column(Modifier.weight(1f).clickable { open(song) }) {
-                                                    Artwork(seed(song),Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(10.dp)))
-                                                    Text(song.name,Modifier.padding(top=6.dp),maxLines=1,overflow=TextOverflow.Ellipsis,color=if(selected==song) pink else ink,fontSize=16.sp)
-                                                }
-                                            }
-                                            if(pair.size==1) Spacer(Modifier.weight(1f))
-                                        }
-                                    }
-                                }
-                            } else {
-                                if(tab==2) {
-                                    if(query.isBlank()) {
-                                        
-                                        items(listOf("Pop","Elektronika","R&B","Jazz","Hip-hop","Rock","Indie","Ambient").chunked(2)) { pair ->
-                                            Row(Modifier.padding(bottom=12.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                                                pair.forEach { genre ->
-                                                    Box(Modifier.weight(1f).aspectRatio(1.76f).clip(RoundedCornerShape(12.dp)).clickable {query=genre}) {
-                                                        Artwork(60+listOf("Pop","Elektronika","R&B","Jazz","Hip-hop","Rock","Indie","Ambient").indexOf(genre),Modifier.fillMaxSize())
-                                                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent,Color.Black.copy(.65f)))))
-                                                        Text(genre,color=Color.White,modifier=Modifier.align(Alignment.BottomStart).padding(11.dp),fontWeight=FontWeight.Bold,fontSize=15.sp)
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    } else item { Column(Modifier.padding(top=16.dp)) { Discover(query,youtube,host) { tab=3 } } }
-                                    if(visible.isNotEmpty()) item { Heading("W bibliotece") }
-                                }
-                                items(visible,key={it.url}) { song ->
-                                    Row(Modifier.fillMaxWidth().clickable {open(song)}.padding(vertical=7.dp),verticalAlignment=Alignment.CenterVertically) {
-                                        Artwork(seed(song),Modifier.size(52.dp).clip(RoundedCornerShape(7.dp)))
-                                        Text(song.name,Modifier.weight(1f).padding(horizontal=12.dp),maxLines=1,overflow=TextOverflow.Ellipsis,color=if(selected==song) pink else ink)
-                                        IconButton({like(song)}) { Icon(if(song in likes) Icons.Default.Favorite else Icons.Default.FavoriteBorder,"Ulubione",tint=pink) }
-                                    }
-                                    HorizontalDivider(Modifier.padding(start=64.dp),color=Color(0xFFE5E5EA))
-                                }
-                            }
-                            if(tab!=2 && visible.isEmpty()) item {
-                                Column(Modifier.fillMaxWidth().padding(top=42.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-                                    Box(Modifier.size(234.dp,150.dp),contentAlignment=Alignment.Center) {
-                                        listOf(1,2,0).forEachIndexed { i,index ->
-                                            val pos=listOf(-1,1,0)[i]
-                                            Artwork(index,Modifier.offset(x=(pos*54).dp,y=if(pos==0) 0.dp else 7.dp).rotate(pos*14f).size(if(pos==0) 128.dp else 112.dp).shadow(14.dp,RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp)))
-                                        }
-                                    }
-                                    Text(if(tab==1) "Twoje ulubione" else "Twoja muzyka",Modifier.padding(top=18.dp),fontWeight=FontWeight.Bold,fontSize=24.sp)
-                                    Text(if(tab==1) "Dotknij serca przy utworze, aby go tu zapisać." else "Dodaj utwory z urządzenia lub wklej link z YouTube w zakładce Szukaj.",Modifier.widthIn(max=310.dp).padding(top=6.dp,bottom=18.dp),textAlign=TextAlign.Center,color=gray,fontSize=16.sp,lineHeight=21.sp)
-                                    Button({if(tab==1) tab=0 else addFiles()},shape=RoundedCornerShape(24.dp),contentPadding=PaddingValues(horizontal=28.dp,vertical=13.dp)) {
-                                        Text(if(tab==1) "Otwórz bibliotekę" else "Wybierz pliki",fontWeight=FontWeight.SemiBold,fontSize=16.sp)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                if(error) Text("Nie można odtworzyć pliku",Modifier.padding(horizontal=20.dp),color=pink)
-                selected?.let { song ->
-                    Row(Modifier.padding(horizontal=12.dp,vertical=5.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).shadow(7.dp,RoundedCornerShape(26.dp)).background(Color(0xFFF6F6F8)).clickable {expanded=true}.padding(start=10.dp,end=6.dp,top=7.dp,bottom=7.dp),verticalAlignment=Alignment.CenterVertically) {
-                        Artwork(seed(song),Modifier.size(43.dp).clip(RoundedCornerShape(9.dp)))
-                        Text(song.name,Modifier.weight(1f).padding(horizontal=10.dp),maxLines=1,overflow=TextOverflow.Ellipsis)
-                        Controls(playing,false,::toggle,::step)
-                    }
-                }
-                Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=9.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                    if(tab==2) {
-                        IconButton({tab=0;listMode=false},Modifier.size(50.dp).shadow(6.dp,CircleShape).background(Color.White,CircleShape)) {
-                            Icon(Icons.Default.Home,"Biblioteka")
-                        }
-                        Row(Modifier.weight(1f).height(50.dp).shadow(7.dp,CircleShape).background(Color.White).padding(horizontal=14.dp),verticalAlignment=Alignment.CenterVertically) {
-                            Icon(Icons.Default.Search,null,tint=gray)
-                            androidx.compose.foundation.text.BasicTextField(query,{query=it},Modifier.weight(1f).padding(start=7.dp),singleLine=true,textStyle=LocalTextStyle.current.copy(fontSize=16.sp,color=ink),decorationBox={ field ->
-                                if(query.isEmpty()) Text("Muzyka lub link YouTube",color=gray,fontSize=15.sp)
-                                field()
-                            })
-                            if(query.isNotBlank()) IconButton({query=""}) { Icon(Icons.Default.Clear,"Wyczyść") }
-                        }
-                    } else {
-                        Row(Modifier.weight(1f).height(58.dp).shadow(6.dp,CircleShape).background(Color.White).padding(4.dp)) {
-                            repeat(2) { i ->
-                                val tint=if(tab==i) pink else ink
-                                Column(Modifier.weight(1f).fillMaxHeight().clip(CircleShape).background(if(tab==i) Color(0xFFF2F2F5) else Color.Transparent).clickable {tab=i;listMode=false},horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
-                                    Icon(glyphs[i],null,Modifier.size(23.dp),tint=tint)
-                                    Text(titles[i],fontWeight=FontWeight.Medium,fontSize=11.sp,color=tint)
-                                }
-                            }
-                        }
-                        IconButton({tab=2;listMode=false},Modifier.size(56.dp).shadow(6.dp,CircleShape).background(Color.White,CircleShape)) {
-                            Icon(Icons.Default.Search,"Szukaj",Modifier.size(28.dp))
-                        }
-                    }
+            }) { (tab,page) ->
+                when {
+                    page.kind!=Kind.Root -> LibraryPage(player,nav,page,session)
+                    tab==Tab.Home -> HomeScreen(player,nav)
+                    tab==Tab.Library -> LibraryScreen(player,nav)
+                    else -> SearchScreen(player,nav,youtube)
                 }
             }
         }
-        if(expanded) selected?.let { song ->
-            NowPlaying(song,playing,time,total,volume,{volume=it;audio.volume(it)},audio::seek,
-                {expanded=false},::toggle,::step,song in likes,{like(song)},lyrics[song.url].orEmpty(),
-                {lyrics[song.url]=it},queue,::play)
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(190.dp).background(Brush.verticalGradient(listOf(Color.Transparent,Tone.base.copy(.92f)))))
+        // Tylko pasek nad treścią może ją rozmywać. Panel wewnątrz warstwy rysowałby sam siebie bez końca.
+        CompositionLocalProvider(LocalBackdrop provides layer) { BottomBar(player,nav,Modifier.align(Alignment.BottomCenter)) }
+        PlayerSheet(player,nav)
+        SongMenu(player,nav)
+        CoverMenu(player,nav)
+    }
+}
+
+private fun mix(a:Dp,b:Dp,t:Float)=a+(b-a)*t
+
+/** Pływający pasek. Przy przewijaniu zwija się do ikony, a miniodtwarzacz zjeżdża obok niej. */
+@Composable
+private fun BottomBar(player:Player,nav:Nav,modifier:Modifier) {
+    val song=player.current
+    val searching=nav.tab==Tab.Search && nav.depth==0
+    val move=spring<Float>(dampingRatio=.86f,stiffness=420f)
+    val s by animateFloatAsState(if(searching) 1f else 0f,move)
+    val c by animateFloatAsState(if(nav.compact && !searching && song!=null) 1f else 0f,move)
+    BoxWithConstraints(modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal+WindowInsetsSides.Bottom)).padding(horizontal=16.dp).padding(bottom=8.dp).widthIn(max=560.dp)) {
+        val h=60.dp
+        val gap=10.dp
+        val full=maxWidth
+        val wide=full-h-gap
+        Box(Modifier.fillMaxWidth().height(if(song!=null) h*2+8.dp else h)) {
+            if(song!=null) {
+                val inset=(h+gap)*c
+                MiniPlayer(player,song,c,Modifier.offset(x=inset,y=(h+8.dp)*c).width(full-inset*2).height(h)) { nav.view=View.Cover; nav.player=true }
+            }
+            val folded=maxOf(c,s)
+            Box(Modifier.align(Alignment.BottomStart).size(mix(wide,h,folded).coerceAtLeast(h),h).glass(CircleShape)) {
+                if(folded<.6f) Tabs(nav,Modifier.requiredWidth(wide).fillMaxHeight().graphicsLayer { alpha=(1f-folded*1.8f).coerceIn(0f,1f) })
+                if(folded>.4f) {
+                    val last=if(searching) Tab.Home else nav.tab.takeIf { it!=Tab.Search } ?: Tab.Library
+                    Box(Modifier.fillMaxSize().graphicsLayer { alpha=((folded-.4f)*2f).coerceIn(0f,1f) }.press(label=last.label) { if(searching) nav.choose(Tab.Home) else nav.compact=false },contentAlignment=Alignment.Center) {
+                        Icon(last.icon,last.label,Modifier.size(25.dp),tint=if(searching) Tone.text else Tone.accent)
+                    }
+                }
+            }
+            Box(Modifier.align(Alignment.BottomEnd).size(mix(h,wide,s).coerceAtLeast(h),h).glass(CircleShape)) {
+                if(s>.5f) SearchField(nav.query,{nav.query=it},Modifier.fillMaxSize().graphicsLayer { alpha=((s-.5f)*2f).coerceIn(0f,1f) })
+                else Box(Modifier.fillMaxSize().press(label="Szukaj") { nav.choose(Tab.Search) },contentAlignment=Alignment.Center) {
+                    Icon(Glyph.search,"Szukaj",Modifier.size(25.dp),tint=if(nav.tab==Tab.Search) Tone.accent else Tone.text)
+                }
+            }
         }
     }
 }
 
 @Composable
-internal fun Controls(playing:Boolean,big:Boolean,toggle:()->Unit,step:(Int)->Unit) {
-    if(big) IconButton({step(-1)},Modifier.size(56.dp)) { TransportIcon(-2,Modifier.size(38.dp)) }
-    IconButton(toggle,Modifier.size(if(big) 78.dp else 46.dp)) { TransportIcon(if(playing) 0 else 1,Modifier.size(if(big) 62.dp else 29.dp)) }
-    IconButton({step(1)},Modifier.size(if(big) 56.dp else 46.dp)) { TransportIcon(2,Modifier.size(if(big) 38.dp else 28.dp)) }
-}
-
-@Composable
-private fun Heading(label:String) {
-    Text(label,Modifier.padding(top=23.dp,bottom=14.dp),fontSize=23.sp,fontWeight=FontWeight.Bold,letterSpacing=(-.5).sp)
-}
-
-@Composable
-private fun LibraryRow(label:String,index:Int,count:Int?,action:()->Unit) {
-    Row(Modifier.fillMaxWidth().height(55.dp).clickable(onClick=action),verticalAlignment=Alignment.CenterVertically) {
-        Icon(listOf(Icons.Default.List,Icons.Default.FavoriteBorder,Icons.Default.AddCircle)[index],null,Modifier.size(26.dp),tint=pink)
-        Text(label,Modifier.weight(1f).padding(start=14.dp),fontSize=20.sp)
-        if(count!=null && count>0) Text(count.toString(),color=Color.Gray)
-        Icon(Icons.Default.KeyboardArrowRight,null,tint=Color.Gray)
+private fun Tabs(nav:Nav,modifier:Modifier) {
+    Row(modifier.padding(4.dp)) {
+        listOf(Tab.Home,Tab.Library).forEach { tab ->
+            val active=nav.tab==tab
+            val fill by animateColorAsState(if(active) Color.White.copy(.13f) else Color.Transparent)
+            val tint=if(active) Tone.accentSoft else Tone.text
+            Column(Modifier.weight(1f).fillMaxHeight().clip(CircleShape).background(fill).semantics { this.selected=active }.press { nav.choose(tab) },
+                horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+                Icon(tab.icon,null,Modifier.size(23.dp),tint=tint)
+                Text(tab.label,Modifier.padding(top=1.dp),color=tint,fontSize=11.sp,lineHeight=13.sp,fontWeight=FontWeight.SemiBold,maxLines=1)
+            }
+        }
     }
-    HorizontalDivider(Modifier.padding(start=40.dp),color=Color(0xFFE5E5EA))
+}
+
+@Composable
+private fun SearchField(value:String,change:(String)->Unit,modifier:Modifier) {
+    val focus=LocalFocusManager.current
+    Row(modifier.padding(start=18.dp,end=4.dp),verticalAlignment=Alignment.CenterVertically) {
+        Icon(Glyph.search,null,Modifier.size(21.dp),tint=Tone.muted)
+        BasicTextField(value,change,Modifier.weight(1f).padding(horizontal=10.dp).semantics { contentDescription="Szukaj muzyki" },singleLine=true,
+            textStyle=LocalTextStyle.current.copy(fontSize=17.sp,color=Tone.text),cursorBrush=SolidColor(Tone.accent),
+            keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),keyboardActions=KeyboardActions(onSearch={focus.clearFocus()}),
+            decorationBox={ field ->
+                Box(contentAlignment=Alignment.CenterStart) {
+                    if(value.isEmpty()) Text("Utwór, artysta lub link YouTube",color=Tone.muted,fontSize=16.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                    field()
+                }
+            })
+        if(value.isNotEmpty()) IconTap(Glyph.close,"Wyczyść",size=18.dp,tint=Tone.muted) { change("") }
+    }
+}
+
+@Composable
+private fun MiniPlayer(player:Player,song:Track,compact:Float,modifier:Modifier,open:()->Unit) {
+    val part=if(player.total>0) (player.time/player.total).toFloat().coerceIn(0f,1f) else 0f
+    Box(modifier.press(label="Otwórz odtwarzacz",action=open).glass(CircleShape)) {
+        Row(Modifier.fillMaxSize().padding(start=9.dp,end=6.dp),verticalAlignment=Alignment.CenterVertically) {
+            Cover(player,song,Modifier.size(42.dp).clip(CircleShape))
+            Column(Modifier.weight(1f).padding(start=11.dp,end=4.dp)) {
+                Text(song.name,maxLines=1,overflow=TextOverflow.Ellipsis,fontWeight=FontWeight.SemiBold,fontSize=15.sp,lineHeight=18.sp)
+                val under=if(player.failed) "Nie można odtworzyć pliku" else song.artist
+                if(under.isNotEmpty()) Text(under,maxLines=1,overflow=TextOverflow.Ellipsis,fontSize=13.sp,lineHeight=16.sp,color=if(player.failed) Tone.accentSoft else Tone.muted)
+            }
+            IconTap(if(player.playing) Glyph.pause else Glyph.play,if(player.playing) "Pauza" else "Odtwórz",size=25.dp,action=player::toggle)
+            if(compact<.5f) IconTap(Glyph.forward,"Następny",size=26.dp,action=player::next)
+        }
+        Canvas(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal=30.dp).height(2.dp)) {
+            if(part>0f) {
+                drawRoundRect(Color.White.copy(.12f),cornerRadius=CornerRadius(size.height))
+                drawRoundRect(Tone.accent,size=Size(size.width*part,size.height),cornerRadius=CornerRadius(size.height))
+            }
+        }
+    }
+}
+
+/** Panel wysuwany od dołu. Podczas zamykania pokazuje ostatnią treść. */
+@Composable
+private fun <T:Any> BoxScope.Sheet(value:T?,close:()->Unit,content:@Composable ColumnScope.(T)->Unit) {
+    var last by remember { mutableStateOf(value) }
+    LaunchedEffect(value) { if(value!=null) last=value }
+    AnimatedVisibility(value!=null,enter=fadeIn(tween(160)),exit=fadeOut(tween(160))) {
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(.55f)).pointerInput(Unit) { detectTapGestures { close() } })
+    }
+    AnimatedVisibility(value!=null,Modifier.align(Alignment.BottomCenter),
+        enter=slideInVertically(spring(.9f,450f)) { it },exit=slideOutVertically(tween(180)) { it }) {
+        val shown=value ?: last ?: return@AnimatedVisibility
+        Column(Modifier.widthIn(max=560.dp).fillMaxWidth().safeDrawingPadding().padding(8.dp).clip(RoundedCornerShape(34.dp)).background(Tone.sheet)
+            .pointerInput(Unit) { detectTapGestures { } }.padding(vertical=10.dp).verticalScroll(rememberScrollState())) { content(shown) }
+    }
+}
+
+@Composable
+private fun BoxScope.SongMenu(player:Player,nav:Nav) = Sheet(nav.menu,{nav.menu=null}) { menu ->
+    val song=menu.song
+    fun done(action:()->Unit) { action(); nav.menu=null }
+    var naming by remember(menu) { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
+        Cover(player,song,Modifier.size(52.dp).clip(RoundedCornerShape(10.dp)))
+        Column(Modifier.weight(1f).padding(start=13.dp)) {
+            Text(song.name,fontWeight=FontWeight.Bold,fontSize=17.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+            Text(song.artist.ifEmpty { "Nieznany artysta" },color=Tone.muted,fontSize=14.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+        }
+    }
+    HorizontalDivider(Modifier.padding(vertical=6.dp),color=Tone.line)
+    if(menu.choosing) {
+        if(naming) NameField("Nazwa playlisty") { name -> if(player.create(name)) done { player.put(name.trim(),song) } }
+        else MenuRow(Glyph.plus,"Nowa playlista",Tone.accentSoft) { naming=true }
+        player.playlists.forEach { list -> MenuRow(Glyph.playlist,list.name) { done { player.put(list.name,song) } } }
+    } else {
+        val liked=player.liked(song)
+        MenuRow(if(liked) Glyph.heartFull else Glyph.heart,if(liked) "Usuń z ulubionych" else "Dodaj do ulubionych") { done { player.like(song) } }
+        MenuRow(Glyph.playNext,"Odtwórz jako następny") { done { player.playNext(song) } }
+        MenuRow(Glyph.queue,"Dodaj na koniec kolejki") { done { player.enqueue(song) } }
+        MenuRow(Glyph.playlist,"Dodaj do playlisty") { nav.menu=menu.copy(choosing=true) }
+        if(menu.list!=null) MenuRow(Glyph.close,"Usuń z tej playlisty") { done { player.take(menu.list,song) } }
+        MenuRow(Glyph.trash,"Usuń z biblioteki",Tone.accentSoft) { done { player.remove(song) } }
+    }
+}
+
+@Composable
+private fun BoxScope.CoverMenu(player:Player,nav:Nav) = Sheet(nav.dressing,{nav.dressing=null}) { name ->
+    val list=player.playlists.firstOrNull { it.name==name } ?: return@Sheet
+    fun choose(cover:String) { player.dress(name,cover); nav.dressing=null }
+    Text("Okładka playlisty",Modifier.padding(horizontal=22.dp,vertical=12.dp).semantics { heading() },fontWeight=FontWeight.Bold,fontSize=20.sp)
+    Column(Modifier.padding(horizontal=20.dp).padding(bottom=8.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        (0 until PresetCount).chunked(3).forEach { row ->
+            Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                row.forEach { i ->
+                    val on=list.cover=="set:$i"
+                    val shape=RoundedCornerShape(16.dp)
+                    Preset(i,Modifier.weight(1f).aspectRatio(1f).semantics { selected=on; contentDescription="Okładka ${i+1}" }.press { choose("set:$i") }
+                        .border(if(on) 3.dp else 0.dp,if(on) Color.White else Color.Transparent,shape).padding(if(on) 5.dp else 0.dp).clip(if(on) RoundedCornerShape(12.dp) else shape))
+                }
+            }
+        }
+    }
+    MenuRow(Glyph.image,"Wgraj własną",Tone.accentSoft) { player.audio.pickImage { choose("own:$it") } }
+    if(list.urls.isNotEmpty()) MenuRow(Glyph.album,"Użyj okładki pierwszego utworu") { choose("") }
+}
+
+@Composable
+private fun MenuRow(icon:ImageVector,label:String,tint:Color=Tone.text,action:()->Unit) {
+    Row(Modifier.fillMaxWidth().clickable(role=Role.Button,onClick=action).padding(horizontal=22.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically) {
+        Icon(icon,null,Modifier.size(22.dp),tint=tint)
+        Text(label,Modifier.padding(start=16.dp),color=tint,fontSize=16.sp)
+    }
+}
+
+@Composable
+internal fun NameField(hint:String,done:(String)->Unit) {
+    var text by remember { mutableStateOf("") }
+    val focus=remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    Row(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
+        Entry(text,{text=it},hint,Modifier.weight(1f).focusRequester(focus)) { done(text) }
+        IconTap(Glyph.check,"Zapisz",tint=if(text.isBlank()) Tone.muted else Tone.accentSoft) { done(text) }
+    }
+}
+
+@Composable
+internal fun Entry(value:String,change:(String)->Unit,hint:String,modifier:Modifier=Modifier,secret:Boolean=false,lines:Int=1,submit:()->Unit={}) {
+    BasicTextField(value,change,modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White.copy(.08f)).padding(horizontal=14.dp,vertical=13.dp).semantics { contentDescription=hint },
+        singleLine=lines==1,minLines=lines,maxLines=if(lines==1) 1 else lines+5,
+        textStyle=LocalTextStyle.current.copy(color=Tone.text,fontSize=16.sp),cursorBrush=SolidColor(Tone.accent),
+        visualTransformation=if(secret) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+        keyboardOptions=KeyboardOptions(imeAction=if(lines==1) ImeAction.Done else ImeAction.Default),keyboardActions=KeyboardActions(onDone={submit()}),
+        decorationBox={ field -> Box { if(value.isEmpty()) Text(hint,color=Tone.muted,fontSize=16.sp); field() } })
 }

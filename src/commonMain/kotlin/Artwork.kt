@@ -1,15 +1,18 @@
-﻿import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.*
+import kotlinx.coroutines.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
 import kotlin.math.*
-import androidx.compose.ui.unit.dp
 
 internal val accents=listOf(Color(0xFFFF594B),Color(0xFF6689FF),Color(0xFFEC4D91),Color(0xFF47CDC4),Color(0xFFFFA74F),Color(0xFFA988FF))
-internal fun seed(song:Track?)=(song?.name?.hashCode() ?: 0).mod(60)
+internal fun seed(text:String)=text.hashCode().mod(60)
 @Composable
 internal fun Artwork(index:Int,modifier:Modifier) {
     Canvas(modifier) {
@@ -60,8 +63,8 @@ internal fun Artwork(index:Int,modifier:Modifier) {
             }
             if(index>=63) return@Canvas
         }
-        when(index%6) {
-            0,3 -> {
+        when(if(index>=60) index-60 else (index/6)%4) {
+            0 -> {
                 drawRect(Brush.verticalGradient(listOf(lerp(night,c,.54f),c,Color(0xFFFFDB93),night)))
                 drawCircle(Color(0xFFFFF1C0),w*.22f,Offset(w*.61f,h*.43f))
                 repeat(7) { i ->
@@ -76,12 +79,24 @@ internal fun Artwork(index:Int,modifier:Modifier) {
                     drawPath(p,lerp(c,night,.28f+i*.12f))
                 }
             }
-            1,4 -> {
+            1 -> {
                 drawRect(Brush.radialGradient(listOf(c,night),Offset(.3f*w,.2f*h),w))
                 repeat(62) { i ->
                     rotate(i*2.7f+index*11f) {
                         drawOval(lerp(Color.White,c,i/62f).copy(alpha=.78f),Offset(.08f*w,.18f*h),Size(.84f*w,.36f*h),style=Stroke(w*.003f))
                     }
+                }
+            }
+            3 -> {
+                drawRect(Brush.linearGradient(listOf(lerp(c,night,.55f),night)))
+                repeat(15) { i ->
+                    val wave=Path()
+                    for(j in 0..80) {
+                        val x=j/80f
+                        val y=.14f+.052f*i+.075f*sin(5.2f*x+i*.34f+index)*(1f-.03f*i)
+                        if(j==0) wave.moveTo(0f,y*h) else wave.lineTo(x*w,y*h)
+                    }
+                    drawPath(wave,lerp(Color.White,c,i/15f).copy(alpha=.92f-.05f*i),style=Stroke(w*.017f,cap=StrokeCap.Round))
                 }
             }
             else -> {
@@ -95,28 +110,110 @@ internal fun Artwork(index:Int,modifier:Modifier) {
     }
 }
 
+/** Okładka z pliku, a gdy jej nie ma, grafika wygenerowana z nazwy albumu lub utworu. */
 @Composable
-internal fun TransportIcon(mode:Int,modifier:Modifier) {
+internal fun Cover(player:Player,song:Track,modifier:Modifier) {
+    LaunchedEffect(song.url) {
+        if(song.url !in player.covers) {
+            val image=withContext(Dispatchers.Default) { runCatching { player.audio.cover(song.url) }.getOrNull() }
+            if(player.covers.size>=80) player.covers.keys.toList().take(20).forEach { player.covers.remove(it) }
+            player.covers[song.url]=image
+        }
+    }
+    val image=player.covers[song.url]
+    if(image!=null) Image(image,null,modifier,contentScale=ContentScale.Crop)
+    else Artwork(seed(song.album.ifEmpty { song.name }),modifier)
+}
+
+/** Tło odtwarzacza: kolory okładki rozlane po całym ekranie. Nie wymaga rozmycia, więc działa też na starszym Androidzie. */
+@Composable
+internal fun Mood(player:Player,song:Track,modifier:Modifier) {
+    val image=player.covers[song.url]
+    val tiny=remember(image) {
+        image?.let { source ->
+            ImageBitmap(6,6).also {
+                Canvas(it).drawImageRect(source,srcSize=IntSize(source.width,source.height),dstSize=IntSize(6,6),
+                    paint=Paint().apply { filterQuality=FilterQuality.Medium })
+            }
+        }
+    }
+    val c=accents[seed(song.album.ifEmpty { song.name })%6]
+    Canvas(modifier) {
+        val far=size.maxDimension
+        drawRect(lerp(c,Color(0xFF0D0C13),.70f))
+        if(tiny!=null) {
+            drawImage(tiny,dstOffset=IntOffset((-.2f*size.width).toInt(),(-.1f*size.height).toInt()),
+                dstSize=IntSize((size.width*1.4f).toInt(),(size.height*1.2f).toInt()),filterQuality=FilterQuality.High)
+        } else {
+            drawRect(Brush.radialGradient(listOf(c.copy(alpha=.75f),Color.Transparent),Offset(size.width*.15f,size.height*.12f),far*.55f))
+            drawRect(Brush.radialGradient(listOf(lerp(c,Color(0xFFFD037A),.5f).copy(alpha=.45f),Color.Transparent),Offset(size.width,size.height*.5f),far*.5f))
+        }
+        drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha=.22f),Color.Black.copy(alpha=.62f))))
+    }
+}
+
+@Composable
+internal fun PlaylistCover(player:Player,list:Playlist,modifier:Modifier) {
+    val own=list.cover.takeIf { it.startsWith("own:") }
+    LaunchedEffect(own) {
+        if(own!=null && own !in player.covers)
+            player.covers[own]=withContext(Dispatchers.Default) { runCatching { player.audio.image(own.removePrefix("own:")) }.getOrNull() }
+    }
+    val picture=own?.let { player.covers[it] }
+    val first=player.resolve(list.urls.take(1)).firstOrNull()
+    when {
+        picture!=null -> Image(picture,null,modifier,contentScale=ContentScale.Crop)
+        list.cover.startsWith("set:") -> Preset(list.cover.removePrefix("set:").toIntOrNull() ?: 0,modifier)
+        first!=null -> Cover(player,first,modifier)
+        else -> Preset(0,modifier)
+    }
+}
+
+internal const val PresetCount=9
+private val presetShade=listOf(
+    Color(0xFFFD037A) to Color(0xFF3A0636),Color(0xFF7B4DFF) to Color(0xFF150B3B),Color(0xFFFF7A3D) to Color(0xFF4A0D3F),
+    Color(0xFF16C7A7) to Color(0xFF062B3A),Color(0xFFFFC23D) to Color(0xFFB02A1E),Color(0xFF2E8BFF) to Color(0xFF0A1547),
+    Color(0xFFFF5FA8) to Color(0xFF5B2BE0),Color(0xFFFD037A) to Color(0xFFFD037A),Color(0xFFE9E4F5) to Color(0xFF8E84B5))
+
+/** Gotowe okładki playlist, każda z innym motywem. */
+@Composable
+internal fun Preset(index:Int,modifier:Modifier) {
+    val logo=remember { androidx.compose.ui.graphics.vector.PathParser().parsePathString(LogoPath).toPath() }
     Canvas(modifier) {
         val w=size.width
         val h=size.height
-        val foreground=if(w < 32.dp.toPx()) Color.Black else Color.White
-        if(mode==0) {
-            for(x in listOf(.21f,.55f)) drawRoundRect(foreground,Offset(w*x,.15f*h),Size(.24f*w,.7f*h),CornerRadius(w*.055f))
-        } else {
-            scale(if(mode<0) -1f else 1f,1f) {
-                val count=abs(mode)
-                repeat(count) { i ->
-                    val x=if(count==1) .24f else .08f+i*.42f
-                    val path=Path()
-                    path.moveTo(x*w,.15f*h)
-                    path.lineTo((x+if(count==1) .62f else .43f)*w,.5f*h)
-                    path.lineTo(x*w,.85f*h)
-                    path.close()
-                    drawPath(path,foreground)
-                }
+        val pick=index.mod(PresetCount)
+        val (light,dark)=presetShade[pick]
+        drawRect(Brush.linearGradient(listOf(light,dark),Offset.Zero,Offset(w,h)))
+        when(pick) {
+            0 -> repeat(7) { i -> // fale
+                val p=Path().apply { moveTo(0f,h) }
+                for(j in 0..60) { val x=j/60f; p.lineTo(x*w,(.34f+.1f*i+.07f*sin(6.3f*x+i*.7f))*h) }
+                p.lineTo(w,h); p.close()
+                drawPath(p,lerp(light,dark,.15f+i*.13f).copy(alpha=.75f))
+            }
+            1 -> repeat(9) { i -> drawCircle(Color.White.copy(alpha=.85f-.085f*i),w*(.08f+.095f*i),Offset(w*.5f,h*.5f),style=Stroke(w*.016f)) }
+            2 -> { // zachód słońca z pasami
+                drawCircle(Brush.verticalGradient(listOf(Color(0xFFFFE27A),Color(0xFFFF4D8D)),h*.2f,h*.8f),w*.31f,Offset(w*.5f,h*.5f))
+                repeat(6) { i -> drawRect(lerp(light,dark,.62f+.05f*i),Offset(w*.15f,h*(.53f+.052f*i)),Size(w*.7f,h*(.008f+.004f*i))) }
+            }
+            3 -> repeat(5) { i -> // zorza
+                rotate(-24f+i*7f) { drawOval(Brush.verticalGradient(listOf(Color.Transparent,Color(0xFFB6FFE4).copy(alpha=.38f),Color.Transparent)),Offset(w*(-.1f+.24f*i),-h*.2f),Size(w*.24f,h*1.4f)) }
+            }
+            4 -> repeat(10) { x -> repeat(10) { y -> // raster
+                val far=hypot(x-7.2f,y-2.2f)/9f
+                drawCircle(Color(0xFF5E0E14).copy(alpha=.9f),w*.046f*(1f-far).coerceAtLeast(.06f)*1.25f,Offset(w*(.05f+.1f*x),h*(.05f+.1f*y)))
+            } }
+            5 -> repeat(9) { i -> // korektor
+                val tall=h*(.16f+.5f*abs(sin(i*1.27f+.6f)))
+                drawRoundRect(Color.White.copy(alpha=.92f-.05f*i),Offset(w*(.115f+.088f*i),h*.5f-tall/2),Size(w*.05f,tall),CornerRadius(w*.025f))
+            }
+            6 -> rotate(-35f) { repeat(6) { i -> drawRect(Color.White.copy(alpha=.10f+.1f*i),Offset(-w*.4f,h*(-.02f+.19f*i)),Size(w*1.8f,h*.095f)) } }
+            7 -> withTransform({ scale(w/1254f*1.02f,h/1254f*1.02f,Offset.Zero) }) { drawPath(logo,Color.White) }
+            else -> { // kasety z miękkich kół
+                drawCircle(Color(0xFFFD037A),w*.24f,Offset(w*.36f,h*.42f))
+                drawCircle(Color(0xFF2B2350),w*.24f,Offset(w*.64f,h*.58f),blendMode=BlendMode.Multiply)
             }
         }
     }
 }
-

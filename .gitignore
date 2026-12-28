@@ -12,3 +12,5 @@ screenshots/
 *.p12
 *.mobileprovision
 xcuserdata/
+iosApp/FreeWave/Info.plist
+iosApp/*.xcodeproj/

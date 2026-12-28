@@ -1,0 +1,8 @@
+<resources>
+    <color name="base">#0D0C13</color>
+    <color name="accent">#FD037A</color>
+    <style name="FreeWave" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/base</item>
+        <item name="android:colorAccent">@color/accent</item>
+    </style>
+</resources>

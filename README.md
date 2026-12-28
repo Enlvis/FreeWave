@@ -1,22 +1,29 @@
-﻿# FreeWave
+<p align="center"><img src="assets/logo.svg" width="128" alt="Logo FreeWave"></p>
 
-Mobilny odtwarzacz lokalnych plików audio na Androida i iOS. Wspólny interfejs
-Kotlin i Compose Multiplatform w src/commonMain. Biblioteka i ulubione
-są przechowywane w pamięci bieżącej sesji. Kod FreeWave jest na licencji MIT.
+# FreeWave
 
-## Odtwarzacz
+Odtwarzacz własnej muzyki na Androida i iOS, bez reklam. Wspólny interfejs w Kotlinie
+i Compose Multiplatform jest w src/commonMain. Kod jest na licencji MIT.
 
-Wybierz pliki w bibliotece i dotknij tytułu, a następnie miniodtwarzacza. Widok Tekst pozwala wkleić własny tekst lub LRC z oznaczeniami czasu, np. [01:12.50]. Tekst pozostaje w pamięci na czas sesji. Widok Kolejka umożliwia zmianę utworu.
+Biblioteka, ulubione, playlisty i kolejka działają na plikach z urządzenia. Tytuły, artystów
+i okładki FreeWave odczytuje z tagów, a gdy ich brakuje, z nazwy "Artysta - Tytuł".
+Dane zostają na urządzeniu. Zobacz [politykę prywatności](PRIVACY.md) i [regulamin](TERMS.md).
+
+Teksty utworów pochodzą z otwartej bazy [LRCLIB](https://lrclib.net). Zapytanie z tytułem
+i artystą jest wysyłane dopiero po otwarciu widoku tekstu.
+
+Gotowe pliki APK i IPA są w zakładce Releases. Buduje je .github/workflows/build.yml
+po wypchnięciu taga zaczynającego się od v.
 
 ## Budowanie
 
-- Android — JDK 21 lub 25, Android SDK 36, ANDROID_HOME lub sdk.dir w local.properties.
+- Android: JDK 21 lub 25, Android SDK 36, ANDROID_HOME lub sdk.dir w local.properties.
   Uruchom `.\gradlew.bat :androidApp:assembleDebug` w katalogu projektu.
   Moduł androidApp kompiluje wspólny kod razem z adapterem MediaPlayer.
-- iOS — na macOS z Xcode, JDK 21 i XcodeGen wykonaj `cd iosApp && xcodegen generate && open FreeWave.xcodeproj`.
+- iOS: na macOS z Xcode, JDK 21 i XcodeGen wykonaj `cd iosApp && xcodegen generate && open FreeWave.xcodeproj`.
   Wybierz symulator lub skonfiguruj podpis na urządzeniu. Skrypt Xcode buduje framework Shared.
-- Podgląd na Windows — `.\gradlew.bat -PskipAndroid run`.
-- Testy JVM — `.\gradlew.bat -PskipAndroid desktopTest`.
+- Podgląd na Windows: `.\gradlew.bat -PskipAndroid run`.
+- Testy i zrzuty ekranów (folder screenshots): `.\gradlew.bat -PskipAndroid desktopTest`.
 - Na systemach innych niż Windows pomiń ustawienia magazynu certyfikatów Windows,
   przekazując `-Dorg.gradle.jvmargs=-Xmx3g` (skrypt Xcode już to robi).
 
@@ -29,7 +36,7 @@ Nie przesyłaj tokenów w zgłoszeniach ani wiadomościach.
 
 W zakładce Szukaj podaj frazę. W ustawieniach konta wpisz adres HTTPS zaufanej instancji
 [Invidious](https://docs.invidious.io/api/) z aktywnym API. Serwer otrzyma wyszukiwaną frazę.
-Publiczne serwery mogą odrzucać żądania. Na Androidzie i iOS wyniki otwierają osadzony odtwarzacz YouTube. Możesz też wkleić link YouTube w zakładce Szukaj bez serwera Invidious. Naciśnij przycisk odtwarzania w widocznym filmie. Podgląd Windows otwiera przeglądarkę.
+Publiczne serwery mogą odrzucać żądania. Na Androidzie i iOS wyniki otwierają osadzony odtwarzacz YouTube. Link YouTube wklejony w zakładce Szukaj działa bez serwera Invidious. Naciśnij przycisk odtwarzania w widocznym filmie. Podgląd Windows otwiera przeglądarkę.
 [Serwer Invidious](https://github.com/iv-org/invidious) jest na AGPL-3.0.
 FreeWave używa HTTP i nie zawiera kodu tego serwera. Licencja oprogramowania
 nie zapewnia praw do muzyki. Uwzględnij [warunki YouTube](https://www.youtube.com/static?template=terms).

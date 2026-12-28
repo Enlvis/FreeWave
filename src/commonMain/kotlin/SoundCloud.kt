@@ -1,11 +1,12 @@
-﻿import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.*
 import io.ktor.client.*
 import io.ktor.client.plugins.*
 import io.ktor.client.request.*
@@ -47,31 +48,46 @@ class SoundCloudSession {
 }
 
 @Composable
-fun SoundCloudAccount(session:SoundCloudSession,host:String,changeHost:(String)->Unit) {
+internal fun SoundCloudAccount(session:SoundCloudSession,host:String,changeHost:(String)->Unit,open:(Kind)->Unit) {
     var input by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     val scope=rememberCoroutineScope()
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical=24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-        Text("Wyszukiwanie",style=MaterialTheme.typography.headlineSmall)
-        OutlinedTextField(host,changeHost,Modifier.fillMaxWidth(),singleLine=true,label={Text("Serwer Invidious (HTTPS)")})
-        Text("Opcjonalny. Linki YouTube działają bez serwera.",style=MaterialTheme.typography.bodyMedium)
-        HorizontalDivider()
-        Text("SoundCloud",style=MaterialTheme.typography.headlineSmall)
-        if(session.name!=null) {
-            Text("Zalogowano jako ${session.name}")
-            OutlinedButton({session.logout()}) { Text("Wyloguj z FreeWave") }
-        } else {
-            Text("Wklej wartość oauth_token ze swojego konta. FreeWave wyśle ją tylko do SoundCloud i zachowa w pamięci na czas sesji.")
-            OutlinedTextField(input,{input=it},Modifier.fillMaxWidth(),singleLine=true,enabled=!busy,label={Text("oauth_token")},visualTransformation=PasswordVisualTransformation())
-            Button({
-                val key=input
-                input=""
-                busy=true
-                message=""
-                scope.launch { try { message=session.login(key) } finally { busy=false } }
-            },enabled=!busy && input.isNotBlank()) { Text(if(busy) "Sprawdzam…" else "Zaloguj się") }
-            if(message.isNotEmpty()) Text(message,color=MaterialTheme.colorScheme.error)
+    fun login() {
+        if(busy || input.isBlank()) return
+        val key=input
+        input=""; busy=true; message=""
+        scope.launch { try { message=session.login(key) } finally { busy=false } }
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal=20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+        Card("SoundCloud") {
+            if(session.name!=null) {
+                Text("Zalogowano jako ${session.name}")
+                Pill("Wyloguj",null,false,Modifier.fillMaxWidth()) { session.logout() }
+            } else {
+                Text("Wklej oauth_token ze swojego konta. FreeWave wyśle go tylko do SoundCloud i zapomni po zamknięciu aplikacji.",color=Tone.muted,fontSize=15.sp,lineHeight=21.sp)
+                Entry(input,{input=it},"oauth_token",secret=true,submit=::login)
+                Pill(if(busy) "Sprawdzam…" else "Zaloguj się",null,true,Modifier.fillMaxWidth(),!busy && input.isNotBlank(),::login)
+                if(message.isNotEmpty()) Text(message,color=Tone.accentSoft,fontSize=15.sp,lineHeight=21.sp)
+            }
         }
+        Card("Wyniki z YouTube") {
+            Text("Adres serwera Invidious włącza wyniki w zakładce Szukaj. Linki z YouTube działają bez niego.",color=Tone.muted,fontSize=15.sp,lineHeight=21.sp)
+            Entry(host,changeHost,"https://adres-serwera")
+            if(host.isNotBlank() && !validHost(host)) Text("Adres musi zaczynać się od https:// i nie może mieć ścieżki.",color=Tone.accentSoft,fontSize=14.sp)
+        }
+        Card("O aplikacji") {
+            Text("FreeWave $AppVersion",color=Tone.muted,fontSize=15.sp)
+            Pill("Polityka prywatności",Glyph.document,false,Modifier.fillMaxWidth()) { open(Kind.Privacy) }
+            Pill("Regulamin",Glyph.document,false,Modifier.fillMaxWidth()) { open(Kind.Terms) }
+        }
+    }
+}
+
+@Composable
+private fun Card(title:String,content:@Composable ColumnScope.()->Unit) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Tone.raised).padding(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+        Text(title,fontWeight=FontWeight.Bold,fontSize=20.sp)
+        content()
     }
 }

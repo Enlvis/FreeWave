@@ -1,0 +1,231 @@
+import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.ImageBitmap
+import kotlinx.serialization.json.*
+import kotlin.random.Random
+
+data class Track(val name:String,val url:String,val artist:String="",val album:String="")
+/** [cover]: "set:3" to gotowa okładka, "own:plik.jpg" to wgrana, a pusta oznacza okładkę pierwszego utworu. */
+data class Playlist(val name:String,val urls:List<String>,val cover:String="")
+
+interface Audio {
+    fun volume(level:Float)
+    fun pick(add:(List<Track>)->Unit)
+    fun start(url:String)
+    fun toggle()
+    fun stop()
+    fun seek(seconds:Double)
+    /** Okładka zapisana w pliku. Wywoływana poza głównym wątkiem. */
+    fun cover(url:String):ImageBitmap?=null
+    /** Kopiuje wybrany obraz do danych aplikacji i oddaje nazwę pliku. */
+    fun pickImage(done:(String)->Unit)
+    fun image(name:String):ImageBitmap?=null
+    fun dropImage(name:String) {}
+    val playing:Boolean
+    val ended:Boolean
+    val failed:Boolean
+    val time:Double
+    val duration:Double
+}
+
+/** Miejsce na dane, które mają przetrwać zamknięcie aplikacji. */
+interface Store {
+    fun read():String?
+    fun write(value:String)
+}
+internal object NoStore:Store { override fun read():String?=null; override fun write(value:String) {} }
+
+private val extensions=setOf("mp3","m4a","aac","wav","flac","ogg","opus","aif","aiff","wma","mp4","mka","amr")
+
+/** Tytuł i artysta z tagów, a gdy ich nie ma, z nazwy pliku "Artysta - Tytuł.mp3". */
+fun trackOf(file:String,url:String,title:String?=null,artist:String?=null,album:String?=null):Track {
+    val plain=if(file.substringAfterLast('.',"").lowercase() in extensions) file.substringBeforeLast('.') else file
+    val split=" - " in plain
+    return Track(
+        title?.trim().orEmpty().ifEmpty { if(split) plain.substringAfter(" - ").trim() else plain.trim() }.ifEmpty { "Bez tytułu" },
+        url,
+        artist?.trim().orEmpty().ifEmpty { if(split) plain.substringBefore(" - ").trim() else "" },
+        album?.trim().orEmpty())
+}
+
+internal enum class Loop { Off,All,One }
+
+@Stable
+class Player(val audio:Audio,private val store:Store=NoStore) {
+    var songs by mutableStateOf(emptyList<Track>()); private set
+    var likes by mutableStateOf(emptySet<String>()); private set
+    var recent by mutableStateOf(emptyList<String>()); private set
+    var playlists by mutableStateOf(emptyList<Playlist>()); private set
+    var lyrics by mutableStateOf(emptyMap<String,String>()); private set
+    var host by mutableStateOf(""); private set
+
+    var queue by mutableStateOf(emptyList<Track>()); private set
+    var index by mutableStateOf(-1); private set
+    var shuffled by mutableStateOf(false); private set
+    internal var loop by mutableStateOf(Loop.Off); private set
+    private var ordered=emptyList<Track>()
+    private var loaded=false
+
+    var playing by mutableStateOf(false); private set
+    var failed by mutableStateOf(false); private set
+    var time by mutableStateOf(0.0); private set
+    var total by mutableStateOf(0.0); private set
+    var volume by mutableStateOf(1f); private set
+
+    internal val covers=mutableStateMapOf<String,ImageBitmap?>()
+    val current get()=queue.getOrNull(index)
+    val newest get()=songs.asReversed()
+
+    init { restore() }
+
+    fun poll() {
+        playing=audio.playing
+        time=audio.time.takeIf { loaded && it.isFinite() } ?: 0.0
+        total=audio.duration.takeIf { loaded && it.isFinite() && it>0 } ?: 0.0
+        failed=loaded && audio.failed
+        if(loaded && audio.ended) finished()
+    }
+    private fun finished() {
+        when {
+            loop==Loop.One -> begin(index)
+            index<queue.lastIndex -> begin(index+1)
+            loop==Loop.All && queue.isNotEmpty() -> begin(0)
+        }
+    }
+    private fun begin(at:Int) {
+        val song=queue.getOrNull(at) ?: return
+        index=at
+        loaded=true
+        time=0.0; total=0.0
+        audio.start(song.url)
+        recent=(listOf(song.url)+recent).distinct().take(24)
+        save()
+    }
+
+    /** Gra listę w tej kolejności, w jakiej widać ją na ekranie. */
+    fun play(list:List<Track>,song:Track?=null,shuffle:Boolean=false) {
+        if(list.isEmpty()) return
+        ordered=list
+        shuffled=shuffle
+        val first=song ?: if(shuffle) list.random() else list.first()
+        queue=if(shuffle) listOf(first)+(list-first).shuffled() else list
+        begin(queue.indexOf(first).coerceAtLeast(0))
+    }
+    fun jump(at:Int)=begin(at)
+    fun toggle() { if(current==null) return; if(!loaded || audio.failed || audio.ended) begin(index) else audio.toggle() }
+    fun next() {
+        if(queue.isEmpty()) return
+        if(index<queue.lastIndex) begin(index+1) else if(loop!=Loop.Off) begin(0)
+    }
+    fun previous() {
+        if(queue.isEmpty()) return
+        if(time>3 || index==0) { if(loaded) seek(0.0) else begin(index) } else begin(index-1)
+    }
+    fun seek(seconds:Double) { if(loaded) { time=seconds; audio.seek(seconds) } }
+    fun gain(level:Float) { volume=level; audio.volume(level) }
+
+    fun shuffle(random:Random=Random) {
+        val song=current ?: return
+        shuffled=!shuffled
+        if(shuffled) {
+            ordered=queue
+            queue=queue.take(index+1)+queue.drop(index+1).shuffled(random)
+        } else {
+            val known=queue.toSet()
+            queue=ordered.filter { it in known }+queue.filter { it !in ordered }
+            index=queue.indexOf(song)
+        }
+    }
+    internal fun cycle() { loop=Loop.entries[(loop.ordinal+1)%Loop.entries.size] }
+    fun playNext(song:Track) {
+        if(current==null) return play(listOf(song))
+        queue=queue.toMutableList().apply { add(index+1,song) }
+    }
+    fun enqueue(song:Track) { if(current==null) play(listOf(song)) else queue=queue+song }
+    fun dequeue(at:Int) {
+        if(at==index || at !in queue.indices) return
+        queue=queue.toMutableList().apply { removeAt(at) }
+        if(at<index) index--
+    }
+
+    fun add(tracks:List<Track>) { songs=(songs+tracks).distinctBy { it.url }; save() }
+    fun remove(song:Track) {
+        songs=songs.filter { it.url!=song.url }
+        likes=likes-song.url
+        recent=recent-song.url
+        lyrics=lyrics-song.url
+        playlists=playlists.map { it.copy(urls=it.urls-song.url) }
+        ordered=ordered.filter { it.url!=song.url }
+        val active=current?.url==song.url
+        val before=queue.take(index.coerceAtLeast(0)).count { it.url==song.url }
+        queue=queue.filter { it.url!=song.url }
+        index-=before
+        if(active) {
+            val go=playing
+            audio.stop(); loaded=false; playing=false; time=0.0; total=0.0
+            if(queue.isEmpty()) index=-1 else { index=index.coerceIn(0,queue.lastIndex); if(go) begin(index) }
+        }
+        save()
+    }
+    fun liked(song:Track)=song.url in likes
+    fun like(song:Track) { likes=if(liked(song)) likes-song.url else likes+song.url; save() }
+    fun write(song:Track,text:String) { lyrics=if(text.isBlank()) lyrics-song.url else lyrics+(song.url to text); save() }
+    fun server(value:String) { host=value; save() }
+
+    fun create(name:String):Boolean {
+        val title=name.trim()
+        if(title.isEmpty() || playlists.any { it.name==title }) return false
+        playlists=playlists+Playlist(title,emptyList(),"set:${playlists.size%PresetCount}"); save()
+        return true
+    }
+    fun delete(list:String) { dress(list,""); playlists=playlists.filter { it.name!=list }; save() }
+    fun dress(list:String,cover:String) {
+        val old=playlists.firstOrNull { it.name==list }?.cover ?: return
+        if(old!=cover && old.startsWith("own:")) { covers.remove(old); audio.dropImage(old.removePrefix("own:")) }
+        playlists=playlists.map { if(it.name==list) it.copy(cover=cover) else it }; save()
+    }
+    fun put(list:String,song:Track)=edit(list) { (it+song.url).distinct() }
+    fun take(list:String,song:Track)=edit(list) { it-song.url }
+    private fun edit(list:String,change:(List<String>)->List<String>) {
+        playlists=playlists.map { if(it.name==list) it.copy(urls=change(it.urls)) else it }; save()
+    }
+    fun resolve(urls:Collection<String>):List<Track> {
+        val byUrl=songs.associateBy { it.url }
+        return urls.mapNotNull(byUrl::get)
+    }
+
+    private fun save() = store.write(buildJsonObject {
+        putJsonArray("songs") { songs.forEach { s -> addJsonArray { add(s.url); add(s.name); add(s.artist); add(s.album) } } }
+        putJsonArray("likes") { likes.forEach { add(it) } }
+        putJsonArray("recent") { recent.forEach { add(it) } }
+        putJsonArray("playlists") { playlists.forEach { p -> addJsonObject { put("name",p.name); put("cover",p.cover); putJsonArray("urls") { p.urls.forEach { add(it) } } } } }
+        putJsonObject("lyrics") { lyrics.forEach { (url,text) -> put(url,text) } }
+        put("host",host)
+    }.toString())
+
+    private fun restore() {
+        val root=runCatching { store.read()?.let { Json.parseToJsonElement(it).jsonObject } }.getOrNull() ?: return
+        fun strings(value:JsonElement?)=(value as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+        songs=(root["songs"] as? JsonArray).orEmpty().mapNotNull { row ->
+            strings(row).takeIf { it.size==4 }?.let { Track(it[1],it[0],it[2],it[3]) }
+        }
+        likes=strings(root["likes"]).toSet()
+        recent=strings(root["recent"])
+        playlists=(root["playlists"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }.mapNotNull { p ->
+            (p["name"] as? JsonPrimitive)?.contentOrNull?.let { Playlist(it,strings(p["urls"]),(p["cover"] as? JsonPrimitive)?.contentOrNull.orEmpty()) }
+        }
+        lyrics=(root["lyrics"] as? JsonObject).orEmpty().mapNotNull { (url,text) -> (text as? JsonPrimitive)?.contentOrNull?.let { url to it } }.toMap()
+        host=(root["host"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+        // Ostatni utwór wraca do miniodtwarzacza, ale nie gra bez kliknięcia.
+        resolve(recent.take(1)).firstOrNull()?.let { last ->
+            queue=newest; ordered=queue; index=queue.indexOf(last)
+        }
+    }
+}
+
+internal fun clock(s:Double):String { val t=s.toInt().coerceAtLeast(0); return "${t/60}:${(t%60).toString().padStart(2,'0')}" }
+internal fun plural(n:Int,one:String,few:String,many:String)="$n "+when {
+    n==1 -> one
+    n%10 in 2..4 && n%100 !in 12..14 -> few
+    else -> many
+}
+internal fun songCount(n:Int)=plural(n,"utwór","utwory","utworów")

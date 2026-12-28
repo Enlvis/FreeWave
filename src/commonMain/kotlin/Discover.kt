@@ -1,10 +1,18 @@
-﻿import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.*
 import io.ktor.client.*
 import io.ktor.client.plugins.*
 import io.ktor.client.request.*
@@ -40,59 +48,91 @@ internal fun youtubeId(input:String):String? {
     return id?.takeIf(valid::matches)
 }
 
+internal fun validHost(host:String)=Regex("https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?").matches(host.trim().trimEnd('/'))
+
+/** Wynik wyszukiwania: lista filmów albo komunikat dla użytkownika. */
+private suspend fun findVideos(host:String,query:String):Pair<List<Video>,String> {
+    val client=HttpClient { followRedirects=false; install(HttpTimeout) { requestTimeoutMillis=12000 } }
+    return try {
+        val response=client.get("${host.trim().trimEnd('/')}/api/v1/search") { parameter("q",query); parameter("type","video") }
+        if(response.status.value!=200) error("HTTP")
+        parseVideos(response.bodyAsText()).let { it to if(it.isEmpty()) "Brak wyników w YouTube." else "" }
+    } catch(e:CancellationException) { throw e }
+    catch(_:Exception) { emptyList<Video>() to "Serwer Invidious nie odpowiedział. Sprawdź adres w ustawieniach konta." }
+    finally { client.close() }
+}
+
+private val genres=listOf("Pop","Elektronika","R&B","Jazz","Hip-hop","Rock","Indie","Ambient")
+
 @Composable
-fun Discover(query:String,youtube:((String)->Unit)?,host:String,settings:()->Unit) {
+internal fun SearchScreen(player:Player,nav:Nav,youtube:((String)->Unit)?) {
     val handler=LocalUriHandler.current
-    val scope=rememberCoroutineScope()
-    var results by remember(query) { mutableStateOf(emptyList<Video>()) }
-    var message by remember(query) { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
-    fun open(url:String) {
-        try { handler.openUri(url) } catch(_:Exception) { message="Nie można otworzyć linku." }
-    }
-    fun play(id:String) {
-        if(youtube!=null) youtube(id) else open("https://www.youtube.com/watch?v=$id")
-    }
+    val query=nav.query.trim()
+    val host=player.host
+    var results by remember(query,host) { mutableStateOf(emptyList<Video>()) }
+    var message by remember(query,host) { mutableStateOf("") }
     val id=remember(query) { youtubeId(query) }
-    if(id!=null) {
-        if(host.isBlank()) { TextButton(settings) { Text("Skonfiguruj wyszukiwanie Invidious") }; return }
-    Button({play(id)},Modifier.fillMaxWidth()) { Text("Odtwórz w YouTube") }
-        return
+    val ready=validHost(host)
+    fun open(url:String) { try { handler.openUri(url) } catch(_:Exception) { message="Nie można otworzyć linku." } }
+    fun watch(video:String) { if(youtube!=null) youtube(video) else open("https://www.youtube.com/watch?v=$video") }
+    LaunchedEffect(query,host) {
+        if(query.length<2 || id!=null || !ready) return@LaunchedEffect
+        delay(500)
+        message="Szukam w YouTube…"
+        val (found,info)=findVideos(host,query)
+        results=found; message=info
     }
-    val encoded=query.trim().encodeURLParameter()
-    Row {
-        TextButton({open("https://open.spotify.com/search/$encoded")},enabled=query.isNotBlank()) { Text("Spotify ↗") }
-        TextButton({open("https://www.youtube.com/results?search_query=$encoded")},enabled=query.isNotBlank()) { Text("YouTube ↗") }
-    }
-    if(host.isBlank()) { TextButton(settings) { Text("Skonfiguruj wyszukiwanie Invidious") }; return }
-    Button({
-        val base=host.trim().trimEnd('/')
-        if(!Regex("https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?").matches(base)) {
-            message="Podaj adres HTTPS serwera Invidious."
-            return@Button
+    val mine=if(query.isEmpty() || id!=null) emptyList() else player.newest.filter { s -> listOf(s.name,s.artist,s.album).any { it.contains(query,true) } }
+    Screen("Szukaj",actions={ GlassTap(Glyph.user,"Konto") { nav.open(Kind.Account) } }) {
+        if(query.isEmpty()) {
+            item { Heading("Przeglądaj gatunki") }
+            items(genres.indices.chunked(2)) { pair ->
+                Row(Modifier.padding(horizontal=20.dp).padding(bottom=14.dp),horizontalArrangement=Arrangement.spacedBy(14.dp)) {
+                    pair.forEach { i ->
+                        Box(Modifier.weight(1f).aspectRatio(1.6f).press { nav.query=genres[i] }.clip(RoundedCornerShape(18.dp))) {
+                            Artwork(60+i,Modifier.fillMaxSize())
+                            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent,Color.Black.copy(.7f)))))
+                            Text(genres[i],Modifier.align(Alignment.BottomStart).padding(13.dp),color=Color.White,fontWeight=FontWeight.Bold,fontSize=16.sp)
+                        }
+                    }
+                }
+            }
+            return@Screen
         }
-        busy=true
-        results=emptyList()
-        message=""
-        scope.launch {
-            val client=HttpClient { followRedirects=false; install(HttpTimeout) { requestTimeoutMillis=12000 } }
-            try {
-                val response=client.get("$base/api/v1/search") { parameter("q",query); parameter("type","video") }
-                if(response.status.value!=200) error("HTTP")
-                results=parseVideos(response.bodyAsText())
-                if(results.isEmpty()) message="Brak wyników."
-            } catch(e:CancellationException) { throw e }
-            catch(_:Exception) { message="Serwer nie zwrócił wyników. Otwórz YouTube lub zmień serwer." }
-            finally { client.close(); busy=false }
+        if(id!=null) {
+            item {
+                Column(Modifier.padding(horizontal=20.dp,vertical=10.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Tone.raised).padding(22.dp)) {
+                    Text("Link z YouTube",fontWeight=FontWeight.Bold,fontSize=20.sp)
+                    Text(if(youtube!=null) "Film otworzy się w FreeWave." else "Film otworzy się w przeglądarce.",Modifier.padding(top=4.dp,bottom=18.dp),color=Tone.muted)
+                    Pill("Odtwórz",Glyph.play,true,Modifier.fillMaxWidth()) { watch(id) }
+                }
+            }
+        } else {
+            if(mine.isNotEmpty()) {
+                item { Heading("W Twojej bibliotece") }
+                items(mine.take(20),key={it.url}) { song -> SongRow(player,nav,song) { player.play(mine,song) } }
+            }
+            if(results.isNotEmpty()) {
+                item { Heading("YouTube") }
+                items(results,key={"yt"+it.id}) { video -> LinkRow(Glyph.play,video.title,null) { watch(video.id) } }
+            }
+            val words=query.encodeURLParameter()
+            item { Heading("Szukaj dalej") }
+            item { LinkRow(Glyph.link,"Szukaj w YouTube","Otwiera YouTube") { open("https://www.youtube.com/results?search_query=$words") } }
+            item { LinkRow(Glyph.link,"Szukaj w Spotify","Otwiera Spotify") { open("https://open.spotify.com/search/$words") } }
+            if(!ready) item { LinkRow(Glyph.search,"Włącz wyniki w aplikacji","Podaj serwer Invidious w ustawieniach konta") { nav.open(Kind.Account) } }
         }
-    },enabled=!busy && query.isNotBlank() && host.isNotBlank()) {
-        Text(if(busy) "Szukam…" else "Szukaj przez Invidious")
-    }
-    if(message.isNotEmpty()) Text(message)
-    LazyColumn(Modifier.heightIn(max=200.dp)) {
-        items(results) { video ->
-            TextButton({play(video.id)}) { Text(video.title) }
-        }
+        if(message.isNotEmpty()) item { Text(message,Modifier.padding(horizontal=20.dp,vertical=16.dp),color=Tone.muted,lineHeight=22.sp) }
     }
 }
 
+@Composable
+private fun LinkRow(icon:ImageVector,title:String,info:String?,action:()->Unit) {
+    Row(Modifier.fillMaxWidth().clickable(role=Role.Button,onClick=action).padding(horizontal=20.dp,vertical=9.dp),verticalAlignment=Alignment.CenterVertically) {
+        Box(Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)).background(Tone.raised),contentAlignment=Alignment.Center) { Icon(icon,null,Modifier.size(20.dp),tint=Tone.accentSoft) }
+        Column(Modifier.weight(1f).padding(start=14.dp)) {
+            Text(title,maxLines=2,overflow=TextOverflow.Ellipsis,fontSize=16.sp,lineHeight=20.sp)
+            if(info!=null) Text(info,color=Tone.muted,fontSize=14.sp,lineHeight=18.sp)
+        }
+    }
+}
