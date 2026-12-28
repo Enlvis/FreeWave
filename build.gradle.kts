@@ -14,6 +14,8 @@ kotlin {
 
     sourceSets {
         commonTest.dependencies { implementation(kotlin("test")) }
+        // Wspólny kod dla platform, które rysują przez Skię: iOS i komputera.
+        iosMain.get().kotlin.srcDir("src/skikoMain/kotlin")
         iosMain.dependencies { implementation("io.ktor:ktor-client-darwin:3.3.3") }
         commonMain.dependencies {
             implementation("io.ktor:ktor-client-core:3.3.3")
@@ -23,6 +25,7 @@ kotlin {
             implementation("org.jetbrains.compose.ui:ui:1.10.0")
         }
         named("desktopMain") {
+            kotlin.srcDir("src/skikoMain/kotlin")
             dependencies {
                 implementation("io.ktor:ktor-client-cio:3.3.3")
                 implementation(compose.desktop.currentOs)

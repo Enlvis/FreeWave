@@ -11,6 +11,7 @@ import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
@@ -90,10 +91,11 @@ class MainActivity : ComponentActivity(), Audio {
             override fun read()=saved.getString("library",null)
             override fun write(value:String) { saved.edit().putString("library",value).apply() }
         }
+        val glass=if(Build.VERSION.SDK_INT>=33) LiquidGlass()::effect else null
         setContent { App(this@MainActivity,store,youtube={ id ->
             if(playing) player?.pause()
             startActivity(Intent(this@MainActivity,YouTubeActivity::class.java).putExtra("video",id))
-        }) { active,back -> BackHandler(active,back) } }
+        },blur=Build.VERSION.SDK_INT>=31,glass=glass) { active,back -> BackHandler(active,back) } }
     }
     override fun pick(add:(List<Track>)->Unit) { addFiles=add; chooser.launch(arrayOf("audio/*")) }
     private var player:MediaPlayer?=null

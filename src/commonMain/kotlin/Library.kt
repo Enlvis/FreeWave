@@ -24,7 +24,7 @@ internal fun Screen(title:String,back:(()->Unit)?=null,large:Boolean=true,action
     val moved by remember { derivedStateOf { state.firstVisibleItemIndex>0 || state.firstVisibleItemScrollOffset>110 } }
     val shown by animateFloatAsState(if(moved) 1f else 0f)
     val top=WindowInsets.safeDrawing.only(WindowInsetsSides.Top+WindowInsetsSides.Horizontal)
-    Box(Modifier.fillMaxSize()) {
+    Layers(under={
         LazyColumn(Modifier.fillMaxSize(),state,contentPadding=WindowInsets.safeDrawing.asPaddingValues().let { inset ->
             PaddingValues(top=inset.calculateTopPadding()+if(back!=null) 60.dp else 14.dp,bottom=inset.calculateBottomPadding()+160.dp) }) {
             if(large) item(key="title") {
@@ -37,6 +37,7 @@ internal fun Screen(title:String,back:(()->Unit)?=null,large:Boolean=true,action
         Box(Modifier.fillMaxWidth().graphicsLayer { alpha=shown }.background(Brush.verticalGradient(listOf(Tone.base,Tone.base.copy(.85f),Color.Transparent))).windowInsetsPadding(top).height(76.dp),contentAlignment=Alignment.TopCenter) {
             Text(title,Modifier.padding(top=18.dp,start=80.dp,end=80.dp).clearAndSetSemantics { },fontWeight=FontWeight.SemiBold,fontSize=17.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
         }
+    }) {
         Row(Modifier.fillMaxWidth().windowInsetsPadding(top).padding(horizontal=16.dp,vertical=8.dp).padding(top=if(back==null) 7.dp else 0.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
             if(back!=null) GlassTap(Glyph.back,"Wróć",back)
             Spacer(Modifier.weight(1f))
@@ -46,42 +47,7 @@ internal fun Screen(title:String,back:(()->Unit)?=null,large:Boolean=true,action
 }
 
 @Composable
-internal fun HomeScreen(player:Player,nav:Nav) {
-    val recent=player.resolve(player.recent)
-    val liked=player.newest.filter(player::liked)
-    Screen("Start",actions={ GlassTap(Glyph.user,"Konto") { nav.open(Kind.Account) } }) {
-        if(player.songs.isEmpty()) { item { Welcome(player) }; return@Screen }
-        if(recent.isNotEmpty()) {
-            item { Heading("Wróć do słuchania") }
-            item { Shelf(player,recent,206.dp) { player.play(recent,it) } }
-        }
-        item { Heading("Ostatnio dodane") { nav.choose(Tab.Library); nav.open(Kind.Songs) } }
-        item { Shelf(player,player.newest.take(12),if(recent.isEmpty()) 206.dp else 148.dp) { player.play(player.newest,it) } }
-        if(liked.isNotEmpty()) {
-            item { Heading("Ulubione") { nav.choose(Tab.Library); nav.open(Kind.Liked) } }
-            item { Shelf(player,liked.take(12),148.dp) { player.play(liked,it) } }
-        }
-        if(player.songs.size>3) {
-            item { Heading("Na chybił trafił") }
-            item { ShuffleCard(player) }
-        }
-    }
-}
-
-@Composable
-private fun ShuffleCard(player:Player) {
-    Row(Modifier.padding(horizontal=side).fillMaxWidth().press(label="Losuj z całej biblioteki") { player.play(player.newest,shuffle=true) }.clip(RoundedCornerShape(22.dp))
-        .background(Brush.linearGradient(listOf(Tone.accent,Color(0xFF7A1E8F)))).padding(horizontal=20.dp,vertical=20.dp),verticalAlignment=Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text("Losuj z całej biblioteki",fontWeight=FontWeight.Bold,fontSize=18.sp)
-            Text(songCount(player.songs.size),fontSize=14.sp,color=Color.White.copy(.85f))
-        }
-        Icon(Glyph.shuffle,null,Modifier.size(30.dp),tint=Color.White)
-    }
-}
-
-@Composable
-private fun Shelf(player:Player,songs:List<Track>,size:Dp,open:(Track)->Unit) {
+internal fun Shelf(player:Player,songs:List<Track>,size:Dp,open:(Track)->Unit) {
     LazyRow(contentPadding=PaddingValues(horizontal=side),horizontalArrangement=Arrangement.spacedBy(14.dp)) {
         items(songs,key={it.url}) { song ->
             Column(Modifier.width(size).press { open(song) }) {
@@ -108,7 +74,7 @@ internal fun Heading(label:String,more:(()->Unit)?=null) {
 }
 
 @Composable
-private fun Welcome(player:Player) {
+internal fun Welcome(player:Player) {
     Column(Modifier.fillMaxWidth().padding(horizontal=36.dp).padding(top=70.dp),horizontalAlignment=Alignment.CenterHorizontally) {
         Icon(Glyph.logo,null,Modifier.size(150.dp),tint=Color.Unspecified)
         Text("Twoja muzyka, bez reklam",Modifier.padding(top=10.dp),fontWeight=FontWeight.Bold,fontSize=24.sp,letterSpacing=(-.6).sp,textAlign=TextAlign.Center)
@@ -148,7 +114,7 @@ internal fun LibraryScreen(player:Player,nav:Nav) {
         } else {
             item { Heading("Ostatnio dodane") }
             tiles(player.newest) { song ->
-                Column(Modifier.press { player.play(player.newest,song) }) {
+                Column(Modifier.press { player.play(player.newest,song,from="Biblioteka") }) {
                     Cover(player,song,Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(14.dp)))
                     Names(player,song)
                 }
@@ -194,10 +160,10 @@ internal fun SongRow(player:Player,nav:Nav,song:Track,number:Int?=null,list:Stri
 }
 
 @Composable
-private fun PlayButtons(player:Player,songs:List<Track>) {
+private fun PlayButtons(player:Player,songs:List<Track>,from:String) {
     Row(Modifier.fillMaxWidth().padding(horizontal=side).padding(top=6.dp,bottom=14.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-        Pill("Odtwórz",Glyph.play,true,Modifier.weight(1f)) { player.play(songs) }
-        Pill("Losowo",Glyph.shuffle,false,Modifier.weight(1f)) { player.play(songs,shuffle=true) }
+        Pill("Odtwórz",Glyph.play,true,Modifier.weight(1f)) { player.play(songs,from=from) }
+        Pill("Losowo",Glyph.shuffle,false,Modifier.weight(1f)) { player.play(songs,shuffle=true,from=from) }
     }
 }
 
@@ -250,8 +216,8 @@ private fun artists(songs:List<Track>)=songs.map { it.artist }.filter { it.isNot
 private fun SongList(player:Player,nav:Nav,title:String,songs:List<Track>,empty:String,hint:String) {
     Screen(title,nav::back) {
         if(songs.isEmpty()) { item { Empty(empty,hint) }; return@Screen }
-        item { PlayButtons(player,songs) }
-        items(songs,key={it.url}) { song -> SongRow(player,nav,song) { player.play(songs,song) } }
+        item { PlayButtons(player,songs,title) }
+        items(songs,key={it.url}) { song -> SongRow(player,nav,song) { player.play(songs,song,from=title) } }
         item { Text(songCount(songs.size),Modifier.padding(horizontal=side,vertical=18.dp),color=Tone.muted,fontSize=14.sp) }
     }
 }
@@ -306,8 +272,8 @@ private fun Collection(player:Player,nav:Nav,title:String,songs:List<Track>,list
             }
         }
         if(songs.isEmpty()) { item { Empty("Pusta playlista","Dodaj utwory z menu z trzema kropkami przy tytule.") }; return@Screen }
-        item { PlayButtons(player,songs) }
-        itemsIndexed(songs,key={_,s->s.url}) { i,song -> SongRow(player,nav,song,if(list==null) i+1 else null,list) { player.play(songs,song) } }
+        item { PlayButtons(player,songs,title) }
+        itemsIndexed(songs,key={_,s->s.url}) { i,song -> SongRow(player,nav,song,if(list==null) i+1 else null,list) { player.play(songs,song,from=title) } }
         item { Text(songCount(songs.size),Modifier.padding(horizontal=side,vertical=18.dp),color=Tone.muted,fontSize=14.sp) }
     }
 }

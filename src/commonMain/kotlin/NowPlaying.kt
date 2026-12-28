@@ -21,6 +21,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 internal data class Verse(val seconds:Double?,val words:String)
 internal fun verses(source:String):List<Verse> {
@@ -31,7 +32,7 @@ internal fun verses(source:String):List<Verse> {
             line.substring(stamp?.range?.last?.plus(1) ?: 0).trim())
     }.filter { it.words.isNotBlank() }.toList()
 }
-private val soft=Color.White.copy(.64f)
+private val soft=Color.White.copy(.70f)
 
 /** Wysuwa odtwarzacz od dołu i pozwala go zamknąć przeciągnięciem w dół. */
 @Composable
@@ -54,7 +55,6 @@ internal fun PlayerSheet(player:Player,nav:Nav) {
         }.pointerInput(Unit) { detectTapGestures { } }.draggable(drag,Orientation.Vertical,onDragStopped={ speed ->
             if(speed>1400f || y.value>.22f) nav.player=false else y.animateTo(0f,spring(.85f,400f))
         })) {
-            Mood(player,song,Modifier.fillMaxSize())
             NowPlaying(player,nav,song)
         }
     }
@@ -62,92 +62,157 @@ internal fun PlayerSheet(player:Player,nav:Nav) {
 
 @Composable
 private fun NowPlaying(player:Player,nav:Nav,song:Track) {
-    Box(Modifier.fillMaxSize().safeDrawingPadding(),contentAlignment=Alignment.TopCenter) {
-    Column(Modifier.widthIn(max=560.dp).fillMaxSize().padding(horizontal=28.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-        Box(Modifier.fillMaxWidth().height(36.dp).press(label="Zamknij odtwarzacz") { nav.player=false }.semantics { contentDescription="Zamknij odtwarzacz" },contentAlignment=Alignment.Center) {
-            Box(Modifier.size(38.dp,5.dp).clip(CircleShape).background(Color.White.copy(.42f)))
+    val full by animateFloatAsState(if(nav.view==View.Cover) 1f else 0f,tween(320))
+    Layers(under={
+        Mood(player,song,Modifier.fillMaxSize())
+        if(full>0f) BoxWithConstraints(Modifier.fillMaxSize().graphicsLayer { alpha=full }) {
+            // Okładka od krawędzi do krawędzi, która u dołu rozpływa się w tło.
+            val tall=minOf(maxWidth*1.12f,maxHeight*.58f)
+            Cover(player,song,Modifier.fillMaxWidth().height(tall).graphicsLayer { compositingStrategy=CompositingStrategy.Offscreen }.drawWithContent {
+                drawContent()
+                drawRect(Brush.verticalGradient(listOf(Color.Black.copy(.38f),Color.Transparent),0f,size.height*.24f))
+                drawRect(Brush.verticalGradient(.55f to Color.Black,.8f to Color.Black.copy(.5f),1f to Color.Transparent),blendMode=BlendMode.DstIn)
+            })
         }
-        AnimatedContent(nav.view,Modifier.weight(1f).fillMaxWidth(),transitionSpec={ fadeIn(tween(240)) togetherWith fadeOut(tween(160)) }) { view ->
-            when(view) {
-                View.Cover -> Column(Modifier.fillMaxSize()) {
-                    val scale by animateFloatAsState(if(player.playing) 1f else .82f,spring(.62f,260f))
-                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
-                        val shape=RoundedCornerShape(16.dp)
-                        Cover(player,song,Modifier.size(minOf(maxWidth,maxHeight-16.dp).coerceAtLeast(60.dp)).graphicsLayer { scaleX=scale; scaleY=scale; shadowElevation=30.dp.toPx(); this.shape=shape; clip=true })
-                    }
-                    Title(player,nav,song,Modifier.padding(top=10.dp,bottom=14.dp),false)
-                }
-                View.Lyrics -> Column(Modifier.fillMaxSize()) { Title(player,nav,song,Modifier.padding(vertical=8.dp),true); Lyrics(player,song) }
-                View.Queue -> Column(Modifier.fillMaxSize()) { Title(player,nav,song,Modifier.padding(vertical=8.dp),true); Queue(player) }
+        AnimatedContent(nav.view,Modifier.fillMaxSize(),transitionSpec={ fadeIn(tween(260)) togetherWith fadeOut(tween(160)) }) { view ->
+            if(view!=View.Cover) Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal+WindowInsetsSides.Top)).padding(top=34.dp),contentAlignment=Alignment.TopCenter) {
+                Column(Modifier.widthIn(max=560.dp).fillMaxSize().padding(horizontal=28.dp)) { if(view==View.Lyrics) Lyrics(player,song) else Queue(player) }
             }
         }
-        Progress(player)
-        Row(Modifier.fillMaxWidth().padding(top=14.dp,bottom=12.dp),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically) {
-            IconTap(Glyph.rewind,"Poprzedni",Modifier.size(64.dp),40.dp,Color.White,player::previous)
-            IconTap(if(player.playing) Glyph.pause else Glyph.play,if(player.playing) "Pauza" else "Odtwórz",Modifier.size(76.dp),52.dp,Color.White,player::toggle)
-            IconTap(Glyph.forward,"Następny",Modifier.size(64.dp),40.dp,Color.White,player::next)
-        }
-        Row(Modifier.fillMaxWidth().padding(top=2.dp),verticalAlignment=Alignment.CenterVertically) {
-            Icon(Glyph.quiet,null,Modifier.size(17.dp),tint=soft)
-            Bar(player.volume,"Głośność",Modifier.weight(1f).padding(horizontal=10.dp),live=true,change=player::gain)
-            Icon(Glyph.loud,null,Modifier.size(19.dp),tint=soft)
-        }
-        Row(Modifier.fillMaxWidth().padding(top=8.dp,bottom=10.dp),horizontalArrangement=Arrangement.SpaceEvenly) {
-            Switch(Glyph.lyrics,"Tekst utworu",nav.view==View.Lyrics) { nav.view=if(nav.view==View.Lyrics) View.Cover else View.Lyrics }
-            Switch(Glyph.queue,"Kolejka",nav.view==View.Queue) { nav.view=if(nav.view==View.Queue) View.Cover else View.Queue }
+    }) {
+        Column(Modifier.align(Alignment.TopCenter).widthIn(max=560.dp).fillMaxSize().safeDrawingPadding(),horizontalAlignment=Alignment.CenterHorizontally) {
+            Column(Modifier.fillMaxWidth().press(label="Zamknij odtwarzacz") { nav.player=false }.semantics { contentDescription="Zamknij odtwarzacz" }.heightIn(min=44.dp).padding(top=12.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                Box(Modifier.size(40.dp,5.dp).clip(CircleShape).background(Color.White.copy(.75f)))
+                val from=player.source.ifEmpty { song.album }
+                if(from.isNotEmpty() && nav.view==View.Cover) Text("Gra z: $from",Modifier.padding(top=8.dp,start=40.dp,end=40.dp),fontSize=13.sp,lineHeight=17.sp,fontWeight=FontWeight.SemiBold,color=Color.White,maxLines=1,overflow=TextOverflow.Ellipsis)
+            }
+            AnimatedContent(nav.view,Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.BottomCenter,transitionSpec={ fadeIn(tween(260)) togetherWith fadeOut(tween(160)) }) { view ->
+                if(view==View.Cover) Controls(player,nav,song)
+                else Box(Modifier.fillMaxSize(),contentAlignment=Alignment.BottomCenter) { ControlCard(player,nav,song,view) }
+            }
         }
     }
+}
+
+/** Główny widok: tytuł, bieżący wers, postęp, sterowanie i głośność. */
+@Composable
+private fun Controls(player:Player,nav:Nav,song:Track) {
+    Column(Modifier.fillMaxSize().padding(horizontal=30.dp),verticalArrangement=Arrangement.Bottom) {
+        Title(player,nav,song)
+        Teaser(player,song,Modifier.padding(top=20.dp)) { nav.view=View.Lyrics }
+        Progress(player,Modifier.padding(top=8.dp))
+        Row(Modifier.fillMaxWidth().padding(top=18.dp,bottom=20.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+            IconTap(Glyph.rewind,"Poprzedni",Modifier.size(84.dp),56.dp,Color.White,player::previous)
+            IconTap(if(player.playing) Glyph.pause else Glyph.play,if(player.playing) "Pauza" else "Odtwórz",Modifier.size(84.dp),58.dp,Color.White,player::toggle)
+            IconTap(Glyph.forward,"Następny",Modifier.size(84.dp),56.dp,Color.White,player::next)
+        }
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+            Icon(Glyph.quiet,null,Modifier.size(19.dp),tint=Color.White)
+            Bar(player.volume,"Głośność",Modifier.weight(1f).padding(horizontal=12.dp),change=player::gain)
+            Icon(Glyph.loud,null,Modifier.size(21.dp),tint=Color.White)
+        }
+        Row(Modifier.fillMaxWidth().padding(top=10.dp,bottom=22.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+            IconTap(Glyph.lyrics,"Tekst utworu",Modifier.size(50.dp),27.dp,Color.White) { nav.view=View.Lyrics }
+            Row(Modifier.glass(CircleShape,4.dp,Tone.frost),verticalAlignment=Alignment.CenterVertically) {
+                Mode(Glyph.shuffle,if(player.shuffled) "Wyłącz losowanie" else "Losowo",player.shuffled) { player.shuffle() }
+                Box(Modifier.size(1.dp,26.dp).background(Color.White.copy(.22f)))
+                Mode(if(player.loop==Loop.One) Glyph.repeatOne else Glyph.repeat,loopLabel(player),player.loop!=Loop.Off,player::cycle)
+            }
+            IconTap(Glyph.queue,"Kolejka",Modifier.size(50.dp),27.dp,Color.White) { nav.view=View.Queue }
+        }
+    }
+}
+private fun loopLabel(player:Player)=when(player.loop) { Loop.Off -> "Powtarzaj kolejkę"; Loop.All -> "Powtarzaj utwór"; Loop.One -> "Wyłącz powtarzanie" }
+
+@Composable
+private fun Mode(icon:ImageVector,label:String,on:Boolean,action:()->Unit) {
+    Box(Modifier.size(66.dp,46.dp).semantics { selected=on }.press(action=action).background(if(on) Color.White.copy(.88f) else Color.Transparent),contentAlignment=Alignment.Center) {
+        Icon(icon,label,Modifier.size(22.dp),tint=if(on) Tone.base else Color.White)
+    }
+}
+
+/** Wers, który właśnie leci. Widać go tylko, gdy tekst jest już pobrany. */
+@Composable
+private fun Teaser(player:Player,song:Track,modifier:Modifier,open:()->Unit) {
+    val source=player.lyrics[song.url].orEmpty()
+    val lines=remember(source) { verses(source) }
+    val line=lines.lastOrNull { it.seconds!=null && it.seconds<=player.time+.15 } ?: return
+    Row(modifier.fillMaxWidth().press(label="Pokaż tekst",action=open),verticalAlignment=Alignment.CenterVertically) {
+        Icon(Glyph.note,null,Modifier.size(19.dp),tint=Color.White)
+        AnimatedContent(line.words,Modifier.weight(1f,false).padding(start=9.dp,end=3.dp),transitionSpec={ fadeIn(tween(220)) togetherWith fadeOut(tween(140)) }) {
+            Text(it,color=soft,fontSize=16.sp,lineHeight=21.sp,fontWeight=FontWeight.Medium,maxLines=1,overflow=TextOverflow.Ellipsis)
+        }
+        Icon(Glyph.next,null,Modifier.size(16.dp),tint=soft)
+    }
+}
+
+/** Sterowanie zebrane w jednej karcie pod tekstem lub kolejką. */
+@Composable
+private fun ControlCard(player:Player,nav:Nav,song:Track,view:View) {
+    val shape=RoundedCornerShape(32.dp)
+    Column(Modifier.padding(horizontal=14.dp).padding(top=8.dp,bottom=26.dp).fillMaxWidth().glass(shape,16.dp,Tone.frost).padding(horizontal=18.dp).padding(top=18.dp,bottom=12.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+        Text(song.name,fontSize=17.sp,lineHeight=22.sp,fontWeight=FontWeight.Bold,color=Color.White,maxLines=1,overflow=TextOverflow.Ellipsis)
+        Text(if(player.failed) "Nie można odtworzyć pliku" else song.artist.ifEmpty { "Nieznany artysta" },fontSize=16.sp,lineHeight=21.sp,color=soft,maxLines=1,overflow=TextOverflow.Ellipsis)
+        Progress(player,Modifier.padding(top=2.dp),true)
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+            val liked=player.liked(song)
+            IconTap(if(liked) Glyph.heartFull else Glyph.heart,if(liked) "Usuń z ulubionych" else "Dodaj do ulubionych",Modifier.size(48.dp),25.dp,if(liked) Tone.accentSoft else Color.White) { player.like(song) }
+            IconTap(Glyph.rewind,"Poprzedni",Modifier.size(60.dp),40.dp,Color.White,player::previous)
+            IconTap(if(player.playing) Glyph.pause else Glyph.play,if(player.playing) "Pauza" else "Odtwórz",Modifier.size(60.dp),42.dp,Color.White,player::toggle)
+            IconTap(Glyph.forward,"Następny",Modifier.size(60.dp),40.dp,Color.White,player::next)
+            Box(Modifier.size(48.dp).press { nav.view=View.Cover }.padding(4.dp).clip(RoundedCornerShape(12.dp)).background(Color.White),contentAlignment=Alignment.Center) {
+                Icon(if(view==View.Lyrics) Glyph.lyrics else Glyph.queue,if(view==View.Lyrics) "Ukryj tekst" else "Ukryj kolejkę",Modifier.size(24.dp),tint=Tone.base)
+            }
+        }
     }
 }
 
 @Composable
-private fun Switch(icon:ImageVector,label:String,on:Boolean,action:()->Unit) {
-    Box(Modifier.size(50.dp).semantics { selected=on }.press(action=action).clip(CircleShape).background(if(on) Color.White.copy(.9f) else Color.Transparent),contentAlignment=Alignment.Center) {
-        Icon(icon,label,Modifier.size(24.dp),tint=if(on) Tone.base else Color.White.copy(.8f))
-    }
-}
-
-@Composable
-private fun Title(player:Player,nav:Nav,song:Track,modifier:Modifier,small:Boolean) {
-    Row(modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-        if(small) Cover(player,song,Modifier.padding(end=13.dp).size(60.dp).clip(RoundedCornerShape(10.dp)))
-        Column(Modifier.weight(1f)) {
-            Text(song.name,fontSize=if(small) 17.sp else 22.sp,lineHeight=if(small) 21.sp else 27.sp,fontWeight=FontWeight.Bold,letterSpacing=(-.4).sp,color=Color.White,maxLines=1,overflow=TextOverflow.Ellipsis)
-            Text(if(player.failed) "Nie można odtworzyć pliku" else song.artist.ifEmpty { "Nieznany artysta" },fontSize=if(small) 15.sp else 19.sp,lineHeight=if(small) 19.sp else 24.sp,color=if(player.failed) Tone.accentSoft else soft,maxLines=1,overflow=TextOverflow.Ellipsis)
+private fun Title(player:Player,nav:Nav,song:Track) {
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end=12.dp)) {
+            Text(song.name,Modifier.semantics { heading() },fontSize=23.sp,lineHeight=28.sp,fontWeight=FontWeight.Bold,letterSpacing=(-.5).sp,color=Color.White,maxLines=1,overflow=TextOverflow.Ellipsis)
+            Text(if(player.failed) "Nie można odtworzyć pliku" else song.artist.ifEmpty { "Nieznany artysta" },fontSize=20.sp,lineHeight=25.sp,color=Color.White.copy(.85f),maxLines=1,overflow=TextOverflow.Ellipsis)
         }
         val liked=player.liked(song)
         val beat by animateFloatAsState(if(liked) 1f else .94f,spring(.35f,600f))
         Round(if(liked) Glyph.heartFull else Glyph.heart,if(liked) "Usuń z ulubionych" else "Dodaj do ulubionych",Modifier.graphicsLayer { scaleX=beat; scaleY=beat },if(liked) Tone.accentSoft else Color.White) { player.like(song) }
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(6.dp))
         Round(Glyph.more,"Więcej opcji") { nav.menu=Menu(song) }
     }
 }
 
 @Composable
 private fun Round(icon:ImageVector,label:String,modifier:Modifier=Modifier,tint:Color=Color.White,on:Boolean=false,action:()->Unit) {
-    Box(modifier.size(44.dp).press(action=action).padding(4.dp).clip(CircleShape).background(Color.White.copy(if(on) .88f else .15f)),contentAlignment=Alignment.Center) {
+    val skin=if(on) Modifier.clip(CircleShape).background(Color.White.copy(.88f)) else Modifier.glass(CircleShape,3.dp,Tone.frost)
+    Box(modifier.size(46.dp).press(action=action).padding(4.dp).then(skin),contentAlignment=Alignment.Center) {
         Icon(icon,label,Modifier.size(19.dp),tint=if(on) Tone.base else tint)
     }
 }
 
 @Composable
-private fun Progress(player:Player) {
+private fun Progress(player:Player,modifier:Modifier=Modifier,inline:Boolean=false) {
     var aim by remember(player.current) { mutableStateOf<Float?>(null) }
     val total=player.total
     val part=aim ?: if(total>0) (player.time/total).toFloat().coerceIn(0f,1f) else 0f
     val at=part*total
-    Bar(part,"Pozycja utworu",Modifier.fillMaxWidth(),enabled=total>0,change={aim=it}) { player.seek(it*total); aim=null }
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-        Text(clock(at),color=soft,fontSize=12.sp,fontWeight=FontWeight.Medium)
-        Text(if(total>0) "-"+clock(total-at) else "0:00",color=soft,fontSize=12.sp,fontWeight=FontWeight.Medium)
+    val left=clock(at)
+    val right=if(total>0) "-"+clock(total-at) else "0:00"
+    @Composable fun time(text:String)=Text(text,color=if(inline) Color.White else soft,fontSize=13.sp,fontWeight=FontWeight.Medium,maxLines=1)
+    @Composable fun bar(modifier:Modifier)=Bar(part,"Pozycja utworu",modifier,enabled=total>0,thickness=if(inline) 6.dp else 11.dp,change={aim=it}) { player.seek(it*total); aim=null }
+    if(inline) Row(modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+        time(left); bar(Modifier.weight(1f).padding(horizontal=14.dp)); time(right)
+    } else Column(modifier) {
+        bar(Modifier.fillMaxWidth())
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) { time(left); time(right) }
     }
 }
 
 /** Cienki suwak bez uchwytu, który grubieje pod palcem. */
 @Composable
-private fun Bar(value:Float,label:String,modifier:Modifier,enabled:Boolean=true,live:Boolean=false,change:(Float)->Unit,done:(Float)->Unit={}) {
+private fun Bar(value:Float,label:String,modifier:Modifier,enabled:Boolean=true,thickness:Dp=7.dp,change:(Float)->Unit,done:(Float)->Unit={}) {
     var held by remember { mutableStateOf(false) }
-    val thick by animateDpAsState(if(held) 13.dp else 7.dp,spring(.7f,500f))
+    val thick by animateDpAsState(if(held) thickness+5.dp else thickness,spring(.7f,500f))
     val now by rememberUpdatedState(value)
     val move by rememberUpdatedState(change)
     val end by rememberUpdatedState(done)
@@ -167,8 +232,8 @@ private fun Bar(value:Float,label:String,modifier:Modifier,enabled:Boolean=true,
         val top=(size.height-h)/2
         val track=Path().apply { addRoundRect(RoundRect(0f,top,size.width,top+h,CornerRadius(h/2))) }
         clipPath(track) {
-            drawRect(Color.White.copy(.24f))
-            drawRect(Color.White.copy(if(held) 1f else .82f),size=Size(size.width*value,size.height))
+            drawRect(Color.White.copy(.30f))
+            drawRect(Color.White.copy(if(held) 1f else .94f),size=Size(size.width*value,size.height))
         }
     }
 }
@@ -188,7 +253,7 @@ private fun Lyrics(player:Player,song:Track) {
             val found=runCatchingNetwork { findLyrics(song,player.total) }
             state=when { found==null -> LyricsState.Failed; found.isEmpty() -> LyricsState.Missing; else -> { player.write(song,found); LyricsState.Loading } }
         }
-        Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+        Column(Modifier.fillMaxSize().padding(bottom=230.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
             when {
                 state==LyricsState.Loading && known -> CircularProgressIndicator(color=Color.White,strokeWidth=3.dp)
                 state==LyricsState.Failed -> {
@@ -212,17 +277,20 @@ private fun Lyrics(player:Player,song:Track) {
     var free by remember { mutableStateOf(false) }
     // Po ręcznym przewinięciu tekst wraca do bieżącego wersu dopiero po chwili.
     LaunchedEffect(dragged) { if(dragged) free=true else if(free) { delay(3500); free=false } }
-    LaunchedEffect(now,free) { if(now>=0 && !free) state.animateScrollToItem((now-1).coerceAtLeast(0)) }
+    LaunchedEffect(now,free) { if(now>=0 && !free) state.animateScrollToItem(now,-(state.layoutInfo.viewportSize.height*.24f).toInt()) }
+    val canBlur=LocalBlur.current
     LazyColumn(Modifier.fillMaxSize().graphicsLayer { compositingStrategy=CompositingStrategy.Offscreen }.drawWithContent {
         drawContent()
-        drawRect(Brush.verticalGradient(0f to Color.Transparent,.06f to Color.Black,.86f to Color.Black,1f to Color.Transparent),blendMode=BlendMode.DstIn)
-    },state,contentPadding=PaddingValues(top=22.dp,bottom=120.dp),verticalArrangement=Arrangement.spacedBy(20.dp)) {
+        drawRect(Brush.verticalGradient(0f to Color.Transparent,.08f to Color.Black,.72f to Color.Black,.88f to Color.Transparent),blendMode=BlendMode.DstIn)
+    },state,contentPadding=PaddingValues(top=34.dp,bottom=420.dp),verticalArrangement=Arrangement.spacedBy(24.dp)) {
         itemsIndexed(lines) { i,line ->
-            val shade by animateFloatAsState(when { !timed || i==now -> 1f; free -> .6f; else -> .34f },tween(350))
+            val shade by animateFloatAsState(when { !timed || i==now -> 1f; free -> .6f; abs(i-now)==1 -> .62f; else -> .42f },tween(350))
+            // Im dalej od śpiewanego wersu, tym mocniejsze rozmycie.
+            val fog by animateDpAsState(if(!canBlur || !timed || free || now<0 || i==now) 0.dp else (.8f+.7f*abs(i-now)).coerceAtMost(3.6f).dp,tween(350))
             val grow by animateFloatAsState(if(!timed || i==now) 1f else .96f,spring(.8f,300f))
-            Text(line.words,Modifier.fillMaxWidth().graphicsLayer { alpha=shade; scaleX=grow; scaleY=grow; transformOrigin=TransformOrigin(0f,.5f) }
+            Text(line.words,Modifier.fillMaxWidth().then(if(fog>0.dp) Modifier.blur(fog,BlurredEdgeTreatment.Unbounded) else Modifier).graphicsLayer { alpha=shade; scaleX=grow; scaleY=grow; transformOrigin=TransformOrigin(0f,.5f) }
                 .then(if(line.seconds!=null) Modifier.press { player.seek(line.seconds) } else Modifier),
-                fontSize=29.sp,lineHeight=36.sp,letterSpacing=(-.7).sp,fontWeight=FontWeight.Bold,color=Color.White)
+                fontSize=31.sp,lineHeight=39.sp,letterSpacing=(-.7).sp,fontWeight=FontWeight.Bold,color=Color.White)
         }
     }
 }
@@ -233,10 +301,10 @@ private fun Queue(player:Player) {
         Text("Następne",Modifier.weight(1f).semantics { heading() },fontWeight=FontWeight.Bold,fontSize=20.sp,color=Color.White)
         Round(Glyph.shuffle,if(player.shuffled) "Wyłącz losowanie" else "Losowo",on=player.shuffled) { player.shuffle() }
         Spacer(Modifier.width(8.dp))
-        Round(if(player.loop==Loop.One) Glyph.repeatOne else Glyph.repeat,when(player.loop) { Loop.Off -> "Powtarzaj kolejkę"; Loop.All -> "Powtarzaj utwór"; Loop.One -> "Wyłącz powtarzanie" },on=player.loop!=Loop.Off,action=player::cycle)
+        Round(if(player.loop==Loop.One) Glyph.repeatOne else Glyph.repeat,loopLabel(player),on=player.loop!=Loop.Off,action=player::cycle)
     }
     val rest=player.queue.drop(player.index+1)
-    LazyColumn(Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.fillMaxSize(),contentPadding=WindowInsets.systemBars.only(WindowInsetsSides.Bottom).asPaddingValues().let { PaddingValues(bottom=it.calculateBottomPadding()+250.dp) }) {
         if(rest.isEmpty()) item { Text(if(player.loop==Loop.Off) "To ostatni utwór w kolejce." else "Dalej kolejka zagra od początku.",Modifier.padding(vertical=22.dp),color=soft) }
         itemsIndexed(rest) { i,track ->
             val at=player.index+1+i

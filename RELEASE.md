@@ -2,7 +2,8 @@ Pierwsza publiczna beta FreeWave: odtwarzacz własnej muzyki, bez reklam.
 
 ## Co jest w środku
 
-- Ciemny wygląd z magentą i pływającym paskiem, który zwija się przy przewijaniu
+- Ciemny wygląd z magentą, dużym banerem na Starcie i okładką na całą szerokość odtwarzacza
+- Liquid Glass na pasku, przyciskach i karcie odtwarzacza. Pełny efekt działa na iPhone i Androidzie 13 lub nowszym, a Android 12 ma samo rozmycie
 - Biblioteka z artystami, albumami, ulubionymi i playlistami. Zostaje po zamknięciu aplikacji
 - Tytuły, artyści i okładki odczytywane z plików
 - Dziewięć gotowych okładek playlist i wgrywanie własnych

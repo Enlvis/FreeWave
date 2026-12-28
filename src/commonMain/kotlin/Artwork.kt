@@ -14,8 +14,10 @@ import kotlin.math.*
 internal val accents=listOf(Color(0xFFFF594B),Color(0xFF6689FF),Color(0xFFEC4D91),Color(0xFF47CDC4),Color(0xFFFFA74F),Color(0xFFA988FF))
 internal fun seed(text:String)=text.hashCode().mod(60)
 @Composable
-internal fun Artwork(index:Int,modifier:Modifier) {
-    Canvas(modifier) {
+internal fun Artwork(index:Int,modifier:Modifier) = Canvas(modifier) { paintArtwork(index) }
+
+private fun DrawScope.paintArtwork(index:Int) {
+    run {
         val w=size.width
         val h=size.height
         val c=accents[index%6]
@@ -61,7 +63,7 @@ internal fun Artwork(index:Int,modifier:Modifier) {
                     }
                 }
             }
-            if(index>=63) return@Canvas
+            if(index>=63) return
         }
         when(if(index>=60) index-60 else (index/6)%4) {
             0 -> {
@@ -125,30 +127,41 @@ internal fun Cover(player:Player,song:Track,modifier:Modifier) {
     else Artwork(seed(song.album.ifEmpty { song.name }),modifier)
 }
 
-/** Tło odtwarzacza: kolory okładki rozlane po całym ekranie. Nie wymaga rozmycia, więc działa też na starszym Androidzie. */
+private fun shrink(source:ImageBitmap,w:Int,h:Int=w)=ImageBitmap(w,h).also {
+    Canvas(it).drawImageRect(source,srcSize=IntSize(source.width,source.height),dstSize=IntSize(w,h),paint=Paint().apply { filterQuality=FilterQuality.Medium })
+}
+/** Miękka plama kolorów z obrazu. Kolejne powiększenia wygładzają ją bez efektów rozmycia, więc działa na każdym Androidzie. */
+private fun haze(source:ImageBitmap):ImageBitmap {
+    var image=shrink(shrink(shrink(source,64),18),5)
+    for(size in listOf(9,18,36,72)) image=shrink(image,size)
+    return image
+}
+private class Haze(val image:ImageBitmap,val shade:Float)
+
+@Composable
+private fun rememberHaze(player:Player,song:Track):Haze {
+    val cover=player.covers[song.url]
+    val index=seed(song.album.ifEmpty { song.name })
+    return remember(cover,index) {
+        val image=haze(cover ?: ImageBitmap(96,96).also {
+            CanvasDrawScope().draw(Density(1f),LayoutDirection.Ltr,Canvas(it),Size(96f,96f)) { paintArtwork(index) }
+        })
+        // Im jaśniejsza okładka, tym mocniejsze przyciemnienie, żeby biały tekst był czytelny.
+        val pixels=image.toPixelMap()
+        var light=0f
+        for(y in 0 until 72 step 8) for(x in 0 until 72 step 8) pixels[x,y].let { light=max(light,.3f*it.red+.59f*it.green+.11f*it.blue) }
+        Haze(image,(1f-.42f/light.coerceAtLeast(.01f)).coerceIn(.16f,.6f))
+    }
+}
+
+/** Kolory okładki rozlane po całym tle. */
 @Composable
 internal fun Mood(player:Player,song:Track,modifier:Modifier) {
-    val image=player.covers[song.url]
-    val tiny=remember(image) {
-        image?.let { source ->
-            ImageBitmap(6,6).also {
-                Canvas(it).drawImageRect(source,srcSize=IntSize(source.width,source.height),dstSize=IntSize(6,6),
-                    paint=Paint().apply { filterQuality=FilterQuality.Medium })
-            }
-        }
-    }
-    val c=accents[seed(song.album.ifEmpty { song.name })%6]
+    val haze=rememberHaze(player,song)
     Canvas(modifier) {
-        val far=size.maxDimension
-        drawRect(lerp(c,Color(0xFF0D0C13),.70f))
-        if(tiny!=null) {
-            drawImage(tiny,dstOffset=IntOffset((-.2f*size.width).toInt(),(-.1f*size.height).toInt()),
-                dstSize=IntSize((size.width*1.4f).toInt(),(size.height*1.2f).toInt()),filterQuality=FilterQuality.High)
-        } else {
-            drawRect(Brush.radialGradient(listOf(c.copy(alpha=.75f),Color.Transparent),Offset(size.width*.15f,size.height*.12f),far*.55f))
-            drawRect(Brush.radialGradient(listOf(lerp(c,Color(0xFFFD037A),.5f).copy(alpha=.45f),Color.Transparent),Offset(size.width,size.height*.5f),far*.5f))
-        }
-        drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha=.22f),Color.Black.copy(alpha=.62f))))
+        drawImage(haze.image,dstOffset=IntOffset((-.15f*size.width).toInt(),(-.1f*size.height).toInt()),
+            dstSize=IntSize((size.width*1.3f).toInt(),(size.height*1.2f).toInt()),filterQuality=FilterQuality.Low)
+        drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha=haze.shade),Color.Black.copy(alpha=(haze.shade+.22f).coerceAtMost(.78f)))))
     }
 }
 

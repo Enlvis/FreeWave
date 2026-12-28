@@ -60,6 +60,8 @@ class Player(val audio:Audio,private val store:Store=NoStore) {
 
     var queue by mutableStateOf(emptyList<Track>()); private set
     var index by mutableStateOf(-1); private set
+    /** Skąd pochodzi kolejka, na przykład nazwa playlisty. */
+    var source by mutableStateOf(""); private set
     var shuffled by mutableStateOf(false); private set
     internal var loop by mutableStateOf(Loop.Off); private set
     private var ordered=emptyList<Track>()
@@ -102,8 +104,9 @@ class Player(val audio:Audio,private val store:Store=NoStore) {
     }
 
     /** Gra listę w tej kolejności, w jakiej widać ją na ekranie. */
-    fun play(list:List<Track>,song:Track?=null,shuffle:Boolean=false) {
+    fun play(list:List<Track>,song:Track?=null,shuffle:Boolean=false,from:String="") {
         if(list.isEmpty()) return
+        source=from
         ordered=list
         shuffled=shuffle
         val first=song ?: if(shuffle) list.random() else list.first()

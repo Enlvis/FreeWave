@@ -109,7 +109,7 @@ fun main() {
     val store = FileStore(File(System.getProperty("user.home"),".freewave/library.json"))
     application {
         Window({ Platform.exit(); exitApplication() },title="FreeWave",icon=rememberVectorPainter(Glyph.logo),state=rememberWindowState(width=430.dp,height=890.dp)) {
-            App(audio,store)
+            App(audio,store,glass=::skiaGlass)
         }
     }
 }

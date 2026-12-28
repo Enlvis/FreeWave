@@ -83,9 +83,10 @@ internal fun SearchScreen(player:Player,nav:Nav,youtube:((String)->Unit)?) {
         results=found; message=info
     }
     val mine=if(query.isEmpty() || id!=null) emptyList() else player.newest.filter { s -> listOf(s.name,s.artist,s.album).any { it.contains(query,true) } }
-    Screen("Szukaj",actions={ GlassTap(Glyph.user,"Konto") { nav.open(Kind.Account) } }) {
+    Screen("Przeglądaj",actions={ GlassTap(Glyph.user,"Konto") { nav.open(Kind.Account) } }) {
+        item(key="search") { SearchField(nav,Modifier.fillMaxWidth().padding(horizontal=20.dp)) }
         if(query.isEmpty()) {
-            item { Heading("Przeglądaj gatunki") }
+            item { Heading("Gatunki") }
             items(genres.indices.chunked(2)) { pair ->
                 Row(Modifier.padding(horizontal=20.dp).padding(bottom=14.dp),horizontalArrangement=Arrangement.spacedBy(14.dp)) {
                     pair.forEach { i ->
@@ -110,7 +111,7 @@ internal fun SearchScreen(player:Player,nav:Nav,youtube:((String)->Unit)?) {
         } else {
             if(mine.isNotEmpty()) {
                 item { Heading("W Twojej bibliotece") }
-                items(mine.take(20),key={it.url}) { song -> SongRow(player,nav,song) { player.play(mine,song) } }
+                items(mine.take(20),key={it.url}) { song -> SongRow(player,nav,song) { player.play(mine,song,from="Wyniki wyszukiwania") } }
             }
             if(results.isNotEmpty()) {
                 item { Heading("YouTube") }

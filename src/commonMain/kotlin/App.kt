@@ -14,7 +14,6 @@ import androidx.compose.ui.draw.*
 import androidx.compose.ui.focus.*
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.*
 import androidx.compose.ui.input.pointer.pointerInput
@@ -26,8 +25,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.delay
+import kotlin.math.abs
 
-internal enum class Tab(val label:String,val icon:ImageVector) { Home("Start",Glyph.home),Library("Biblioteka",Glyph.library),Search("Szukaj",Glyph.search) }
+internal enum class Tab(val label:String,val icon:ImageVector) { Home("Start",Glyph.home),Search("Przeglądaj",Glyph.browse),Library("Biblioteka",Glyph.library) }
 internal enum class Kind { Root,Songs,Liked,Artists,Albums,Playlists,Artist,Album,List,Account,Privacy,Terms }
 internal data class Page(val kind:Kind,val key:String="")
 
@@ -39,6 +39,9 @@ internal class Nav {
     val page get()=stacks[tab]?.lastOrNull() ?: Page(Kind.Root)
     val depth get()=stacks[tab]?.size ?: 0
     var query by mutableStateOf("")
+    /** Prosi pole wyszukiwania o klawiaturę po dotknięciu lupy na Starcie. */
+    var typing by mutableStateOf(false)
+    fun search() { choose(Tab.Search); typing=true }
     var player by mutableStateOf(false)
     var view by mutableStateOf(View.Cover)
     var menu by mutableStateOf<Menu?>(null)
@@ -64,18 +67,17 @@ internal enum class View { Cover,Lyrics,Queue }
 internal data class Menu(val song:Track,val list:String?=null,val choosing:Boolean=false)
 
 @Composable
-fun App(audio:Audio,store:Store,youtube:((String)->Unit)?=null,back:@Composable (Boolean,()->Unit)->Unit={ _,_ -> }) {
+fun App(audio:Audio,store:Store,youtube:((String)->Unit)?=null,blur:Boolean=true,glass:((Lens)->RenderEffect)?=null,back:@Composable (Boolean,()->Unit)->Unit={ _,_ -> }) {
     val player=remember { Player(audio,store) }
     val nav=remember { Nav() }
     LaunchedEffect(player) { while(true) { player.poll(); delay(200) } }
     back(nav.canGoBack,nav::back)
-    Shell(player,nav,youtube)
+    CompositionLocalProvider(LocalBlur provides blur,LocalGlass provides glass) { Shell(player,nav,youtube) }
 }
 
 @Composable
 internal fun Shell(player:Player,nav:Nav,youtube:((String)->Unit)?=null) = FreeWaveTheme {
     val session=remember { SoundCloudSession() }
-    val layer=rememberGraphicsLayer()
     val scroll=remember {
         object:NestedScrollConnection {
             override fun onPreScroll(available:Offset,source:NestedScrollSource):Offset {
@@ -85,29 +87,26 @@ internal fun Shell(player:Player,nav:Nav,youtube:((String)->Unit)?=null) = FreeW
         }
     }
     Box(Modifier.fillMaxSize().background(Tone.base)) {
-        Box(Modifier.fillMaxSize().drawWithContent {
-            layer.record { drawRect(Tone.base); this@drawWithContent.drawContent() }
-            drawLayer(layer)
-        }.nestedScroll(scroll)) {
-            AnimatedContent(Triple(nav.tab,nav.page,nav.depth),transitionSpec={
-                if(initialState.first!=targetState.first) fadeIn(tween(180)) togetherWith fadeOut(tween(120))
-                else {
-                    val way=if(targetState.third>=initialState.third) 1 else -1
-                    (slideInHorizontally(tween(300)) { it*way/3 }+fadeIn(tween(220))) togetherWith
-                        (slideOutHorizontally(tween(300)) { -it*way/5 }+fadeOut(tween(160)))
-                }
-            }) { (tab,page) ->
-                when {
-                    page.kind!=Kind.Root -> LibraryPage(player,nav,page,session)
-                    tab==Tab.Home -> HomeScreen(player,nav)
-                    tab==Tab.Library -> LibraryScreen(player,nav)
-                    else -> SearchScreen(player,nav,youtube)
+        Layers(under={
+            Box(Modifier.fillMaxSize().background(Tone.base).nestedScroll(scroll)) {
+                AnimatedContent(Triple(nav.tab,nav.page,nav.depth),transitionSpec={
+                    if(initialState.first!=targetState.first) fadeIn(tween(180)) togetherWith fadeOut(tween(120))
+                    else {
+                        val way=if(targetState.third>=initialState.third) 1 else -1
+                        (slideInHorizontally(tween(300)) { it*way/3 }+fadeIn(tween(220))) togetherWith
+                            (slideOutHorizontally(tween(300)) { -it*way/5 }+fadeOut(tween(160)))
+                    }
+                }) { (tab,page) ->
+                    when {
+                        page.kind!=Kind.Root -> LibraryPage(player,nav,page,session)
+                        tab==Tab.Home -> HomeScreen(player,nav)
+                        tab==Tab.Library -> LibraryScreen(player,nav)
+                        else -> SearchScreen(player,nav,youtube)
+                    }
                 }
             }
-        }
-        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(190.dp).background(Brush.verticalGradient(listOf(Color.Transparent,Tone.base.copy(.92f)))))
-        // Tylko pasek nad treścią może ją rozmywać. Panel wewnątrz warstwy rysowałby sam siebie bez końca.
-        CompositionLocalProvider(LocalBackdrop provides layer) { BottomBar(player,nav,Modifier.align(Alignment.BottomCenter)) }
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(120.dp).background(Brush.verticalGradient(listOf(Color.Transparent,Tone.base.copy(.7f)))))
+        }) { BottomBar(player,nav,Modifier.align(Alignment.BottomCenter)) }
         PlayerSheet(player,nav)
         SongMenu(player,nav)
         CoverMenu(player,nav)
@@ -120,93 +119,80 @@ private fun mix(a:Dp,b:Dp,t:Float)=a+(b-a)*t
 @Composable
 private fun BottomBar(player:Player,nav:Nav,modifier:Modifier) {
     val song=player.current
-    val searching=nav.tab==Tab.Search && nav.depth==0
-    val move=spring<Float>(dampingRatio=.86f,stiffness=420f)
-    val s by animateFloatAsState(if(searching) 1f else 0f,move)
-    val c by animateFloatAsState(if(nav.compact && !searching && song!=null) 1f else 0f,move)
-    BoxWithConstraints(modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal+WindowInsetsSides.Bottom)).padding(horizontal=16.dp).padding(bottom=8.dp).widthIn(max=560.dp)) {
-        val h=60.dp
-        val gap=10.dp
+    val c by animateFloatAsState(if(nav.compact && song!=null) 1f else 0f,spring(dampingRatio=.86f,stiffness=420f))
+    BoxWithConstraints(modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal+WindowInsetsSides.Bottom)).padding(horizontal=20.dp).padding(bottom=10.dp).widthIn(max=560.dp)) {
+        val h=64.dp
+        val mini=58.dp
+        val gap=9.dp
         val full=maxWidth
-        val wide=full-h-gap
-        Box(Modifier.fillMaxWidth().height(if(song!=null) h*2+8.dp else h)) {
-            if(song!=null) {
-                val inset=(h+gap)*c
-                MiniPlayer(player,song,c,Modifier.offset(x=inset,y=(h+8.dp)*c).width(full-inset*2).height(h)) { nav.view=View.Cover; nav.player=true }
-            }
-            val folded=maxOf(c,s)
-            Box(Modifier.align(Alignment.BottomStart).size(mix(wide,h,folded).coerceAtLeast(h),h).glass(CircleShape)) {
-                if(folded<.6f) Tabs(nav,Modifier.requiredWidth(wide).fillMaxHeight().graphicsLayer { alpha=(1f-folded*1.8f).coerceIn(0f,1f) })
-                if(folded>.4f) {
-                    val last=if(searching) Tab.Home else nav.tab.takeIf { it!=Tab.Search } ?: Tab.Library
-                    Box(Modifier.fillMaxSize().graphicsLayer { alpha=((folded-.4f)*2f).coerceIn(0f,1f) }.press(label=last.label) { if(searching) nav.choose(Tab.Home) else nav.compact=false },contentAlignment=Alignment.Center) {
-                        Icon(last.icon,last.label,Modifier.size(25.dp),tint=if(searching) Tone.text else Tone.accent)
-                    }
-                }
-            }
-            Box(Modifier.align(Alignment.BottomEnd).size(mix(h,wide,s).coerceAtLeast(h),h).glass(CircleShape)) {
-                if(s>.5f) SearchField(nav.query,{nav.query=it},Modifier.fillMaxSize().graphicsLayer { alpha=((s-.5f)*2f).coerceIn(0f,1f) })
-                else Box(Modifier.fillMaxSize().press(label="Szukaj") { nav.choose(Tab.Search) },contentAlignment=Alignment.Center) {
-                    Icon(Glyph.search,"Szukaj",Modifier.size(25.dp),tint=if(nav.tab==Tab.Search) Tone.accent else Tone.text)
+        Box(Modifier.fillMaxWidth().height(if(song!=null) h+gap+mini else h)) {
+            if(song!=null) MiniPlayer(player,song,Modifier.offset(x=(h+gap)*c,y=(h+gap-(h-mini)/2)*c).width(full-(h+gap)*c).height(mini)) { nav.view=View.Cover; nav.player=true }
+            Box(Modifier.align(Alignment.BottomStart).size(mix(full,h,c).coerceAtLeast(h),h).glass(CircleShape)) {
+                if(c<.6f) Tabs(nav,Modifier.requiredWidth(full).fillMaxHeight().graphicsLayer { alpha=(1f-c*1.8f).coerceIn(0f,1f) })
+                if(c>.4f) Box(Modifier.fillMaxSize().graphicsLayer { alpha=((c-.4f)*2f).coerceIn(0f,1f) }.press(label="Pokaż zakładki") { nav.compact=false },contentAlignment=Alignment.Center) {
+                    Icon(nav.tab.icon,nav.tab.label,Modifier.size(26.dp),tint=Tone.accentSoft)
                 }
             }
         }
     }
 }
 
+/** Zakładki z jedną kapsułą, która przelewa się pod wybraną i po drodze lekko się rozciąga. */
 @Composable
 private fun Tabs(nav:Nav,modifier:Modifier) {
-    Row(modifier.padding(4.dp)) {
-        listOf(Tab.Home,Tab.Library).forEach { tab ->
-            val active=nav.tab==tab
-            val fill by animateColorAsState(if(active) Color.White.copy(.13f) else Color.Transparent)
-            val tint=if(active) Tone.accentSoft else Tone.text
-            Column(Modifier.weight(1f).fillMaxHeight().clip(CircleShape).background(fill).semantics { this.selected=active }.press { nav.choose(tab) },
-                horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
-                Icon(tab.icon,null,Modifier.size(23.dp),tint=tint)
-                Text(tab.label,Modifier.padding(top=1.dp),color=tint,fontSize=11.sp,lineHeight=13.sp,fontWeight=FontWeight.SemiBold,maxLines=1)
+    BoxWithConstraints(modifier.padding(4.dp)) {
+        val cell=maxWidth/Tab.entries.size
+        val spot by animateFloatAsState(nav.tab.ordinal.toFloat(),spring(.72f,380f))
+        val stretch=1f+.22f*minOf(1f,abs(spot-nav.tab.ordinal))
+        Box(Modifier.offset(x=cell*spot).width(cell).fillMaxHeight().graphicsLayer { scaleX=stretch; scaleY=1f-(stretch-1f)*.35f }.clip(CircleShape)
+            .background(Color.White.copy(.17f)).border(.8.dp,Brush.verticalGradient(listOf(Color.White.copy(.34f),Color.White.copy(.05f),Color.White.copy(.16f))),CircleShape))
+        Row(Modifier.fillMaxSize()) {
+            Tab.entries.forEach { tab ->
+                val active=nav.tab==tab
+                val tint by animateColorAsState(if(active) Tone.accentSoft else Tone.text)
+                Column(Modifier.weight(1f).fillMaxHeight().semantics { this.selected=active }.press { nav.choose(tab) },
+                    horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+                    Icon(tab.icon,null,Modifier.size(25.dp),tint=tint)
+                    Text(tab.label,Modifier.padding(top=2.dp),color=tint,fontSize=11.sp,lineHeight=13.sp,fontWeight=FontWeight.SemiBold,maxLines=1)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun SearchField(value:String,change:(String)->Unit,modifier:Modifier) {
+internal fun SearchField(nav:Nav,modifier:Modifier) {
     val focus=LocalFocusManager.current
-    Row(modifier.padding(start=18.dp,end=4.dp),verticalAlignment=Alignment.CenterVertically) {
-        Icon(Glyph.search,null,Modifier.size(21.dp),tint=Tone.muted)
-        BasicTextField(value,change,Modifier.weight(1f).padding(horizontal=10.dp).semantics { contentDescription="Szukaj muzyki" },singleLine=true,
+    val target=remember { FocusRequester() }
+    LaunchedEffect(nav.typing) { if(nav.typing) { nav.typing=false; runCatching { target.requestFocus() } } }
+    Row(modifier.height(50.dp).clip(CircleShape).background(Color.White.copy(.10f)).border(.8.dp,Color.White.copy(.10f),CircleShape).padding(start=16.dp,end=4.dp),verticalAlignment=Alignment.CenterVertically) {
+        Icon(Glyph.search,null,Modifier.size(20.dp),tint=Tone.muted)
+        BasicTextField(nav.query,{nav.query=it},Modifier.weight(1f).padding(horizontal=10.dp).focusRequester(target).semantics { contentDescription="Szukaj muzyki" },singleLine=true,
             textStyle=LocalTextStyle.current.copy(fontSize=17.sp,color=Tone.text),cursorBrush=SolidColor(Tone.accent),
             keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),keyboardActions=KeyboardActions(onSearch={focus.clearFocus()}),
             decorationBox={ field ->
                 Box(contentAlignment=Alignment.CenterStart) {
-                    if(value.isEmpty()) Text("Utwór, artysta lub link YouTube",color=Tone.muted,fontSize=16.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                    if(nav.query.isEmpty()) Text("Utwór, artysta lub link YouTube",color=Tone.muted,fontSize=16.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                     field()
                 }
             })
-        if(value.isNotEmpty()) IconTap(Glyph.close,"Wyczyść",size=18.dp,tint=Tone.muted) { change("") }
+        if(nav.query.isNotEmpty()) IconTap(Glyph.close,"Wyczyść",size=18.dp,tint=Tone.muted) { nav.query="" }
     }
 }
 
 @Composable
-private fun MiniPlayer(player:Player,song:Track,compact:Float,modifier:Modifier,open:()->Unit) {
-    val part=if(player.total>0) (player.time/player.total).toFloat().coerceIn(0f,1f) else 0f
-    Box(modifier.press(label="Otwórz odtwarzacz",action=open).glass(CircleShape)) {
-        Row(Modifier.fillMaxSize().padding(start=9.dp,end=6.dp),verticalAlignment=Alignment.CenterVertically) {
-            Cover(player,song,Modifier.size(42.dp).clip(CircleShape))
+private fun MiniPlayer(player:Player,song:Track,modifier:Modifier,open:()->Unit) {
+    BoxWithConstraints(modifier.press(label="Otwórz odtwarzacz",action=open).glass(CircleShape)) {
+        val roomy=maxWidth>300.dp
+        Row(Modifier.fillMaxSize().padding(start=if(roomy) 18.dp else 12.dp,end=if(roomy) 10.dp else 5.dp),verticalAlignment=Alignment.CenterVertically) {
+            Cover(player,song,Modifier.size(38.dp).clip(RoundedCornerShape(9.dp)))
             Column(Modifier.weight(1f).padding(start=11.dp,end=4.dp)) {
-                Text(song.name,maxLines=1,overflow=TextOverflow.Ellipsis,fontWeight=FontWeight.SemiBold,fontSize=15.sp,lineHeight=18.sp)
+                Text(song.name,maxLines=1,overflow=TextOverflow.Ellipsis,fontWeight=FontWeight.SemiBold,fontSize=15.sp,lineHeight=19.sp)
                 val under=if(player.failed) "Nie można odtworzyć pliku" else song.artist
-                if(under.isNotEmpty()) Text(under,maxLines=1,overflow=TextOverflow.Ellipsis,fontSize=13.sp,lineHeight=16.sp,color=if(player.failed) Tone.accentSoft else Tone.muted)
+                if(under.isNotEmpty()) Text(under,maxLines=1,overflow=TextOverflow.Ellipsis,fontSize=13.sp,lineHeight=17.sp,color=if(player.failed) Tone.accentSoft else Color.White.copy(.72f))
             }
             IconTap(if(player.playing) Glyph.pause else Glyph.play,if(player.playing) "Pauza" else "Odtwórz",size=25.dp,action=player::toggle)
-            if(compact<.5f) IconTap(Glyph.forward,"Następny",size=26.dp,action=player::next)
-        }
-        Canvas(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal=30.dp).height(2.dp)) {
-            if(part>0f) {
-                drawRoundRect(Color.White.copy(.12f),cornerRadius=CornerRadius(size.height))
-                drawRoundRect(Tone.accent,size=Size(size.width*part,size.height),cornerRadius=CornerRadius(size.height))
-            }
+            if(roomy) IconTap(Glyph.forward,"Następny",size=27.dp,action=player::next)
         }
     }
 }

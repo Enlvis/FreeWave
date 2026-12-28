@@ -62,5 +62,5 @@ class AppleBridge(private val native:AppleAudio):Audio {
     override val failed get()=native.failed
     override val time get()=native.time
     override val duration get()=native.duration
-    fun controller()=ComposeUIViewController { App(this@AppleBridge,AppleStore,youtube=native::showVideo) }
+    fun controller()=ComposeUIViewController { App(this@AppleBridge,AppleStore,youtube=native::showVideo,glass=::skiaGlass) }
 }

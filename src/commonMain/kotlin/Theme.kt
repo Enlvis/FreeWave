@@ -18,7 +18,8 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.*
@@ -33,7 +34,12 @@ internal object Tone {
     val line=Color(0x1FFFFFFF)
     val text=Color(0xFFF6F4FA)
     val muted=Color(0xFFA5A1B2)
-    val glass=Color(0xB8211E2C)
+    val glass=Color(0x80141220)
+    /** Jaśniejsze szkło na kolorowe tła. */
+    val clear=Color(0x40000000)
+    /** Mleczne szkło w odtwarzaczu. */
+    val frost=Color(0x1FFFFFFF)
+    val glassFlat=Color(0xF0211E2C)
 }
 
 @Composable
@@ -59,6 +65,7 @@ internal object Glyph {
     private const val heartPath="M12 20.2C7.2 16.6 3.4 13.4 3.4 9.2C3.4 6.4 5.5 4.4 8 4.4C9.7 4.4 11.1 5.3 12 6.8C12.9 5.3 14.3 4.4 16 4.4C18.5 4.4 20.6 6.4 20.6 9.2C20.6 13.4 16.8 16.6 12 20.2Z"
     val home=make("home",fill="M10.7 3.3a2 2 0 0 1 2.6 0l6.9 5.9a2.2 2.2 0 0 1 .8 1.7V18.5A2.5 2.5 0 0 1 18.5 21H15.4V15.8a1.6 1.6 0 0 0 -1.6 -1.6H10.2a1.6 1.6 0 0 0 -1.6 1.6V21H5.5A2.5 2.5 0 0 1 3 18.5V10.9a2.2 2.2 0 0 1 .8 -1.7Z")
     val library=make("library",line="M7 3.6H17M5 7H19",fill="M6 10H18A3 3 0 0 1 21 13V18.5A3 3 0 0 1 18 21.5H6A3 3 0 0 1 3 18.5V13A3 3 0 0 1 6 10Z")
+    val browse=make("browse",fill="M5.6 3.5H8.6A2.1 2.1 0 0 1 10.7 5.6V8.6A2.1 2.1 0 0 1 8.6 10.7H5.6A2.1 2.1 0 0 1 3.5 8.6V5.6A2.1 2.1 0 0 1 5.6 3.5M15.4 3.5H18.4A2.1 2.1 0 0 1 20.5 5.6V8.6A2.1 2.1 0 0 1 18.4 10.7H15.4A2.1 2.1 0 0 1 13.3 8.6V5.6A2.1 2.1 0 0 1 15.4 3.5M5.6 13.3H8.6A2.1 2.1 0 0 1 10.7 15.4V18.4A2.1 2.1 0 0 1 8.6 20.5H5.6A2.1 2.1 0 0 1 3.5 18.4V15.4A2.1 2.1 0 0 1 5.6 13.3M15.4 13.3H18.4A2.1 2.1 0 0 1 20.5 15.4V18.4A2.1 2.1 0 0 1 18.4 20.5H15.4A2.1 2.1 0 0 1 13.3 18.4V15.4A2.1 2.1 0 0 1 15.4 13.3")
     val search=make("search",line="M10.8 4a6.8 6.8 0 1 0 0 13.6a6.8 6.8 0 1 0 0 -13.6M15.8 15.8L20.4 20.4",width=2.2f)
     val heart=make("heart",line=heartPath)
     val heartFull=make("heartFull",line=heartPath,fill=heartPath)
@@ -97,31 +104,109 @@ internal object Glyph {
 internal const val LogoPath="M234 822L341.7 517.7C382.7 393.1 490.1 303 628 303H947.5C1022.8 303 1085 285 1141 253L1097 354C1043.8 481.2 969.5 520 856.3 520H580C439.8 520 309.7 640 234 822Z"+
     "M151 1056L206.3 899.8C294.9 721.5 403.7 635 553.7 635H772.3C834.8 635 896.1 618 941 588L897 688C855.5 800 777.4 847 666.1 847H490C364.6 847 256.4 930 151 1056Z"
 
-/** Warstwa z treścią ekranu, którą rozmywają pływające panele. */
-internal val LocalBackdrop=staticCompositionLocalOf<GraphicsLayer?> { null }
+/** Android przed wersją 12 nie umie rozmywać, więc panele są tam prawie nieprzezroczyste. */
+internal val LocalBlur=staticCompositionLocalOf { true }
+
+/** Wymiary szkła w pikselach. */
+class Lens(val width:Float,val height:Float,val radius:Float,val density:Float,val blur:Float)
+/** Tworzy efekt z [GlassShader]. Brak efektu oznacza zwykłe rozmycie. */
+internal val LocalGlass=staticCompositionLocalOf<((Lens)->RenderEffect)?> { null }
+
+/**
+ * Liquid Glass: brzeg działa jak wypukła soczewka. Zagina obraz spod spodu, lekko rozszczepia
+ * kolory i łapie odblask. Ten sam kod rozumie AGSL (Android 13+) i SkSL (iOS, komputer).
+ */
+const val GlassShader="""
+uniform shader content;
+uniform float2 size;
+uniform float radius;
+uniform float px;
+
+float edge(float2 p, float2 b, float r) {
+    float2 q = abs(p) - b + r;
+    return min(max(q.x, q.y), 0.0) + length(max(q, float2(0.0))) - r;
+}
+half4 main(float2 at) {
+    float2 mid = size * 0.5;
+    float2 p = at - mid;
+    float small = min(mid.x, mid.y);
+    float r = min(radius, small);
+    float depth = max(-edge(p, mid, r), 0.0);
+    float2 q = abs(p) - mid + r;
+    float2 n = (q.x > 0.0 && q.y > 0.0) ? normalize(q) : (q.x > q.y ? float2(1.0, 0.0) : float2(0.0, 1.0));
+    n = n * float2(p.x < 0.0 ? -1.0 : 1.0, p.y < 0.0 ? -1.0 : 1.0);
+
+    float band = min(r, 20.0 * px);
+    float t = clamp(1.0 - depth / band, 0.0, 1.0);
+    float bend = 1.0 - sqrt(max(1.0 - t * t, 0.0));
+    float2 shift = n * bend * min(30.0 * px, small * 0.78);
+    half3 c = half3(content.eval(at - shift * 0.86).r, content.eval(at - shift).g, content.eval(at - shift * 1.14).b);
+
+    float grey = dot(float3(c), float3(0.299, 0.587, 0.114));
+    c = half3(mix(float3(grey), float3(c), 1.3));
+
+    float facing = dot(n, float2(-0.55, -0.835));
+    float rim = 1.0 - smoothstep(0.0, 1.7 * px, depth);
+    float light = rim * (0.10 + 0.62 * pow(abs(facing), 2.5)) + t * t * 0.12 * max(facing, 0.0);
+    return half4(clamp(c + half3(light), half3(0.0), half3(1.0)), 1.0);
+}
+"""
+
+/** Warstwa z treścią, którą widać przez szkło, razem z jej położeniem. */
+internal class Backdrop(val layer:GraphicsLayer) { var place by mutableStateOf<LayoutCoordinates?>(null) }
+internal val LocalBackdrop=staticCompositionLocalOf<Backdrop?> { null }
+
+/**
+ * Układa [over] nad [under] i pozwala szkłu z [over] załamywać to, co jest w [under].
+ * Szkło nie może leżeć w warstwie, którą pokazuje, bo rysowałoby samo siebie bez końca.
+ */
+@Composable
+internal fun Layers(modifier:Modifier=Modifier,under:@Composable BoxScope.()->Unit,over:@Composable BoxScope.()->Unit) {
+    val layer=rememberGraphicsLayer()
+    val backdrop=remember(layer) { Backdrop(layer) }
+    Box(modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().onPlaced { backdrop.place=it }.drawWithContent {
+            layer.record { this@drawWithContent.drawContent() }
+            drawLayer(layer)
+        }) { CompositionLocalProvider(LocalBackdrop provides null) { under() } }
+        CompositionLocalProvider(LocalBackdrop provides backdrop) { over() }
+    }
+}
 
 @Composable
-internal fun Modifier.glass(shape:Shape,lift:Dp=14.dp):Modifier {
-    val source=LocalBackdrop.current
-    val blur=rememberGraphicsLayer()
-    var at by remember { mutableStateOf(Offset.Zero) }
-    val rim=remember { Brush.verticalGradient(listOf(Color.White.copy(.20f),Color.White.copy(.05f))) }
+internal fun Modifier.glass(shape:Shape,lift:Dp=14.dp,tint:Color=Tone.glass,base:Color=Tone.base):Modifier {
+    val under=LocalBackdrop.current
+    val source=if(LocalBlur.current) under else null
+    // Bez warstwy pod spodem wystarczy sam odcień, a bez rozmycia tło musi być prawie pełne.
+    val plain=if(under==null) tint else Tone.glassFlat
+    val lens=LocalGlass.current
+    val pane=rememberGraphicsLayer()
+    var self by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val rim=remember { Brush.verticalGradient(listOf(Color.White.copy(.22f),Color.White.copy(.06f))) }
     return this.shadow(lift,shape,ambientColor=Color.Black,spotColor=Color.Black)
-        .onGloballyPositioned { at=it.positionInRoot() }
+        .onGloballyPositioned { self=it }
         .clip(shape)
-        .drawBehind {
-            drawRect(Tone.base)
-            if(source!=null) {
-                val radius=22.dp.toPx()
-                blur.renderEffect=BlurEffect(radius,radius,TileMode.Clamp)
-                blur.record(IntSize(size.width.toInt().coerceAtLeast(1),size.height.toInt().coerceAtLeast(1))) {
-                    translate(-at.x,-at.y) { drawLayer(source) }
+        .drawWithCache {
+            val radius=(shape.createOutline(size,layoutDirection,this) as? Outline.Rounded)?.roundRect?.topLeftCornerRadius?.x ?: 0f
+            val blur=(if(lens!=null) 8.dp else 20.dp).toPx()
+            val effect=if(source==null || size.minDimension<1f) null else lens?.invoke(Lens(size.width,size.height,radius,density,blur)) ?: BlurEffect(blur,blur,TileMode.Clamp)
+            onDrawBehind {
+                val here=self
+                val there=source?.place
+                if(source==null || effect==null || here?.isAttached!=true || there?.isAttached!=true) drawRect(plain)
+                else {
+                    val at=there.localPositionOf(here,Offset.Zero)
+                    pane.renderEffect=effect
+                    pane.record(IntSize(size.width.toInt(),size.height.toInt())) {
+                        drawRect(base)
+                        translate(-at.x,-at.y) { drawLayer(source.layer) }
+                    }
+                    drawLayer(pane)
+                    drawRect(tint)
                 }
-                drawLayer(blur)
             }
-            drawRect(Tone.glass)
         }
-        .border(.8.dp,rim,shape)
+        .then(if(lens==null || source==null) Modifier.border(.8.dp,rim,shape) else Modifier)
 }
 
 /** Kliknięcie, przy którym element lekko się kurczy, zamiast błyskać szarym tłem. */
@@ -143,7 +228,7 @@ internal fun IconTap(icon:ImageVector,label:String,modifier:Modifier=Modifier,si
 
 @Composable
 internal fun GlassTap(icon:ImageVector,label:String,action:()->Unit) {
-    Box(Modifier.size(44.dp).press(action=action).glass(CircleShape,6.dp),contentAlignment=Alignment.Center) {
+    Box(Modifier.size(44.dp).press(action=action).glass(CircleShape,6.dp,Tone.clear),contentAlignment=Alignment.Center) {
         Icon(icon,label,Modifier.size(21.dp),tint=Tone.text)
     }
 }

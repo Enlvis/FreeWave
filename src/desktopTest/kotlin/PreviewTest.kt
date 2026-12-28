@@ -1,8 +1,22 @@
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.*
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.unit.Density
 import java.io.File
+import java.util.concurrent.ConcurrentLinkedQueue
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Runnable
 import kotlin.test.*
+
+/** Zastępuje główny wątek: zadania czekają w kolejce i wykonują się między klatkami. */
+private class FrameQueue:CoroutineDispatcher() {
+    private val jobs=ConcurrentLinkedQueue<Runnable>()
+    override fun dispatch(context:CoroutineContext,block:Runnable) { jobs.add(block) }
+    fun drain() { while(true) (jobs.poll() ?: return).run() }
+}
 
 class PreviewTest {
     @Test fun timing() {
@@ -17,7 +31,7 @@ class PreviewTest {
         .mapIndexed { i,(name,artist) -> Track(name,"$i",artist,listOf("Fala","Sól","Peron 4","Zorza","Kwiaty")[i%5]) }
 
     @OptIn(ExperimentalComposeUiApi::class)
-    private fun shot(name:String,full:Boolean=true,setup:(Player,Nav,FakeAudio)->Unit={_,_,_->}) {
+    private fun shot(name:String,full:Boolean=true,glass:Boolean=true,setup:(Player,Nav,FakeAudio)->Unit={_,_,_->}) {
         val audio=FakeAudio()
         val player=Player(audio)
         val nav=Nav()
@@ -26,15 +40,16 @@ class PreviewTest {
             listOf(1,4,6).forEach { player.like(library[it]) }
             player.create("Trening"); player.create("Na wieczór"); listOf(6,4,1,3).forEach { player.put("Na wieczór",library[it]) }
             listOf(3,1,4).forEach { player.play(player.newest,library[it]) }
-            player.play(player.newest,library[6])
+            player.play(player.newest,library[6],from="Biblioteka")
             audio.time=74.0; player.poll()
         }
         setup(player,nav,audio)
         val dir=File("screenshots/redesign").apply { mkdirs() }
-        val scene=ImageComposeScene(824,1740,Density(2f)) { Shell(player,nav) }
+        val queue=FrameQueue()
+        val scene=ImageComposeScene(824,1740,Density(2f),queue) { CompositionLocalProvider(LocalGlass provides if(glass) ::skiaGlass else null,LocalBlur provides glass) { Shell(player,nav) } }
         try {
             var frame=scene.render(0)
-            for(i in 1..60) { Thread.sleep(4); frame=scene.render(i*32_000_000L) }
+            for(i in 1..60) { Thread.sleep(4); queue.drain(); frame=scene.render(i*32_000_000L) }
             File(dir,"$name.png").writeBytes(frame.encodeToData()!!.bytes)
         } finally { scene.close() }
     }
@@ -42,7 +57,7 @@ class PreviewTest {
         shot("01-start")
         shot("02-pusta",false)
         shot("03-biblioteka") { _,n,_ -> n.tab=Tab.Library }
-        shot("04-zwinieta") { _,n,_ -> n.tab=Tab.Library; n.compact=true }
+        shot("04-zwinieta") { _,n,_ -> n.compact=true }
         shot("05-utwory") { _,n,_ -> n.tab=Tab.Library; n.open(Kind.Songs) }
         shot("06-album") { _,n,_ -> n.tab=Tab.Library; n.open(Kind.Album,"Fala") }
         shot("07-playlista") { _,n,_ -> n.tab=Tab.Library; n.open(Kind.List,"Na wieczór") }
@@ -50,13 +65,22 @@ class PreviewTest {
         shot("09-wyniki") { _,n,_ -> n.tab=Tab.Search; n.query="ve" }
         shot("10-youtube") { _,n,_ -> n.tab=Tab.Search; n.query="https://youtu.be/abcdEFG-123" }
         shot("11-konto") { _,n,_ -> n.open(Kind.Account) }
-        shot("12-odtwarzacz") { _,n,_ -> n.player=true }
+        shot("12-odtwarzacz") { p,n,_ -> n.player=true; p.write(library[6],"[01:10.00] Teraz śpiewamy ten wers\n[01:20.00] A ten dopiero nadejdzie") }
         shot("13-pauza") { p,n,a -> n.player=true; a.playing=false; p.poll() }
         shot("14-tekst") { p,n,_ -> n.player=true; n.view=View.Lyrics; p.write(library[6],"[00:50.00] Pierwszy wers piosenki\n[01:02.00] Drugi wers jest trochę dłuższy od pierwszego\n[01:12.50] Teraz śpiewamy ten\n[01:20.00] A ten dopiero nadejdzie\n[01:31.00] I jeszcze jeden na koniec") }
         shot("15-kolejka") { p,n,_ -> n.player=true; n.view=View.Queue; p.shuffle(kotlin.random.Random(2)) }
         shot("17-okladki") { _,n,_ -> n.tab=Tab.Library; n.open(Kind.List,"Na wieczór"); n.dressing="Na wieczór" }
         shot("18-playlisty") { p,n,_ -> n.tab=Tab.Library; n.open(Kind.Playlists); (2..8).forEach { p.create("Playlista $it") } }
         shot("19-prywatnosc") { _,n,_ -> n.open(Kind.Privacy) }
+        val bright=ImageBitmap(400,400).also { Canvas(it).apply {
+            drawRect(0f,0f,400f,400f,Paint().apply { color=Color(0xFFF4F1E4) })
+            for(i in 0..5) drawCircle(Offset(60f+56f*i,150f+18f*i),70f,Paint().apply { color=listOf(Color(0xFFFFD23F),Color(0xFF7FD8C4),Color(0xFFFFFFFF))[i%3] })
+        } }
+        shot("20-jasna") { p,n,_ -> library.forEach { p.covers[it.url]=bright }; n.player=true }
+        shot("21-jasny-tekst") { p,n,_ -> library.forEach { p.covers[it.url]=bright }; n.player=true; n.view=View.Lyrics; p.write(library[6],(0..14).joinToString("\n") { "[01:${(it*3).toString().padStart(2,'0')}.00] Wers numer $it, trochę dłuższy" }) }
+        shot("22-jasny-start") { p,_,_ -> library.forEach { p.covers[it.url]=bright } }
+        shot("23-starszy-android",glass=false) { _,n,_ -> n.tab=Tab.Library }
+        shot("24-starszy-odtwarzacz",glass=false) { p,n,_ -> n.player=true; n.view=View.Lyrics; p.write(library[6],(0..14).joinToString("\n") { "[01:${(it*3).toString().padStart(2,'0')}.00] Wers numer $it, trochę dłuższy" }) }
         shot("16-menu") { p,n,_ -> n.menu=Menu(p.current!!) }
     }
 }
