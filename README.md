@@ -46,9 +46,9 @@ Token sesji strony może nie być akceptowany przez publiczne API. Nie ma automa
 odświeżania. Wylogowanie usuwa token z sesji aplikacji, nie unieważnia go na serwerze.
 Nie przesyłaj tokenów w zgłoszeniach ani wiadomościach.
 
-W zakładce Szukaj podaj frazę. W ustawieniach konta wpisz adres HTTPS zaufanej instancji
+W zakładce Przeglądaj podaj frazę. W ustawieniach konta wpisz adres HTTPS zaufanej instancji
 [Invidious](https://docs.invidious.io/api/) z aktywnym API. Serwer otrzyma wyszukiwaną frazę.
-Publiczne serwery mogą odrzucać żądania. Na Androidzie i iOS wyniki otwierają osadzony odtwarzacz YouTube. Link YouTube wklejony w zakładce Szukaj działa bez serwera Invidious. Naciśnij przycisk odtwarzania w widocznym filmie. Podgląd Windows otwiera przeglądarkę.
+Publiczne serwery mogą odrzucać żądania. Na Androidzie i iOS wyniki otwierają osadzony odtwarzacz YouTube. Link YouTube wklejony w zakładce Przeglądaj działa bez serwera Invidious. Naciśnij przycisk odtwarzania w widocznym filmie. Podgląd Windows otwiera przeglądarkę.
 [Serwer Invidious](https://github.com/iv-org/invidious) jest na AGPL-3.0.
 FreeWave używa HTTP i nie zawiera kodu tego serwera. Licencja oprogramowania
 nie zapewnia praw do muzyki. Uwzględnij [warunki YouTube](https://www.youtube.com/static?template=terms).
