@@ -103,12 +103,14 @@ class MainActivity : ComponentActivity(), Audio {
         setContent { App(this@MainActivity,store,embed={ page ->
             if(playing) toggle()
             startActivity(Intent(this@MainActivity,WebPlayerActivity::class.java).putExtra("page",page))
-        },blur=Build.VERSION.SDK_INT>=31,tv=tv,glass=glass) { active,back -> BackHandler(active,back) } }
+        },blur=Build.VERSION.SDK_INT>=31,tv=tv,glass=glass,updater=updater) { active,back -> BackHandler(active,back) } }
     }
     override fun pick(add:(List<Track>)->Unit) { addFiles=add; 
         // Wiele telewizorów nie ma systemowego wyboru plików.
         runCatching { chooser.launch(arrayOf("audio/*")) }.onFailure { addFiles=null; Toast.makeText(this,t("To urządzenie nie ma wyboru plików"),Toast.LENGTH_LONG).show() }
     }
+    private val updater by lazy { AppUpdater(this) }
+    override fun onNewIntent(intent:Intent) { super.onNewIntent(intent); updater.answer(intent) }
     private var player:MediaPlayer?=null
     private var gain=1f
     private var ready=false

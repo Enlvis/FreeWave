@@ -35,6 +35,9 @@ FreeWave nie pobiera dźwięku z YouTube poza oficjalnym odtwarzaczem.
 Teksty utworów pochodzą z otwartej bazy [LRCLIB](https://lrclib.net). Zapytanie z tytułem
 i artystą jest wysyłane dopiero po otwarciu widoku tekstu.
 
+Aplikacja sama sprawdza, czy jest nowa wersja. Windows pobiera ją w tle i instaluje po kliknięciu, a inne systemy pokazują powiadomienie.
+APK zaktualizuje się na starą wersję dopiero ze stałym kluczem w sekretach `ANDROID_KEYSTORE` i `ANDROID_KEY_PASSWORD`.
+
 Gotowe pliki na wszystkie urządzenia są w zakładce Releases. Buduje je .github/workflows/build.yml
 po wypchnięciu taga zaczynającego się od v.
 

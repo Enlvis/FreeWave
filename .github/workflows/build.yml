@@ -23,7 +23,11 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "21", cache: gradle }
       - name: Build APK
+        env:
+          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          test -z "$ANDROID_KEYSTORE" || echo "$ANDROID_KEYSTORE" | base64 -d > androidApp/release.jks
           set -o pipefail
           # Serwer z bibliotekami czasem nie odpowiada, więc nieudane pobieranie próbujemy jeszcze dwa razy.
           for try in 1 2 3; do
@@ -53,6 +57,7 @@ jobs:
         run: |
           set -o pipefail
           brew install xcodegen
+          sed -i '' "s/CFBundleVersion: .*/CFBundleVersion: \"$GITHUB_RUN_NUMBER\"/" iosApp/project.yml
           cd iosApp && xcodegen generate
           xcodebuild -project FreeWave.xcodeproj -target FreeWave -configuration Release -sdk iphoneos \
             SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | tee ../build.log
@@ -122,13 +127,15 @@ jobs:
           case "${{ matrix.name }}" in
             windows) run="$app/FreeWave/FreeWave.exe" ;;
             linux) sudo apt-get update -qq; sudo apt-get install -y -qq xvfb libgtk-3-0 libavcodec58 libavformat58 >/dev/null
+              # Udawana karta dźwiękowa, bo serwer nie ma żadnej.
+              printf 'pcm.!default { type null }\nctl.!default { type null }\n' > ~/.asoundrc
               # Serwer nie ma katalogów menu, które ma każdy zwykły pulpit.
               sudo mkdir -p /usr/share/desktop-directories /etc/xdg/menus /usr/share/applications
               sudo apt-get install -y ./out/*.deb 2>&1 | tail -4 | while IFS= read -r line; do echo "::notice title=deb::$line"; done; run="xvfb-run -a /opt/freewave/bin/FreeWave" ;;
             mac*) run="$app/FreeWave.app/Contents/MacOS/FreeWave" ;;
           esac
           code=0; $run --check "$PWD/check.txt" > app.log 2>&1 & pid=$!
-          for i in $(seq 150); do kill -0 $pid 2>/dev/null || break; sleep 2; done
+          for i in $(seq 90); do kill -0 $pid 2>/dev/null || break; sleep 2; done
           if kill -0 $pid 2>/dev/null; then kill $pid; code=124; else wait $pid || code=$?; fi
           { echo "kod $code"; cat check.txt; grep -iE 'exception|error|warn' app.log | head -5; } 2>/dev/null | while IFS= read -r line; do echo "::notice title=${{ matrix.name }}::$line"; done
           test $code = 0
@@ -153,7 +160,9 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
+          SIGNED: ${{ secrets.ANDROID_KEYSTORE != '' && 'tak' || 'nie' }}
         run: |
+          python3 desktop/latest.py out "$VERSION" "$GITHUB_RUN_NUMBER" "$SIGNED"
           if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release create "$GITHUB_REF_NAME" --verify-tag --title "FreeWave ${VERSION/-/ }" --notes-file RELEASE.md
           fi
@@ -173,6 +182,8 @@ jobs:
       - name: Update the release
         env:
           GH_TOKEN: ${{ github.token }}
+          SIGNED: ${{ secrets.ANDROID_KEYSTORE != '' && 'tak' || 'nie' }}
         run: |
+          python3 desktop/latest.py out "$VERSION" "$GITHUB_RUN_NUMBER" "$SIGNED"
           gh release upload "v$VERSION" out/* --clobber
           gh release edit "v$VERSION" --notes-file RELEASE.md

@@ -72,5 +72,15 @@ class AppleBridge(private val native:AppleAudio):Audio {
     override val failed get()=native.failed
     override val time get()=native.time
     override val duration get()=native.duration
-    fun controller()=ComposeUIViewController { App(this@AppleBridge,AppleStore,embed=native::showPage,glass=::skiaGlass) }
+    fun controller()=ComposeUIViewController { App(this@AppleBridge,AppleStore,embed=native::showPage,glass=::skiaGlass,updater=AppleUpdater) }
+}
+
+/** iPhone nie pozwala aplikacji zainstalować samej siebie, więc otwieramy stronę wydania. */
+private object AppleUpdater:Updater {
+    override val build=(platform.Foundation.NSBundle.mainBundle.objectForInfoDictionaryKey("CFBundleVersion") as? String)?.toIntOrNull() ?: 0
+    override val kind="ios"
+    override fun install(release:Release) {
+        val url=platform.Foundation.NSURL.URLWithString("https://github.com/Enlvis/FreeWave/releases/latest") ?: return
+        platform.UIKit.UIApplication.sharedApplication.openURL(url,emptyMap<Any?,Any>(),null)
+    }
 }

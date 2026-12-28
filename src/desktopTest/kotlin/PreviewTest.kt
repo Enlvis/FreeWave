@@ -34,7 +34,7 @@ class PreviewTest {
         .mapIndexed { i,(name,artist) -> Track(name,"$i",artist,listOf("Fala","Sól","Peron 4","Zorza","Kwiaty")[i%5]) }
 
     @OptIn(ExperimentalComposeUiApi::class)
-    private fun shot(name:String,full:Boolean=true,glass:Boolean=true,tv:Boolean=false,outputs:Boolean=false,size:Pair<Int,Int> =if(tv) 1920 to 1080 else 824 to 1740,view:(@androidx.compose.runtime.Composable (Player)->Unit)?=null,setup:(Player,Nav,FakeAudio)->Unit={_,_,_->}) {
+    private fun shot(name:String,full:Boolean=true,glass:Boolean=true,tv:Boolean=false,outputs:Boolean=false,update:Boolean=false,size:Pair<Int,Int> =if(tv) 1920 to 1080 else 824 to 1740,view:(@androidx.compose.runtime.Composable (Player)->Unit)?=null,setup:(Player,Nav,FakeAudio)->Unit={_,_,_->}) {
         // SHOTS ogranicza zrzuty do pasujących nazw, na przykład SHOTS=tv.
         System.getenv("SHOTS")?.let { if(!Regex(it).containsMatchIn(name)) return }
         val audio=FakeAudio()
@@ -56,7 +56,11 @@ class PreviewTest {
         setup(player,nav,audio)
         val dir=File("screenshots/redesign").apply { mkdirs() }
         val queue=FrameQueue()
-        val scene=ImageComposeScene(size.first,size.second,Density(2f),queue) { CompositionLocalProvider(LocalGlass provides if(glass) ::skiaGlass else null,LocalBlur provides glass,LocalWeb provides FakeWeb) { if(view!=null) view(player) else if(tv) TvShell(player,nav) else if(size==2480 to 1580) CompositionLocalProvider(LocalBar provides barHeight) {
+        val fresh=if(!update) null else Updates(object:Updater { override val build=1; override val kind="windows"; override fun install(release:Release) {} },object:Web {
+            override suspend fun text(url:String)="""{"build":2,"version":"0.3 beta","files":{"windows":{"url":"https://github.com/Enlvis/FreeWave/releases/x"}}}"""
+            override suspend fun bytes(url:String)=ByteArray(0)
+        }).also { kotlinx.coroutines.runBlocking { it.check() } }
+        val scene=ImageComposeScene(size.first,size.second,Density(2f),queue) { CompositionLocalProvider(LocalGlass provides if(glass) ::skiaGlass else null,LocalBlur provides glass,LocalWeb provides FakeWeb,LocalUpdates provides fresh) { if(view!=null) view(player) else if(tv) TvShell(player,nav) else if(size==2480 to 1580) CompositionLocalProvider(LocalBar provides barHeight) {
             Box { Shell(player,nav); Box(Modifier.align(Alignment.TopEnd)) { Controls(false,{},{},{}) } }
         } else Shell(player,nav) } }
         try {
@@ -97,6 +101,9 @@ class PreviewTest {
         shot("en-2-konto") { _,n,_ -> english=true; n.open(Kind.Account) }
         shot("en-3-pc",size=window) { _,n,_ -> english=true; n.tab=Tab.Search; n.query="night" }
         shot("en-4-tv",tv=true) { _,n,_ -> english=true; n.tab=Tab.Library }
+        shot("nowa-1-telefon",update=true)
+        shot("nowa-2-pc",size=window,update=true) { _,n,_ -> n.tab=Tab.Library }
+        shot("nowa-3-tv",tv=true,update=true)
         shot("pc-1-start",size=window)
         shot("pc-2-odtwarzacz",size=window) { p,n,_ -> n.player=true; p.write(library[6],song) }
         shot("pc-3-utwory",size=window) { _,n,_ -> n.tab=Tab.Library; n.open(Kind.Songs) }

@@ -205,7 +205,8 @@ end;
 procedure InitializeWizard;
 begin
   FindScale;
-  Shortcut := True;
+  { Cicha aktualizacja nie dokłada skrótu, którego ktoś wcześniej nie chciał. }
+  Shortcut := not WizardSilent;
   Full := Px(320);
   WizardForm.BorderStyle := bsNone;
   Darken;
@@ -293,6 +294,15 @@ begin
   if FileExists(ExpandConstant('{app}\FreeWave.exe')) then
     Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM FreeWave.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Result := '';
+end;
+
+{ Aktualizacja uruchomiona z aplikacji otwiera ją z powrotem. }
+procedure CurStepChanged(Step: TSetupStep);
+var
+  Code: Integer;
+begin
+  if (Step = ssDone) and (ExpandConstant('{param:RELAUNCH|no}') = 'yes') then
+    Exec(ExpandConstant('{app}\FreeWave.exe'), '', ExpandConstant('{app}'), SW_SHOWNORMAL, ewNoWait, Code);
 end;
 
 function NextButtonClick(Page: Integer): Boolean;

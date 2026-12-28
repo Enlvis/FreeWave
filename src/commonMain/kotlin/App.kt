@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 internal enum class Tab(val label:String,val icon:ImageVector) { Home("Start",Glyph.home),Search("Przeglądaj",Glyph.browse),Library("Biblioteka",Glyph.library) }
@@ -77,14 +78,16 @@ internal enum class View { Cover,Lyrics,Queue }
 internal data class Menu(val song:Track,val list:String?=null,val choosing:Boolean=false)
 
 @Composable
-fun App(audio:Audio,store:Store,embed:((String)->Unit)?=null,blur:Boolean=true,tv:Boolean=false,glass:((Lens)->RenderEffect)?=null,desk:Desk?=null,bar:Dp=0.dp,back:@Composable (Boolean,()->Unit)->Unit={ _,_ -> }) {
+fun App(audio:Audio,store:Store,embed:((String)->Unit)?=null,blur:Boolean=true,tv:Boolean=false,glass:((Lens)->RenderEffect)?=null,desk:Desk?=null,updater:Updater?=null,bar:Dp=0.dp,back:@Composable (Boolean,()->Unit)->Unit={ _,_ -> }) {
     val player=remember { Player(audio,store).also { english=(it.language.ifEmpty { Locale.current.language })!="pl" } }
     val nav=remember { Nav() }
     LaunchedEffect(player) { while(true) { player.poll(); delay(200) } }
+    val updates=remember(updater) { updater?.let { Updates(it,Internet) } }
+    LaunchedEffect(updates) { while(updates!=null) { updates.check(); delay(6*60*60*1000L) } }
     val fresh=player.language.isEmpty()
     if(!fresh) back(nav.canGoBack,nav::back)
     if(desk!=null) SideEffect { desk.key={ shortcut(player,nav,it) }; desk.drop=player::add }
-    CompositionLocalProvider(LocalBar provides bar,LocalBlur provides blur,LocalGlass provides glass) {
+    CompositionLocalProvider(LocalUpdates provides updates,LocalBar provides bar,LocalBlur provides blur,LocalGlass provides glass) {
         Crossfade(fresh,animationSpec=tween(500)) { hello -> if(hello) Welcome(player,tv=tv,back=back,done=player::speak) else if(tv) TvShell(player,nav) else Shell(player,nav,embed) }
     }
 }
@@ -143,6 +146,10 @@ internal fun Shell(player:Player,nav:Nav,embed:((String)->Unit)?=null) = FreeWav
                     }
                 }
             } else BottomBar(player,nav,Modifier.align(Alignment.BottomCenter))
+            LocalUpdates.current?.let { updates ->
+                val scope=rememberCoroutineScope()
+                UpdatePill(updates,Modifier.align(Alignment.TopCenter).padding(start=rail).windowInsetsPadding(safeArea).padding(horizontal=16.dp,vertical=10.dp)) { scope.launch { updates.go() } }
+            }
         }
         PlayerSheet(player,nav)
         SongMenu(player,nav)

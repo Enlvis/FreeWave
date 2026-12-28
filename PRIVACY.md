@@ -28,6 +28,10 @@ Linki YouTube i SoundCloud grają w odtwarzaczach tych serwisów, które mogą p
 
 Lista telewizorów Chromecast pochodzi z Usług Google Play, które szukają ich w Twojej sieci Wi-Fi i działają na zasadach Google. Do wybranego telewizora trafia adres utworu, tytuł, artysta i okładka. Na iPhonie robi to AirPlay.
 
+## Aktualizacje
+
+Po uruchomieniu aplikacja sprawdza na GitHubie, czy jest nowa wersja, i stamtąd ją pobiera. GitHub widzi wtedy Twój adres IP.
+
 ## Uprawnienia
 
 Aplikacja otwiera tylko te pliki i zdjęcia, które sam wybierzesz, oraz korzysta z internetu.

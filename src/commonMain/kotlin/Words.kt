@@ -193,4 +193,10 @@ internal val words=mapOf(
     "Minimalizuj" to "Minimize",
     "Maksymalizuj" to "Maximize",
     "Przywróć" to "Restore",
-    "Zamknij" to "Close")
+    "Zamknij" to "Close",
+    "Nowa wersja" to "New version",
+    "Pobieram" to "Downloading",
+    "Nie udało się. Spróbuj ponownie" to "That didn't work. Try again",
+    "Gotowa do instalacji" to "Ready to install",
+    "Zaktualizuj" to "Update",
+    "Nie udało się zainstalować. Pobierz nową wersję z GitHuba" to "Couldn't install. Download the new version from GitHub")

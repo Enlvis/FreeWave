@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
+import kotlinx.coroutines.launch
 
 /** Margines od krawędzi, bo część telewizorów przycina obraz. */
 private val edge=44.dp
@@ -166,6 +167,10 @@ private fun TvHome(player:Player,nav:Nav,light:(Track)->Unit) {
                     Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                         TvButton(spot.button,Glyph.play,Modifier.focusRequester(start).onFocusChanged { if(it.isFocused) light(spot.songs.first()) },true) { spot.open(); nav.player=true }
                         TvButton(t("Losowo"),Glyph.shuffle) { player.play(spot.songs,shuffle=true,from=spot.title); nav.player=true }
+                        LocalUpdates.current?.let { updates ->
+                            val scope=rememberCoroutineScope()
+                            if(updates.release!=null) TvButton(updates.progress?.let { t("Pobieram")+" ${(it*100).toInt()}%" } ?: t("Zaktualizuj"),null) { scope.launch { updates.go() } }
+                        }
                     }
                 }
                 Box(Modifier.width(360.dp).fillMaxHeight()) {

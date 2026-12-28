@@ -10,7 +10,7 @@ android {
         applicationId = "app.freewave.music"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
+        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toInt() ?: 3
         versionName = "0.2-beta"
     }
     buildFeatures { compose = true; buildConfig = true }
@@ -20,10 +20,17 @@ android {
         create("mobile") { dimension = "device" }
         create("tv") { dimension = "device" }
     }
+    // Stały klucz jest w sekretach repozytorium. Bez niego Android nie przyjmie aktualizacji na starą wersję.
+    val key = file("release.jks")
+    if (key.exists()) signingConfigs.create("own") {
+        storeFile = key
+        storePassword = System.getenv("ANDROID_KEY_PASSWORD")
+        keyAlias = "freewave"
+        keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+    }
     buildTypes {
         release {
-            // Wersje beta są podpisane kluczem testowym. Przed sklepem trzeba podstawić własny klucz.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (key.exists()) "own" else "debug")
         }
     }
     lint { checkReleaseBuilds = false }
