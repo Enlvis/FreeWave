@@ -16,6 +16,7 @@ import androidx.compose.ui.window.*
 import java.awt.Dimension
 import java.awt.FileDialog
 import java.awt.Frame
+import java.awt.GraphicsEnvironment
 import java.awt.Robot
 import java.awt.event.InputEvent
 import java.awt.image.BufferedImage
@@ -43,6 +44,7 @@ class DesktopAudio : Audio {
         private set
     private var gain=1f
     override val playing get() = player?.status == MediaPlayer.Status.PLAYING
+    val state get()="${player?.status}/${player?.bufferProgressTime?.toSeconds()}"
     override val time get() = player?.currentTime?.toSeconds() ?: 0.0
     override val duration get() = player?.totalDuration?.toSeconds() ?: 0.0
 
@@ -148,13 +150,16 @@ fun main(args:Array<String>) {
     val desk=Desk()
     val icon=ImageIO.read(DesktopAudio::class.java.getResource("/icon.png")).toComposeImageBitmap()
     if("--check" in args) check(audio,File(args.last()))
+    // Na małym ekranie okno musi się zmieścić razem z paskiem, bo inaczej nie da się go złapać.
+    val area=room(GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice.defaultConfiguration)
+    val fit=DpSize(minOf(1240,area.width-32).dp,minOf(820,area.height-32).dp)
     application {
-        val state=rememberWindowState(size=if(tv) DpSize(960.dp,580.dp) else DpSize(1240.dp,820.dp),position=WindowPosition(Alignment.Center))
+        val state=rememberWindowState(size=if(tv) DpSize(960.dp,580.dp) else fit,position=WindowPosition(Alignment.Center))
         val close={ Platform.exit(); exitApplication() }
         // Mac zostawia swoje trzy kropki na tle aplikacji, a Windows i Linux dostają pasek z WindowBar.kt.
         val own=!tv && !mac
         Window(close,state,title="FreeWave",icon=BitmapPainter(icon),undecorated=own,onPreviewKeyEvent={ if(tv) false else desk.key(it) }) {
-            LaunchedEffect(Unit) { window.minimumSize=Dimension(400,640); dress(window); frame=window; opened.countDown() }
+            LaunchedEffect(Unit) { window.minimumSize=Dimension(400,minOf(640,area.height)); dress(window); frame=window; opened.countDown() }
             val target=remember { object:DragAndDropTarget {
                 override fun onDrop(event:DragAndDropEvent):Boolean {
                     val files=(event.dragData() as? DragData.FilesList)?.readFiles() ?: return false
@@ -195,18 +200,42 @@ private fun check(audio:DesktopAudio,report:File) {
         val window=opened.await(60,TimeUnit.SECONDS)
         val bar=tryBar()
         val songs=runCatching { runBlocking { Catalog(Internet).trending() } }
-        val song=songs.getOrNull()?.firstOrNull()
-        if(song!=null) {
-            audio.start(streamUrl(song.url,"")!!)
-            for(i in 1..60) if(audio.time<.5 && !audio.failed) Thread.sleep(500)
+        val all=songs.getOrNull().orEmpty()
+        val song=all.firstOrNull()
+        /** Gra i zapisuje, co się działo co kilka sekund. */
+        fun listen(url:String,seconds:Int):String {
+            val began=System.nanoTime()
+            val seen=StringBuilder()
+            audio.start(url)
+            for(i in 1..seconds*2) {
+                Thread.sleep(500)
+                if(i%6==0) seen.append(" ${i/2}s:${audio.state}")
+                if(audio.time>=.5 || audio.failed) break
+            }
+            return "${audio.time} s z ${audio.duration} po ${(System.nanoTime()-began)/1000000} ms, ${audio.problem.ifEmpty { "bez błędu" }}$seen"
         }
-        val online="${audio.time} s z ${audio.duration}, ${audio.problem.ifEmpty { "bez błędu" }}"
+        val lines=ArrayList<String>()
+        for(one in all.drop(1).take(2)+listOfNotNull(song)) {
+            val url=streamUrl(one.url,"")!!
+            lines+=runCatching {
+                val at=System.nanoTime()
+                val link=URI(url).toURL().openConnection() as java.net.HttpURLConnection
+                val size=link.contentLengthLong
+                val kind=link.contentType
+                val head=link.inputStream.use { it.readNBytes(3_000_000) }
+                val took=(System.nanoTime()-at)/1000000
+                val copy=File.createTempFile("freewave",".mp3").apply { writeBytes(head) }
+                "sieć: $size B, $kind, 3 MB w $took ms | plik mp3: "+listen(copy.toURI().toASCIIString(),15)
+            }.getOrElse { "$it" }
+            lines+="strumień: "+listen(url,35)
+        }
+        val online=lines.joinToString("\n")
         // Cichy plik WAV odróżnia brak karty dźwiękowej od kłopotu z siecią albo z MP3.
         val quiet=File.createTempFile("freewave",".wav")
         AudioSystem.write(AudioInputStream(ByteArrayInputStream(ByteArray(44100*4*5)),AudioFormat(44100f,16,2,true,false),44100L*5),AudioFileFormat.Type.WAVE,quiet)
         audio.start(quiet.toURI().toASCIIString())
         for(i in 1..20) if(audio.time<.5 && !audio.failed) Thread.sleep(500)
-        report.writeText("okno: $window\npasek: $bar\nutwory: ${songs.getOrNull()?.size ?: songs.exceptionOrNull()}\ndźwięk z sieci: $online\ndźwięk z pliku: ${audio.time} s z ${audio.duration}, ${audio.problem.ifEmpty { "bez błędu" }}\n")
+        report.writeText("okno: $window\npasek: $bar\nutwory: ${songs.getOrNull()?.size ?: songs.exceptionOrNull()}\n$online\ndźwięk z pliku: ${audio.time} s z ${audio.duration}, ${audio.problem.ifEmpty { "bez błędu" }}\n")
         Runtime.getRuntime().halt(if(window && song!=null) 0 else 1)
     }.start()
 }

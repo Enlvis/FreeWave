@@ -23,7 +23,7 @@ import java.awt.Toolkit
 internal val barHeight=40.dp
 
 /** Pulpit bez paska zadań. */
-private fun room(screen:GraphicsConfiguration):Rectangle {
+internal fun room(screen:GraphicsConfiguration):Rectangle {
     val all=screen.bounds
     val taken=Toolkit.getDefaultToolkit().getScreenInsets(screen)
     return Rectangle(all.x+taken.left,all.y+taken.top,all.width-taken.left-taken.right,all.height-taken.top-taken.bottom)
