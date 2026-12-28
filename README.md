@@ -5,6 +5,8 @@
 Odtwarzacz własnej muzyki na Androida i iOS, bez reklam. Wspólny interfejs w Kotlinie
 i Compose Multiplatform jest w src/commonMain. Kod jest na licencji MIT.
 
+<p align="center"><img src="assets/screens/podglad.webp" width="100%" alt="Trzy ekrany FreeWave: Start z wybranymi miksami, odtwarzacz z okładką na całą szerokość i Biblioteka"></p>
+
 Biblioteka, ulubione, playlisty i kolejka działają na plikach z urządzenia. Tytuły, artystów
 i okładki FreeWave odczytuje z tagów, a gdy ich brakuje, z nazwy "Artysta - Tytuł".
 Dane zostają na urządzeniu. Zobacz [politykę prywatności](PRIVACY.md) i [regulamin](TERMS.md).
@@ -14,6 +16,16 @@ i artystą jest wysyłane dopiero po otwarciu widoku tekstu.
 
 Gotowe pliki APK i IPA są w zakładce Releases. Buduje je .github/workflows/build.yml
 po wypchnięciu taga zaczynającego się od v.
+
+## Ekrany
+
+<p align="center">
+  <img src="assets/screens/przegladaj.webp" width="32%" alt="Przeglądaj: pole wyszukiwania i kafelki gatunków">
+  <img src="assets/screens/tekst.webp" width="32%" alt="Tekst utworu z wyróżnionym bieżącym wersem">
+  <img src="assets/screens/kolejka.webp" width="32%" alt="Kolejka następnych utworów">
+</p>
+
+<p align="center"><b>Przeglądaj</b> gatunki i linki YouTube, śledź <b>tekst</b> wers po wersie i układaj <b>kolejkę</b>.</p>
 
 ## Budowanie
 
