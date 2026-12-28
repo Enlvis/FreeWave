@@ -30,11 +30,21 @@ internal fun HomeScreen(player:Player,nav:Nav) {
     val liked=player.newest.filter(player::liked)
     val catalog=LocalCatalog.current
     val popular=rememberFetch { catalog.trending() }.value.orEmpty()
+    // Polecane odświeżają się codziennie i co kilka nowych sygnałów, a nie przy każdym powrocie na ekran.
+    val taste=player.taste
+    val mine=rememberFetch(taste.events/6,taste.known) { catalog.forYou(player) }.value.orEmpty()
     Layers(under={
         LazyColumn(Modifier.fillMaxSize(),state,contentPadding=PaddingValues(bottom=inset.calculateBottomPadding()+170.dp)) {
+            val forYou={
+                if(mine.isNotEmpty()) {
+                    beside(rail) { Heading(t("Polecane dla Ciebie")) }
+                    beside(rail) { Shelf(player,mine,156.dp) { player.play(mine,it,from=t("Miks dla Ciebie")) } }
+                }
+            }
             if(player.songs.isEmpty()) {
                 if(popular.isNotEmpty()) {
-                    item(key="hero") { Hero(player,spots(player,nav,recent,liked,popular),inset.calculateTopPadding()) { if(state.firstVisibleItemIndex==0) state.firstVisibleItemScrollOffset.toFloat() else 0f } }
+                    item(key="hero") { Hero(player,spots(player,nav,recent,liked,popular,mine),inset.calculateTopPadding()) { if(state.firstVisibleItemIndex==0) state.firstVisibleItemScrollOffset.toFloat() else 0f } }
+                    forYou()
                     beside(rail) { Heading(t("Popularne na Audius")) { nav.open(Kind.Genre) } }
                     beside(rail) { Shelf(player,popular.take(15),156.dp) { player.play(popular,it,from=t("Popularne, Audius")) } }
                 }
@@ -42,11 +52,12 @@ internal fun HomeScreen(player:Player,nav:Nav) {
                 return@LazyColumn
             }
             item(key="hero") {
-                Hero(player,spots(player,nav,recent,liked,popular),inset.calculateTopPadding()) { if(state.firstVisibleItemIndex==0) state.firstVisibleItemScrollOffset.toFloat() else 0f }
+                Hero(player,spots(player,nav,recent,liked,popular,mine),inset.calculateTopPadding()) { if(state.firstVisibleItemIndex==0) state.firstVisibleItemScrollOffset.toFloat() else 0f }
             }
+            forYou()
             val picks=picks(player,nav)
             if(picks.isNotEmpty()) {
-                beside(rail) { Heading(t("Wybrane dla Ciebie")) }
+                beside(rail) { Heading(t("Z Twojej biblioteki")) }
                 beside(rail) { val row=rememberLazyListState(); LazyRow(Modifier.grab(row),row,contentPadding=PaddingValues(horizontal=20.dp),horizontalArrangement=Arrangement.spacedBy(14.dp)) { items(picks) { PickCard(it) } } }
             }
             if(recent.isNotEmpty()) {
@@ -82,7 +93,8 @@ internal fun HomeScreen(player:Player,nav:Nav) {
 /** Element listy, który nie wchodzi pod panel boczny. */
 private fun LazyListScope.beside(rail:Dp,content:@Composable ()->Unit)=item { Box(Modifier.padding(start=rail)) { content() } }
 
-internal fun spots(player:Player,nav:Nav,recent:List<Track>,liked:List<Track>,popular:List<Track>)=buildList {
+internal fun spots(player:Player,nav:Nav,recent:List<Track>,liked:List<Track>,popular:List<Track>,mine:List<Track> = emptyList())=buildList {
+    if(mine.size>=8) add(Spot(t("Miks dla Ciebie"),t("Odtwórz"),mine) { player.play(mine,from=t("Miks dla Ciebie")) })
     val hits=Spot(t("Popularne w tym tygodniu"),t("Odtwórz"),popular) { player.play(popular,from=t("Popularne, Audius")) }
     if(player.songs.isEmpty()) { add(hits); return@buildList }
     val mix=if(liked.size>=3) liked else player.newest

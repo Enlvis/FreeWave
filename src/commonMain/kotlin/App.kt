@@ -106,6 +106,7 @@ internal fun Shell(player:Player,nav:Nav,embed:((String)->Unit)?=null) = FreeWav
             }
         }
     }
+    KeepPlaying(player,catalog)
     BoxWithConstraints(Modifier.fillMaxSize().background(Tone.base)) {
         // Tablet w pionie i poziomie, ale nie telefon obrócony na bok.
         val tablet=maxWidth>=720.dp && maxHeight>=560.dp
@@ -269,34 +270,45 @@ private fun <T:Any> BoxScope.Sheet(value:T?,close:()->Unit,content:@Composable C
 }
 
 @Composable
-private fun BoxScope.SongMenu(player:Player,nav:Nav) = Sheet(nav.menu,{nav.menu=null}) { menu ->
-    val song=menu.song
-    fun done(action:()->Unit) { action(); nav.menu=null }
-    var naming by remember(menu) { mutableStateOf(false) }
-    val handler=LocalUriHandler.current
-    Row(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
-        Cover(player,song,Modifier.size(52.dp).clip(RoundedCornerShape(10.dp)))
-        Column(Modifier.weight(1f).padding(start=13.dp)) {
-            Text(song.name,fontWeight=FontWeight.Bold,fontSize=17.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
-            Text(song.artist.ifEmpty { t("Nieznany artysta") },color=Tone.muted,fontSize=14.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+private fun BoxScope.SongMenu(player:Player,nav:Nav) {
+    val catalog=LocalCatalog.current
+    val scope=rememberCoroutineScope()
+    Sheet(nav.menu,{nav.menu=null}) { menu ->
+        val song=menu.song
+        fun done(action:()->Unit) { action(); nav.menu=null }
+        var naming by remember(menu) { mutableStateOf(false) }
+        val handler=LocalUriHandler.current
+        Row(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
+            Cover(player,song,Modifier.size(52.dp).clip(RoundedCornerShape(10.dp)))
+            Column(Modifier.weight(1f).padding(start=13.dp)) {
+                Text(song.name,fontWeight=FontWeight.Bold,fontSize=17.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                Text(song.artist.ifEmpty { t("Nieznany artysta") },color=Tone.muted,fontSize=14.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+            }
         }
-    }
-    HorizontalDivider(Modifier.padding(vertical=6.dp),color=Tone.line)
-    if(menu.choosing) {
-        if(naming) NameField(t("Nazwa playlisty")) { name -> if(player.create(name)) done { player.put(name.trim(),song) } }
-        else MenuRow(Glyph.plus,t("Nowa playlista"),Tone.accentSoft) { naming=true }
-        player.playlists.forEach { list -> MenuRow(Glyph.playlist,list.name) { done { player.put(list.name,song) } } }
-    } else {
-        val liked=player.liked(song)
-        MenuRow(if(liked) Glyph.heartFull else Glyph.heart,if(liked) t("Usuń z ulubionych") else t("Dodaj do ulubionych")) { done { player.like(song) } }
-        MenuRow(Glyph.playNext,t("Odtwórz jako następny")) { done { player.playNext(song) } }
-        MenuRow(Glyph.queue,t("Dodaj na koniec kolejki")) { done { player.enqueue(song) } }
-        MenuRow(Glyph.playlist,t("Dodaj do playlisty")) { nav.menu=menu.copy(choosing=true) }
-        if(menu.list!=null) MenuRow(Glyph.close,t("Usuń z tej playlisty")) { done { player.take(menu.list,song) } }
-        val source=sourceOf(song.url)
-        if(source!=null && song.link.isNotEmpty()) MenuRow(Glyph.link,t("Otwórz w")+" ${source.label}") { done { runCatching { handler.openUri(song.link) } } }
-        if(player.owns(song)) MenuRow(Glyph.trash,t("Usuń z biblioteki"),Tone.accentSoft) { done { player.remove(song) } }
-        else MenuRow(Glyph.plus,t("Dodaj do biblioteki"),Tone.accentSoft) { done { player.add(listOf(song)) } }
+        HorizontalDivider(Modifier.padding(vertical=6.dp),color=Tone.line)
+        if(menu.choosing) {
+            if(naming) NameField(t("Nazwa playlisty")) { name -> if(player.create(name)) done { player.put(name.trim(),song) } }
+            else MenuRow(Glyph.plus,t("Nowa playlista"),Tone.accentSoft) { naming=true }
+            player.playlists.forEach { list -> MenuRow(Glyph.playlist,list.name) { done { player.put(list.name,song) } } }
+        } else {
+            val liked=player.liked(song)
+            MenuRow(if(liked) Glyph.heartFull else Glyph.heart,if(liked) t("Usuń z ulubionych") else t("Dodaj do ulubionych")) { done { player.like(song) } }
+            MenuRow(Glyph.playNext,t("Odtwórz jako następny")) { done { player.playNext(song) } }
+            MenuRow(Glyph.shuffle,t("Graj podobne")) { done {
+                val known=setOf(song.url)
+                scope.launch {
+                    val more=catalog.similar(song,player.taste,player.now(),known,30)
+                    player.play(listOf(song)+more,song,from=song.name)
+                }
+            } }
+            MenuRow(Glyph.queue,t("Dodaj na koniec kolejki")) { done { player.enqueue(song) } }
+            MenuRow(Glyph.playlist,t("Dodaj do playlisty")) { nav.menu=menu.copy(choosing=true) }
+            if(menu.list!=null) MenuRow(Glyph.close,t("Usuń z tej playlisty")) { done { player.take(menu.list,song) } }
+            val source=sourceOf(song.url)
+            if(source!=null && song.link.isNotEmpty()) MenuRow(Glyph.link,t("Otwórz w")+" ${source.label}") { done { runCatching { handler.openUri(song.link) } } }
+            if(player.owns(song)) MenuRow(Glyph.trash,t("Usuń z biblioteki"),Tone.accentSoft) { done { player.remove(song) } }
+            else MenuRow(Glyph.plus,t("Dodaj do biblioteki"),Tone.accentSoft) { done { player.add(listOf(song)) } }
+        }
     }
 }
 

@@ -4,7 +4,9 @@ import kotlinx.serialization.json.*
 import kotlin.random.Random
 
 /** [art] i [link] mają tylko utwory z sieci: adres okładki i strona utworu w serwisie. */
-data class Track(val name:String,val url:String,val artist:String="",val album:String="",val art:String="",val link:String="")
+data class Track(val name:String,val url:String,val artist:String="",val album:String="",val art:String="",val link:String="",
+    /** Cechy do polecania, na przykład "g:Electronic;m:Peaceful;t:techno". Mają je utwory z sieci. */
+    val tags:String="")
 /** [cover]: "set:3" to gotowa okładka, "own:plik.jpg" to wgrana, a pusta oznacza okładkę pierwszego utworu. */
 data class Playlist(val name:String,val urls:List<String>,val cover:String="")
 
@@ -71,7 +73,10 @@ fun trackOf(file:String,url:String,title:String?=null,artist:String?=null,album:
 internal enum class Loop { Off,All,One }
 
 @Stable
-class Player(val audio:Audio,private val store:Store=NoStore) {
+@OptIn(kotlin.time.ExperimentalTime::class)
+private fun epoch()=kotlin.time.Clock.System.now().toEpochMilliseconds()
+
+class Player(val audio:Audio,private val store:Store=NoStore,internal val now:()->Long=::epoch) {
     var songs by mutableStateOf(emptyList<Track>()); private set
     var likes by mutableStateOf(emptySet<String>()); private set
     var recent by mutableStateOf(emptyList<String>()); private set
@@ -79,6 +84,11 @@ class Player(val audio:Audio,private val store:Store=NoStore) {
     var lyrics by mutableStateOf(emptyMap<String,String>()); private set
     var host by mutableStateOf(""); private set
     var jamendo by mutableStateOf(""); private set
+    internal var taste by mutableStateOf(Taste()); private set
+    /** Czy po ostatnim utworze z sieci grać dalej podobne. */
+    var flowing by mutableStateOf(true); private set
+    /** Utwór, którego odsłuch jeszcze nie został oceniony. */
+    private var hearing:Track?=null
     /** Czy pokazywać utwór w statusie Discorda. */
     var sharing by mutableStateOf(true); private set
     /** "pl" albo "en". Pusty oznacza pierwsze uruchomienie, więc aplikacja pokazuje powitanie. */
@@ -135,8 +145,19 @@ class Player(val audio:Audio,private val store:Store=NoStore) {
             loop==Loop.All && queue.isNotEmpty() -> begin(0)
         }
     }
+    /** Ocenia kończący się odsłuch: dosłuchany uczy, że się podobał, a szybko pominięty, że nie. */
+    private fun judge() {
+        val song=hearing ?: return
+        hearing=null
+        if(failed || audio.failed || total<=0) return
+        val part=time/total
+        val signal=when { audio.ended || part>.8 || time>240 -> 1.0; part>.4 || time>90 -> .4; time in 2.0..30.0 && part<.25 -> -.8; else -> return }
+        taste=taste.learn(song,signal,now(),true)
+    }
     private fun begin(at:Int) {
         val song=queue.getOrNull(at) ?: return
+        judge()
+        hearing=song
         index=at
         loaded=true
         time=0.0; total=0.0
@@ -216,12 +237,14 @@ class Player(val audio:Audio,private val store:Store=NoStore) {
         save()
     }
     fun liked(song:Track)=song.url in likes
-    fun like(song:Track) { keep(song); likes=if(liked(song)) likes-song.url else likes+song.url; save() }
+    fun like(song:Track) { keep(song); taste=taste.learn(song,if(liked(song)) -2.5 else 2.5,now()); likes=if(liked(song)) likes-song.url else likes+song.url; save() }
     fun write(song:Track,text:String) { lyrics=if(text.isBlank()) lyrics-song.url else lyrics+(song.url to text); save() }
     /** Ulubione i playlisty trzymają tylko utwory z biblioteki, więc utwór z sieci trafia do niej od razu. */
     private fun keep(song:Track) { if(!owns(song)) { songs=songs+song; guests=guests.filter { it.url!=song.url } } }
     fun key(value:String) { jamendo=value.trim(); save() }
     fun server(value:String) { host=value; save() }
+    fun flow(value:Boolean) { flowing=value; save() }
+    fun forget() { taste=Taste(); save() }
     fun share(value:Boolean) { sharing=value; save() }
     fun speak(value:String) { language=value; english=value=="en"; save() }
 
@@ -237,7 +260,7 @@ class Player(val audio:Audio,private val store:Store=NoStore) {
         if(old!=cover && old.startsWith("own:")) { covers.remove(old); audio.dropImage(old.removePrefix("own:")) }
         playlists=playlists.map { if(it.name==list) it.copy(cover=cover) else it }; save()
     }
-    fun put(list:String,song:Track) { keep(song); edit(list) { (it+song.url).distinct() } }
+    fun put(list:String,song:Track) { keep(song); taste=taste.learn(song,1.5,now()); edit(list) { (it+song.url).distinct() } }
     fun take(list:String,song:Track)=edit(list) { it-song.url }
     private fun edit(list:String,change:(List<String>)->List<String>) {
         playlists=playlists.map { if(it.name==list) it.copy(urls=change(it.urls)) else it }; save()
@@ -248,7 +271,7 @@ class Player(val audio:Audio,private val store:Store=NoStore) {
     }
 
     private fun save() = store.write(buildJsonObject {
-        fun rows(name:String,list:List<Track>)=putJsonArray(name) { list.forEach { s -> addJsonArray { listOf(s.url,s.name,s.artist,s.album,s.art,s.link).forEach { add(it) } } } }
+        fun rows(name:String,list:List<Track>)=putJsonArray(name) { list.forEach { s -> addJsonArray { listOf(s.url,s.name,s.artist,s.album,s.art,s.link,s.tags).forEach { add(it) } } } }
         rows("songs",songs)
         rows("guests",guests)
         putJsonArray("likes") { likes.forEach { add(it) } }
@@ -259,6 +282,8 @@ class Player(val audio:Audio,private val store:Store=NoStore) {
         put("jamendo",jamendo)
         put("language",language)
         put("sharing",sharing)
+        put("flowing",flowing)
+        put("taste",taste.save())
     }.toString())
 
     private fun restore() {
@@ -266,7 +291,7 @@ class Player(val audio:Audio,private val store:Store=NoStore) {
         fun strings(value:JsonElement?)=(value as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
         // Starsze zapisy mają cztery pola, bo nie znały utworów z sieci.
         fun rows(name:String)=(root[name] as? JsonArray).orEmpty().mapNotNull { row ->
-            strings(row).takeIf { it.size>=4 }?.let { Track(it[1],it[0],it[2],it[3],it.getOrElse(4) { "" },it.getOrElse(5) { "" }) }
+            strings(row).takeIf { it.size>=4 }?.let { Track(it[1],it[0],it[2],it[3],it.getOrElse(4) { "" },it.getOrElse(5) { "" },it.getOrElse(6) { "" }) }
         }
         songs=rows("songs")
         guests=rows("guests")
@@ -278,6 +303,8 @@ class Player(val audio:Audio,private val store:Store=NoStore) {
         lyrics=(root["lyrics"] as? JsonObject).orEmpty().mapNotNull { (url,text) -> (text as? JsonPrimitive)?.contentOrNull?.let { url to it } }.toMap()
         host=(root["host"] as? JsonPrimitive)?.contentOrNull.orEmpty()
         jamendo=(root["jamendo"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+        flowing=(root["flowing"] as? JsonPrimitive)?.contentOrNull!="false"
+        taste=Taste.load(root["taste"])
         sharing=(root["sharing"] as? JsonPrimitive)?.contentOrNull!="false"
         language=(root["language"] as? JsonPrimitive)?.contentOrNull.orEmpty()
         // Ostatni utwór wraca do miniodtwarzacza, ale nie gra bez kliknięcia.

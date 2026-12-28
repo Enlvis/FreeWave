@@ -52,6 +52,13 @@ internal fun Settings(player:Player,session:SoundCloudSession,open:(Kind)->Unit)
             Fold(Brand.soundCloud.icon,Brand.soundCloud.color,"SoundCloud",session.name ?: t("Tylko linki"),shown=="soundcloud",{ flip("soundcloud") }) { SoundCloudLogin(session) }
         }
         Text(t("Audius i Internet Archive grają od razu, bez konta i klucza."),Modifier.padding(start=16.dp,top=9.dp,end=16.dp),color=Tone.muted,fontSize=13.sp,lineHeight=18.sp)
+        Group(t("Polecane")) {
+            Line(Glyph.playNext,Tone.accent,t("Graj dalej podobne"),false,action={ player.flow(!player.flowing) }) { Toggle(player.flowing) }
+            Split()
+            var sure by remember { mutableStateOf(false) }
+            Line(Glyph.trash,Color(0xFF5B6B8C),t("Zacznij od nowa"),false,when { sure -> t("Na pewno?"); player.taste.events==0 -> t("Jeszcze się uczę"); else -> "" },{ if(sure) player.forget(); sure=!sure && player.taste.events>0 })
+        }
+        Text(t("FreeWave uczy się z tego, co kończysz, pomijasz i lubisz. Wszystko zostaje na tym urządzeniu."),Modifier.padding(start=16.dp,top=9.dp,end=16.dp),color=Tone.muted,fontSize=13.sp,lineHeight=18.sp)
         Group(t("Aplikacja")) {
             if(LocalPresence.current!=null) {
                 Line(Brand.discord.icon,Brand.discord.color,"Discord",false,action={ player.share(!player.sharing) }) { Toggle(player.sharing) }

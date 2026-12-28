@@ -77,6 +77,7 @@ internal fun TvShell(player:Player,nav:Nav) = FreeWaveTheme {
         }
         true
     }
+    KeepPlaying(player,catalog)
     CompositionLocalProvider(LocalCatalog provides catalog) {
         Box(Modifier.fillMaxSize().background(Tone.base).then(keys)) {
             if(nav.player && player.current!=null) TvPlayer(player,nav,player.current!!)
@@ -144,6 +145,8 @@ private fun TvHome(player:Player,nav:Nav,light:(Track)->Unit) {
     val catalog=LocalCatalog.current
     val popular=rememberFetch { catalog.trending() }
     val songs=popular.value.orEmpty()
+    val taste=player.taste
+    val mine=rememberFetch(taste.events/6,taste.known) { catalog.forYou(player) }.value.orEmpty()
     val recent=player.resolve(player.recent)
     val liked=player.newest.filter(player::liked)
     val start=rememberStart(songs.isEmpty() && player.songs.isEmpty())
@@ -157,7 +160,7 @@ private fun TvHome(player:Player,nav:Nav,light:(Track)->Unit) {
         }
         return
     }
-    val spot=spots(player,nav,recent,liked,songs).first()
+    val spot=spots(player,nav,recent,liked,songs,mine).first()
     LaunchedEffect(spot.songs.first().url) { light(spot.songs.first()) }
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(top=92.dp,bottom=40.dp)) {
         item(key="hero") {
@@ -183,7 +186,8 @@ private fun TvHome(player:Player,nav:Nav,light:(Track)->Unit) {
             }
         }
         val picks=picks(player,nav)
-        if(picks.isNotEmpty()) item { TvRow(t("Wybrane dla Ciebie"),picks) { TvTile(it.name,it.info,it.cover,open=it.open) } }
+        if(mine.isNotEmpty()) item { TvSongs(player,nav,t("Polecane dla Ciebie"),mine,t("Miks dla Ciebie"),light) }
+        if(picks.isNotEmpty()) item { TvRow(t("Z Twojej biblioteki"),picks) { TvTile(it.name,it.info,it.cover,open=it.open) } }
         if(recent.isNotEmpty()) item { TvSongs(player,nav,t("Wróć do słuchania"),recent,t("Ostatnio słuchane"),light) }
         if(songs.isNotEmpty()) item { TvSongs(player,nav,t("Popularne na Audius"),songs,t("Popularne, Audius"),light) }
         if(liked.isNotEmpty()) item { TvSongs(player,nav,t("Ulubione"),liked,t("Ulubione"),light) }
@@ -366,6 +370,17 @@ private fun TvAbout(player:Player) {
             Row(Modifier.padding(horizontal=18.dp).padding(bottom=10.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                 TvButton("Polski",null,if(!english) Modifier.focusRequester(start) else Modifier,on=!english) { player.speak("pl") }
                 TvButton("English",null,if(english) Modifier.focusRequester(start) else Modifier,on=english) { player.speak("en") }
+            }
+        }
+        item {
+            Column(Modifier.padding(horizontal=18.dp).padding(bottom=10.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                Text(t("Polecane"),fontSize=18.sp,fontWeight=FontWeight.Bold)
+                Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                    TvButton(t("Graj dalej podobne"),if(player.flowing) Glyph.check else null,on=player.flowing) { player.flow(!player.flowing) }
+                    var sure by remember { mutableStateOf(false) }
+                    TvButton(if(sure) t("Na pewno?") else t("Zacznij od nowa"),null) { if(sure) player.forget(); sure=!sure && player.taste.events>0 }
+                }
+                Text(t("FreeWave uczy się z tego, co kończysz, pomijasz i lubisz. Wszystko zostaje na tym urządzeniu."),color=Color.White.copy(.74f),fontSize=14.sp)
             }
         }
         items(parts) { (title,text) ->

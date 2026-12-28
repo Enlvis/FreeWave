@@ -101,6 +101,11 @@ class PreviewTest {
         shot("en-2-konto") { _,n,_ -> english=true; n.open(Kind.Settings) }
         shot("en-3-pc",size=window) { _,n,_ -> english=true; n.tab=Tab.Search; n.query="night" }
         shot("en-4-tv",tv=true) { _,n,_ -> english=true; n.tab=Tab.Library }
+        val learned:(Player,Nav,FakeAudio)->Unit={ p,_,_ -> parseAudius(AudiusSample).take(3).forEach(p::like) }
+        shot("pol-1-telefon",setup=learned)
+        shot("pol-2-pc",size=window,setup=learned)
+        shot("pol-3-tv",tv=true,setup=learned)
+        shot("pol-4-pusta",full=false,setup=learned)
         shot("ust-1-telefon",update=true) { _,n,_ -> n.open(Kind.Settings) }
         shot("ust-2-pc",size=window,update=true) { _,n,_ -> n.open(Kind.Settings) }
         shot("nowa-1-telefon",update=true)

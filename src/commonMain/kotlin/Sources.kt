@@ -63,7 +63,8 @@ internal fun parseAudius(body:String):List<Track> = root(body).list("data").mapN
     val art=row.child("artwork")
     Track(row.text("title").trim().ifEmpty { t("Bez tytułu") },Source.Audius.prefix+id,row.child("user")?.text("name").orEmpty().trim(),
         row.child("album_backlink")?.text("playlist_name").orEmpty(),safe(art?.text("480x480").orEmpty()),
-        row.text("permalink").takeIf { it.startsWith("/") }?.let { "https://audius.co$it" }.orEmpty())
+        row.text("permalink").takeIf { it.startsWith("/") }?.let { "https://audius.co$it" }.orEmpty(),
+        (listOf("g:"+row.text("genre"),"m:"+row.text("mood"))+row.text("tags").split(',').take(8).map { "t:"+it.trim().lowercase() }).filter { it.length>2 }.joinToString(";") { it.replace(";"," ") })
 }.distinctBy { it.url }
 
 internal fun parseJamendo(body:String):List<Track> = root(body).let { answer ->
@@ -71,7 +72,8 @@ internal fun parseJamendo(body:String):List<Track> = root(body).let { answer ->
     answer.list("results").mapNotNull { row ->
         val id=row.text("id")
         if(!Regex("[0-9]+").matches(id)) return@mapNotNull null
-        Track(plain(row.text("name")),Source.Jamendo.prefix+id,plain(row.text("artist_name")),plain(row.text("album_name")),safe(row.text("image")),safe(row.text("shareurl")))
+        Track(plain(row.text("name")),Source.Jamendo.prefix+id,plain(row.text("artist_name")),plain(row.text("album_name")),safe(row.text("image")),safe(row.text("shareurl")),
+            ((row.child("musicinfo")?.child("tags")?.get("genres") as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty()).joinToString(";") { "g:"+it.replaceFirstChar(Char::uppercase) })
     }
 }
 
@@ -112,13 +114,15 @@ internal class Catalog(private val web:Web) {
     private suspend fun <T:Any> once(url:String,parse:(String)->T):T {
         memory[url]?.let { return it as T }
         val value=parse(web.text(url))
-        if(memory.size>=24) memory.remove(memory.keys.first())
+        if(memory.size>=48) memory.remove(memory.keys.first())
         memory[url]=value
         return value
     }
     suspend fun trending(genre:String="")=once("https://api.audius.co/v1/tracks/trending?time=week&limit=30&app_name=FreeWave"+if(genre.isEmpty()) "" else "&genre=${genre.encodeURLParameter()}",::parseAudius)
+    /** Popularne utwory od mniej znanych artystów. */
+    suspend fun underground()=once("https://api.audius.co/v1/tracks/trending/underground?limit=30&app_name=FreeWave",::parseAudius)
     suspend fun audius(query:String)=once("https://api.audius.co/v1/tracks/search?query=${query.encodeURLParameter()}&limit=20&app_name=FreeWave",::parseAudius)
-    suspend fun jamendo(query:String,key:String)=once("https://api.jamendo.com/v3.0/tracks/?client_id=$key&format=json&limit=20&imagesize=400&search=${query.encodeURLParameter()}",::parseJamendo)
+    suspend fun jamendo(query:String,key:String)=once("https://api.jamendo.com/v3.0/tracks/?client_id=$key&format=json&limit=20&imagesize=400&include=musicinfo&search=${query.encodeURLParameter()}",::parseJamendo)
     suspend fun archive(query:String):List<ArchiveItem> {
         // Zostają same słowa, bo znaki specjalne mają w tej wyszukiwarce własne znaczenie.
         val words=query.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }.joinToString(" AND ") { it.lowercase() }

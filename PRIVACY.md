@@ -12,6 +12,10 @@ Lista utworów, ulubione, playlisty, wgrane okładki, historia odtwarzania, pobr
 
 Start pobiera listę popularnych utworów z Audius. Gdy szukasz, wpisana fraza trafia do Audius, Internet Archive i Jamendo, jeśli podasz jego klucz. Serwisy, z których grasz lub oglądasz okładki, widzą też Twój adres IP.
 
+## Polecane
+
+Aplikacja uczy się na urządzeniu, które gatunki i artystów lubisz. Nigdzie nie wysyła tej historii. Do Audius trafiają tylko pytania o popularne utwory z tych gatunków i o tych artystów. Naukę wyczyścisz w Ustawieniach.
+
 ## SoundCloud
 
 Wklejony oauth_token trafia wyłącznie do SoundCloud, żeby sprawdzić konto. Aplikacja trzyma go w pamięci i zapomina po wylogowaniu lub zamknięciu.

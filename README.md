@@ -41,6 +41,14 @@ APK zaktualizuje się na starą wersję dopiero ze stałym kluczem w sekretach `
 Gotowe pliki na wszystkie urządzenia są w zakładce Releases. Buduje je .github/workflows/build.yml
 po wypchnięciu taga zaczynającego się od v.
 
+## Jak działa polecanie
+
+FreeWave liczy polecane na urządzeniu, bez konta i bez wysyłania historii. Kod jest w Taste.kt.
+
+1. **Uczy się:** dosłuchany utwór dodaje punkty jego gatunkowi, nastrojowi, tagom i artyście, serce i playlista dodają więcej, a szybkie pominięcie odejmuje. Po 30 dniach punkty tracą połowę wartości.
+2. **Szuka:** bierze z Audius popularne utwory z ulubionych gatunków, utwory ulubionych artystów oraz nagrania mniej znanych twórców.
+3. **Układa:** ocenia każdy utwór, odejmuje punkty za niedawno słuchane i pominięte, a potem dba o różnorodność: najwyżej dwa utwory jednego artysty i co piąte miejsce na coś nowego.
+
 ## Ekrany
 
 <p align="center">
