@@ -19,6 +19,7 @@ private val PrivacyPolish=listOf(
     "Teksty utworów" to "Gdy otworzysz widok tekstu, a na telewizorze odtwarzacz, aplikacja wysyła tytuł i artystę do lrclib.net. Serwis widzi też Twój adres IP.",
     "YouTube, Spotify i Invidious" to "Linki YouTube i SoundCloud grają w odtwarzaczach tych serwisów, które mogą pokazywać reklamy i używać plików cookie. Linki do Spotify i YouTube otwierają te serwisy. Jeśli podasz serwer Invidious, dostanie on wyszukiwane frazy i Twój adres IP.",
     "Telewizory" to "Lista telewizorów Chromecast pochodzi z Usług Google Play, które szukają ich w Twojej sieci Wi-Fi i działają na zasadach Google. Do wybranego telewizora trafia adres utworu, tytuł, artysta i okładka. Na iPhonie robi to AirPlay.",
+    "Discord" to "Na komputerze aplikacja przekazuje uruchomionemu Discordowi tytuł, artystę, album i okładkę granego utworu, a Discord pokazuje je w Twoim statusie. Wyłączysz to w Ustawieniach. Bez Discorda nic nie jest wysyłane.",
     "Aktualizacje" to "Po uruchomieniu aplikacja sprawdza na GitHubie, czy jest nowa wersja, i stamtąd ją pobiera. GitHub widzi wtedy Twój adres IP.",
     "Uprawnienia" to "Aplikacja otwiera tylko te pliki i zdjęcia, które sam wybierzesz, oraz korzysta z internetu.",
     "Kontakt" to "Pytania i zgłoszenia: github.com/Enlvis/FreeWave/issues. Nie wklejaj tam tokenów. Stan na 28 grudnia 2026.")
@@ -38,6 +39,7 @@ private val PrivacyEnglish=listOf(
     "Lyrics" to "When you open lyrics, or the player on a TV, the app sends the title and artist to lrclib.net. The service also sees your IP address.",
     "YouTube, Spotify and Invidious" to "YouTube and SoundCloud links play in those services' own players, which may show ads and use cookies. Spotify and YouTube links open those services. If you add an Invidious server, it receives your searches and IP address.",
     "TVs" to "The list of Chromecast TVs comes from Google Play services, which look for them on your Wi-Fi under Google's terms. The TV you choose receives the song's address, title, artist and cover. On iPhone, AirPlay does this.",
+    "Discord" to "On a computer the app gives the running Discord app the title, artist, album and cover of the current song, and Discord shows them in your status. You can turn this off in Settings. Without Discord nothing is sent.",
     "Updates" to "When it starts, the app checks GitHub for a new version and downloads it from there. GitHub sees your IP address when it does.",
     "Permissions" to "The app opens only the files and pictures you choose, and uses the internet.",
     "Contact" to "Questions and reports: github.com/Enlvis/FreeWave/issues. Don't paste tokens there. As of December 28, 2026.")

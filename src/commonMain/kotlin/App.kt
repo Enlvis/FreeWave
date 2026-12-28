@@ -78,7 +78,7 @@ internal enum class View { Cover,Lyrics,Queue }
 internal data class Menu(val song:Track,val list:String?=null,val choosing:Boolean=false)
 
 @Composable
-fun App(audio:Audio,store:Store,embed:((String)->Unit)?=null,blur:Boolean=true,tv:Boolean=false,glass:((Lens)->RenderEffect)?=null,desk:Desk?=null,updater:Updater?=null,bar:Dp=0.dp,back:@Composable (Boolean,()->Unit)->Unit={ _,_ -> }) {
+fun App(audio:Audio,store:Store,embed:((String)->Unit)?=null,blur:Boolean=true,tv:Boolean=false,glass:((Lens)->RenderEffect)?=null,desk:Desk?=null,updater:Updater?=null,presence:Presence?=null,bar:Dp=0.dp,back:@Composable (Boolean,()->Unit)->Unit={ _,_ -> }) {
     val player=remember { Player(audio,store).also { english=(it.language.ifEmpty { Locale.current.language })!="pl" } }
     val nav=remember { Nav() }
     LaunchedEffect(player) { while(true) { player.poll(); delay(200) } }
@@ -87,7 +87,8 @@ fun App(audio:Audio,store:Store,embed:((String)->Unit)?=null,blur:Boolean=true,t
     val fresh=player.language.isEmpty()
     if(!fresh) back(nav.canGoBack,nav::back)
     if(desk!=null) SideEffect { desk.key={ shortcut(player,nav,it) }; desk.drop=player::add }
-    CompositionLocalProvider(LocalUpdates provides updates,LocalBar provides bar,LocalBlur provides blur,LocalGlass provides glass) {
+    if(presence!=null) Share(player,presence)
+    CompositionLocalProvider(LocalPresence provides presence,LocalUpdates provides updates,LocalBar provides bar,LocalBlur provides blur,LocalGlass provides glass) {
         Crossfade(fresh,animationSpec=tween(500)) { hello -> if(hello) Welcome(player,tv=tv,back=back,done=player::speak) else if(tv) TvShell(player,nav) else Shell(player,nav,embed) }
     }
 }

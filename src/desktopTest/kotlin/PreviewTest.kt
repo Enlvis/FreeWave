@@ -60,7 +60,7 @@ class PreviewTest {
             override suspend fun text(url:String)="""{"build":2,"version":"0.3 beta","files":{"windows":{"url":"https://github.com/Enlvis/FreeWave/releases/x"}}}"""
             override suspend fun bytes(url:String)=ByteArray(0)
         }).also { kotlinx.coroutines.runBlocking { it.check() } }
-        val scene=ImageComposeScene(size.first,size.second,Density(2f),queue) { CompositionLocalProvider(LocalGlass provides if(glass) ::skiaGlass else null,LocalBlur provides glass,LocalWeb provides FakeWeb,LocalUpdates provides fresh) { if(view!=null) view(player) else if(tv) TvShell(player,nav) else if(size==2480 to 1580) CompositionLocalProvider(LocalBar provides barHeight) {
+        val scene=ImageComposeScene(size.first,size.second,Density(2f),queue) { CompositionLocalProvider(LocalGlass provides if(glass) ::skiaGlass else null,LocalBlur provides glass,LocalWeb provides FakeWeb,LocalUpdates provides fresh,LocalPresence provides if(size==2480 to 1580) object:Presence { override fun show(song:Track?,time:Double,total:Double) {} } else null) { if(view!=null) view(player) else if(tv) TvShell(player,nav) else if(size==2480 to 1580) CompositionLocalProvider(LocalBar provides barHeight) {
             Box { Shell(player,nav); Box(Modifier.align(Alignment.TopEnd)) { Controls(false,{},{},{}) } }
         } else Shell(player,nav) } }
         try {

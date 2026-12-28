@@ -64,6 +64,7 @@ po wypchnięciu taga zaczynającego się od v.
 - **Linux:** `.deb` na Ubuntu i Debiana oraz `.tar.gz` na inne dystrybucje. Dźwięk potrzebuje bibliotek FFmpeg (libavcodec).
 - Muzykę dodasz też, upuszczając pliki lub cały folder na okno. Czyta MP3, M4A, WAV i AIFF.
 - Okno ma własny pasek. Podwójne kliknięcie je powiększa, a przeciągnięcie do krawędzi ekranu ustawia na całym ekranie lub połowie.
+- Discord pokazuje w Twoim statusie grany utwór z okładką. Wyłączysz to w Ustawieniach.
 - Skróty: spacja odtwarza i zatrzymuje, Ctrl i strzałki zmieniają utwór, Ctrl+F szuka, a Esc cofa. Na Macu zamiast Ctrl jest Cmd.
 - Linki YouTube i SoundCloud otwierają się w przeglądarce. Rzucania na telewizor na komputerze nie ma.
 

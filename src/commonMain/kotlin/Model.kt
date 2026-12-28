@@ -79,6 +79,8 @@ class Player(val audio:Audio,private val store:Store=NoStore) {
     var lyrics by mutableStateOf(emptyMap<String,String>()); private set
     var host by mutableStateOf(""); private set
     var jamendo by mutableStateOf(""); private set
+    /** Czy pokazywać utwór w statusie Discorda. */
+    var sharing by mutableStateOf(true); private set
     /** "pl" albo "en". Pusty oznacza pierwsze uruchomienie, więc aplikacja pokazuje powitanie. */
     var language by mutableStateOf(""); private set
     /** Utwory z sieci, które były słuchane, ale nie trafiły do biblioteki. */
@@ -220,6 +222,7 @@ class Player(val audio:Audio,private val store:Store=NoStore) {
     private fun keep(song:Track) { if(!owns(song)) { songs=songs+song; guests=guests.filter { it.url!=song.url } } }
     fun key(value:String) { jamendo=value.trim(); save() }
     fun server(value:String) { host=value; save() }
+    fun share(value:Boolean) { sharing=value; save() }
     fun speak(value:String) { language=value; english=value=="en"; save() }
 
     fun create(name:String):Boolean {
@@ -255,6 +258,7 @@ class Player(val audio:Audio,private val store:Store=NoStore) {
         put("host",host)
         put("jamendo",jamendo)
         put("language",language)
+        put("sharing",sharing)
     }.toString())
 
     private fun restore() {
@@ -274,6 +278,7 @@ class Player(val audio:Audio,private val store:Store=NoStore) {
         lyrics=(root["lyrics"] as? JsonObject).orEmpty().mapNotNull { (url,text) -> (text as? JsonPrimitive)?.contentOrNull?.let { url to it } }.toMap()
         host=(root["host"] as? JsonPrimitive)?.contentOrNull.orEmpty()
         jamendo=(root["jamendo"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+        sharing=(root["sharing"] as? JsonPrimitive)?.contentOrNull!="false"
         language=(root["language"] as? JsonPrimitive)?.contentOrNull.orEmpty()
         // Ostatni utwór wraca do miniodtwarzacza, ale nie gra bez kliknięcia.
         resolve(recent.take(1)).firstOrNull()?.let { last ->

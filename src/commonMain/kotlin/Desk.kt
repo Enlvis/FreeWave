@@ -34,6 +34,26 @@ internal fun shortcut(player:Player,nav:Nav,press:KeyEvent):Boolean {
     return true
 }
 
+/** Pokazuje znajomym, czego słuchasz. Na razie robi to Discord na komputerze. */
+interface Presence {
+    /** Brak utworu czyści status. */
+    fun show(song:Track?,time:Double,total:Double)
+    fun close() {}
+}
+internal val LocalPresence=staticCompositionLocalOf<Presence?> { null }
+
+/** Wysyła zmianę utworu, pauzę i przewinięcie, a zwykły upływ czasu liczy już sam Discord. */
+@Composable
+internal fun Share(player:Player,presence:Presence) {
+    val song=player.current?.takeIf { player.sharing && player.playing }
+    // Początek utworu na osi czasu. Zmienia się tylko przy przewijaniu, a zaokrąglenie gubi drgania zegara.
+    var origin by remember { mutableStateOf(0L) }
+    val clock=remember { kotlin.time.TimeSource.Monotonic.markNow() }
+    val now=clock.elapsedNow().inWholeMilliseconds-(player.time*1000).toLong()
+    if(abs(now-origin)>2500) SideEffect { origin=now }
+    LaunchedEffect(song?.url,player.total>0,origin) { presence.show(song,player.time,player.total) }
+}
+
 internal val LocalWriting=staticCompositionLocalOf { mutableStateOf(false) }
 
 /** Oznacza pole tekstowe, żeby skróty nie zabierały mu klawiszy. */

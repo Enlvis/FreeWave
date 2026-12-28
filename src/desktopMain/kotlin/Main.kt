@@ -172,7 +172,8 @@ fun main(args:Array<String>) {
     val fit=DpSize(minOf(1240,area.width-32).dp,minOf(820,area.height-32).dp)
     application {
         val state=rememberWindowState(size=if(tv) DpSize(960.dp,580.dp) else fit,position=WindowPosition(Alignment.Center))
-        val close={ Platform.exit(); exitApplication() }
+        val discord=remember { Discord() }
+        val close={ discord.close(); Platform.exit(); exitApplication() }
         // Mac zostawia swoje trzy kropki na tle aplikacji, a Windows i Linux dostają pasek z WindowBar.kt.
         val own=!tv && !mac
         Window(close,state,title="FreeWave",icon=BitmapPainter(icon),undecorated=own,onPreviewKeyEvent={ if(tv) false else desk.key(it) }) {
@@ -185,7 +186,7 @@ fun main(args:Array<String>) {
                 }
             } }
             Box(Modifier.dragAndDropTarget({ it.dragData() is DragData.FilesList },target)) {
-                App(audio,store,tv=tv,glass=::skiaGlass,desk=desk,updater=remember { DesktopUpdater(close) },bar=if(tv) 0.dp else barHeight)
+                App(audio,store,tv=tv,glass=::skiaGlass,desk=desk,updater=remember { DesktopUpdater(close) },presence=discord,bar=if(tv) 0.dp else barHeight)
                 if(own) WindowBar(state,close)
             }
         }

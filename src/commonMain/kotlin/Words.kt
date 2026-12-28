@@ -189,6 +189,7 @@ internal val words=mapOf(
     "Maksymalizuj" to "Maximize",
     "Przywróć" to "Restore",
     "Zamknij" to "Close",
+    "Pobierz FreeWave" to "Get FreeWave",
     "Źródła muzyki" to "Music sources",
     "Podłączone" to "Connected",
     "Wyłączone" to "Off",

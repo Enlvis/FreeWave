@@ -1,4 +1,5 @@
 import androidx.compose.animation.*
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -11,6 +12,7 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
@@ -51,6 +53,10 @@ internal fun Settings(player:Player,session:SoundCloudSession,open:(Kind)->Unit)
         }
         Text(t("Audius i Internet Archive grają od razu, bez konta i klucza."),Modifier.padding(start=16.dp,top=9.dp,end=16.dp),color=Tone.muted,fontSize=13.sp,lineHeight=18.sp)
         Group(t("Aplikacja")) {
+            if(LocalPresence.current!=null) {
+                Line(Glyph.lyrics,Color(0xFF5865F2),"Discord",false,action={ player.share(!player.sharing) }) { Toggle(player.sharing) }
+                Split()
+            }
             LocalUpdates.current?.let { updates ->
                 val scope=rememberCoroutineScope()
                 var asked by remember { mutableStateOf(false) }
@@ -97,6 +103,15 @@ private fun Line(icon:ImageVector,color:Color,title:String,arrow:Boolean,value:S
         if(value.isNotEmpty()) Text(value,color=Tone.muted,fontSize=15.sp,maxLines=1)
         end()
         if(arrow) Icon(Glyph.next,null,Modifier.padding(start=4.dp).size(20.dp).rotate(turn),tint=Tone.muted)
+    }
+}
+
+@Composable
+private fun Toggle(on:Boolean) {
+    val at by animateDpAsState(if(on) 22.dp else 2.dp)
+    val fill by animateColorAsState(if(on) Tone.accent else Color.White.copy(.18f))
+    Box(Modifier.size(50.dp,30.dp).semantics { toggleableState=if(on) ToggleableState.On else ToggleableState.Off }.clip(CircleShape).background(fill),contentAlignment=Alignment.CenterStart) {
+        Box(Modifier.offset(x=at).size(26.dp).shadow(3.dp,CircleShape).background(Color.White,CircleShape))
     }
 }
 
