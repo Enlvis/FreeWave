@@ -107,6 +107,7 @@ class PreviewTest {
         shot("nowa-2-pc",size=window,update=true) { _,n,_ -> n.tab=Tab.Library }
         shot("nowa-3-tv",tv=true,update=true)
         shot("pc-1-start",size=window)
+        shot("pc-5-mac",size=window,view={ CompositionLocalProvider(LocalBar provides barHeight,LocalLights provides true) { Shell(it,Nav()) } })
         shot("pc-2-odtwarzacz",size=window) { p,n,_ -> n.player=true; p.write(library[6],song) }
         shot("pc-3-utwory",size=window) { _,n,_ -> n.tab=Tab.Library; n.open(Kind.Songs) }
         shot("pc-4-wyniki",size=window) { _,n,_ -> n.tab=Tab.Search; n.query="night" }

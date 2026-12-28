@@ -186,7 +186,7 @@ fun main(args:Array<String>) {
                 }
             } }
             Box(Modifier.dragAndDropTarget({ it.dragData() is DragData.FilesList },target)) {
-                App(audio,store,tv=tv,glass=::skiaGlass,desk=desk,updater=remember { DesktopUpdater(close) },presence=discord,bar=if(tv) 0.dp else barHeight)
+                App(audio,store,tv=tv,glass=::skiaGlass,desk=desk,updater=remember { DesktopUpdater(close) },presence=discord,bar=if(tv) 0.dp else barHeight,lights=mac && !tv)
                 if(own) WindowBar(state,close)
             }
         }
