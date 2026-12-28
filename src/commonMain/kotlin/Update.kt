@@ -47,10 +47,17 @@ internal class Updates(private val updater:Updater,private val web:Web) {
     var ready by mutableStateOf(false); private set
     var failed by mutableStateOf(false); private set
     var hidden by mutableStateOf(false)
+    var busy by mutableStateOf(false); private set
+    /** GitHub odpowiedział, więc brak nowej wersji jest pewny. */
+    var reached by mutableStateOf(false); private set
 
     suspend fun check() {
-        if(updater.build<=0 || release!=null) return
-        release=try { parseRelease(web.text(home+"latest/download/latest.json"),updater.kind,updater.build) } catch(e:CancellationException) { throw e } catch(_:Exception) { null }
+        if(updater.build<=0) { reached=true; return }
+        if(release!=null || busy) return
+        busy=true
+        try { release=parseRelease(web.text(home+"latest/download/latest.json"),updater.kind,updater.build); reached=true }
+        catch(e:CancellationException) { throw e } catch(_:Exception) { reached=false }
+        finally { busy=false }
         if(release!=null && updater.quiet) prepare()
     }
     private suspend fun prepare() {

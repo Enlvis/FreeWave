@@ -171,7 +171,27 @@ jobs:
 
   attach:
     if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
-    needs: [android, ios, desktop]
+    needs: [android, desktop]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - name: Update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGNED: ${{ secrets.ANDROID_KEYSTORE != '' && 'tak' || 'nie' }}
+        run: |
+          python3 desktop/latest.py out "$VERSION" "$GITHUB_RUN_NUMBER" "$SIGNED"
+          gh release upload "v$VERSION" out/* --clobber
+          gh release edit "v$VERSION" --notes-file RELEASE.md
+
+  # Na Maca do builda iPhone'a czeka się najdłużej, więc IPA dochodzi osobno.
+  attach-ios:
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.ios.result == 'success' }}
+    needs: [ios, attach]
     runs-on: ubuntu-latest
     permissions:
       contents: write

@@ -31,7 +31,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 internal enum class Tab(val label:String,val icon:ImageVector) { Home("Start",Glyph.home),Search("Przeglądaj",Glyph.browse),Library("Biblioteka",Glyph.library) }
-internal enum class Kind { Root,Songs,Liked,Artists,Albums,Playlists,Artist,Album,List,Account,Privacy,Terms,Genre,Archive }
+internal enum class Kind { Root,Songs,Liked,Artists,Albums,Playlists,Artist,Album,List,Settings,Privacy,Terms,Genre,Archive }
 internal data class Page(val kind:Kind,val key:String="")
 
 /** Gdzie jest użytkownik: zakładka, otwarte strony, odtwarzacz i menu utworu. */
@@ -146,7 +146,8 @@ internal fun Shell(player:Player,nav:Nav,embed:((String)->Unit)?=null) = FreeWav
                     }
                 }
             } else BottomBar(player,nav,Modifier.align(Alignment.BottomCenter))
-            LocalUpdates.current?.let { updates ->
+            // W Ustawieniach aktualizacja ma własny wiersz.
+            LocalUpdates.current?.takeIf { nav.page.kind!=Kind.Settings }?.let { updates ->
                 val scope=rememberCoroutineScope()
                 UpdatePill(updates,Modifier.align(Alignment.TopCenter).padding(start=rail).windowInsetsPadding(safeArea).padding(horizontal=16.dp,vertical=10.dp)) { scope.launch { updates.go() } }
             }

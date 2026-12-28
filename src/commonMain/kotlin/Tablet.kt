@@ -23,7 +23,7 @@ internal val LocalColumns=staticCompositionLocalOf { 2 }
 internal val railWidth=262.dp
 internal val wide:Boolean @Composable get()=LocalRail.current>0.dp
 
-/** Szklany panel z całą nawigacją: zakładki, biblioteka, playlisty i konto. */
+/** Szklany panel z całą nawigacją: zakładki, biblioteka, playlisty i ustawienia. */
 @Composable
 internal fun Sidebar(player:Player,nav:Nav,modifier:Modifier) {
     val shape=RoundedCornerShape(30.dp)
@@ -45,7 +45,7 @@ internal fun Sidebar(player:Player,nav:Nav,modifier:Modifier) {
                 Entry(null,list.name,page.kind==Kind.List && page.key==list.name,{ PlaylistCover(player,list,it) }) { nav.choose(Tab.Library); nav.open(Kind.List,list.name) }
             }
         }
-        Entry(Glyph.user,t("Konto"),nav.page.kind in listOf(Kind.Account,Kind.Privacy,Kind.Terms)) { nav.open(Kind.Account) }
+        Entry(Glyph.gear,t("Ustawienia"),nav.page.kind in listOf(Kind.Settings,Kind.Privacy,Kind.Terms)) { nav.open(Kind.Settings) }
     }
 }
 @Composable

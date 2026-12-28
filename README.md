@@ -9,7 +9,7 @@ i Compose Multiplatform jest w src/commonMain. Kod jest na licencji MIT.
 
 Biblioteka, ulubione, playlisty i kolejka działają na plikach z urządzenia. Tytuły, artystów
 i okładki FreeWave odczytuje z tagów, a gdy ich brakuje, z nazwy "Artysta - Tytuł".
-Aplikacja mówi po polsku i po angielsku. Język wybierasz przy pierwszym uruchomieniu, a później zmieniasz w Koncie.
+Aplikacja mówi po polsku i po angielsku. Język wybierasz przy pierwszym uruchomieniu, a później zmieniasz w Ustawieniach.
 Dane zostają na urządzeniu. Zobacz [politykę prywatności](PRIVACY.md) i [regulamin](TERMS.md).
 
 ## Skąd gra muzyka
@@ -24,7 +24,7 @@ Dane zostają na urządzeniu. Zobacz [politykę prywatności](PRIVACY.md) i [reg
 | SoundCloud (3) | ❌ | ❌ | ✅ |
 | Spotify (4) | ❌ | ❌ | ❌ |
 
-1. Po wklejeniu darmowego Client ID w Koncie. Bezpłatny plan jest dla aplikacji niekomercyjnych.
+1. Po wklejeniu darmowego Client ID w Ustawieniach. Bezpłatny plan jest dla aplikacji niekomercyjnych.
 2. Szuka przez podany serwer Invidious. Gra w oficjalnym odtwarzaczu, a na komputerze w przeglądarce, poza kolejką i czasem z reklamami.
 3. Gra z wklejonego linku, tak samo jak YouTube.
 4. Tylko otwiera wyszukiwarkę Spotify.
@@ -109,12 +109,12 @@ Na tablety z Androidem jest ten sam APK co na telefony, a IPA działa też na iP
 
 ## Usługi zewnętrzne
 
-Konto sprawdza ręcznie podany token w [SoundCloud /me](https://developers.soundcloud.com/docs/api/guide).
+Ustawienia sprawdzają ręcznie podany token w [SoundCloud /me](https://developers.soundcloud.com/docs/api/guide).
 Publiczne API daje aplikacjom tylko 30-sekundowe fragmenty, dlatego utwory SoundCloud grają z linków. Token sesji strony może nie być akceptowany przez publiczne API. Nie ma automatycznego
 odświeżania. Wylogowanie usuwa token z sesji aplikacji, nie unieważnia go na serwerze.
 Nie przesyłaj tokenów w zgłoszeniach ani wiadomościach.
 
-W zakładce Przeglądaj podaj frazę. W ustawieniach konta wpisz adres HTTPS zaufanej instancji
+W zakładce Przeglądaj podaj frazę. W Ustawieniach wpisz adres HTTPS zaufanej instancji
 [Invidious](https://docs.invidious.io/api/) z aktywnym API. Serwer otrzyma wyszukiwaną frazę.
 Publiczne serwery mogą odrzucać żądania. Na Androidzie i iOS wyniki otwierają osadzony odtwarzacz YouTube. Link YouTube wklejony w zakładce Przeglądaj działa bez serwera Invidious. Naciśnij przycisk odtwarzania w widocznym filmie. Podgląd Windows otwiera przeglądarkę.
 [Serwer Invidious](https://github.com/iv-org/invidious) jest na AGPL-3.0.

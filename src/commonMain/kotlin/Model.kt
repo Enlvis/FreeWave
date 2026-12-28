@@ -109,7 +109,7 @@ class Player(val audio:Audio,private val store:Store=NoStore) {
     /** Komunikat pod tytułem, gdy utwór nie chce grać. */
     val problem get()=when {
         !failed -> ""
-        blocked -> t("Podaj klucz Jamendo w Koncie")
+        blocked -> t("Podaj klucz Jamendo w Ustawieniach")
         output.isNotEmpty() && current?.let { sourceOf(it.url) }==null && audio.outputs?.system==false -> t("Na telewizorze zagra tylko muzyka z sieci")
         current?.let { sourceOf(it.url) }!=null -> t("Nie można odtworzyć. Sprawdź internet")
         else -> t("Nie można odtworzyć pliku")

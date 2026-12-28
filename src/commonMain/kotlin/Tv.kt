@@ -85,7 +85,7 @@ internal fun TvShell(player:Player,nav:Nav) = FreeWaveTheme {
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Tone.base.copy(.25f),Tone.base.copy(.78f),Tone.base)))) 
                 AnimatedContent(Triple(nav.tab,nav.page,nav.depth),transitionSpec={ fadeIn(tween(220)) togetherWith fadeOut(tween(140)) }) { (tab,page) ->
                     when {
-                        page.kind==Kind.Account -> TvAbout(player)
+                        page.kind==Kind.Settings -> TvAbout(player)
                         page.kind!=Kind.Root -> TvPage(player,page) { lit=it }
                         tab==Tab.Home -> TvHome(player,nav) { lit=it }
                         tab==Tab.Search -> TvSearch(player,nav) { lit=it }
@@ -104,7 +104,7 @@ private fun BoxScope.TvBar(player:Player,nav:Nav) {
         Spacer(Modifier.weight(1f))
         Row(Modifier.glass(CircleShape,10.dp).padding(4.dp),horizontalArrangement=Arrangement.spacedBy(2.dp)) {
             Tab.entries.forEach { tab -> TvTab(t(tab.label),tab.icon,nav.tab==tab) { nav.choose(tab) } }
-            TvTab("",Glyph.user,nav.page.kind==Kind.Account) { nav.open(Kind.Account) }
+            TvTab("",Glyph.gear,nav.page.kind==Kind.Settings) { nav.open(Kind.Settings) }
         }
         Spacer(Modifier.weight(1f))
         val song=player.current

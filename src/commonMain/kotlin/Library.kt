@@ -98,7 +98,7 @@ internal fun Pill(label:String,icon:ImageVector?,strong:Boolean,modifier:Modifie
 internal fun LibraryScreen(player:Player,nav:Nav) {
     val columns=LocalColumns.current
     val wide=wide
-    Screen(t("Biblioteka"),actions={ GlassTap(Glyph.plus,t("Dodaj muzykę")) { player.audio.pick(player::add) }; if(!wide) GlassTap(Glyph.user,t("Konto")) { nav.open(Kind.Account) } }) {
+    Screen(t("Biblioteka"),actions={ GlassTap(Glyph.plus,t("Dodaj muzykę")) { player.audio.pick(player::add) }; if(!wide) GlassTap(Glyph.gear,t("Ustawienia")) { nav.open(Kind.Settings) } }) {
         // Na tablecie te same skróty stoją już w panelu bocznym.
         if(!wide) item {
             Column {
@@ -210,7 +210,7 @@ internal fun LibraryPage(player:Player,nav:Nav,page:Page,session:SoundCloudSessi
         Kind.Album -> Collection(player,nav,page.key,player.songs.filter { it.album==page.key },null)
         Kind.List -> Collection(player,nav,page.key,player.resolve(player.playlists.firstOrNull { it.name==page.key }?.urls.orEmpty()),page.key)
         Kind.Playlists -> Playlists(player,nav)
-        Kind.Account -> Screen(t("Konto"),nav::back) { item { SoundCloudAccount(session,player.host,player::server,player.jamendo,player::key,player::speak) { nav.open(it) } } }
+        Kind.Settings -> Screen(t("Ustawienia"),nav::back) { item { Settings(player,session) { nav.open(it) } } }
         Kind.Genre -> GenrePage(player,nav,page.key)
         Kind.Archive -> ArchivePage(player,nav,page.key)
         Kind.Privacy -> Reading(t("Polityka prywatności"),PrivacyText,nav::back)

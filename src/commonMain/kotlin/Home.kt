@@ -72,8 +72,8 @@ internal fun HomeScreen(player:Player,nav:Nav) {
                 Icon(Glyph.search,null,Modifier.size(17.dp),tint=Color.White)
                 Text(t("Szukaj"),Modifier.padding(start=8.dp),fontSize=16.sp,fontWeight=FontWeight.Medium,color=Color.White)
             }
-            Box(Modifier.align(Alignment.CenterEnd).size(44.dp).press(action={ nav.open(Kind.Account) }).glass(CircleShape,6.dp,Tone.clear),contentAlignment=Alignment.Center) {
-                Icon(Glyph.user,t("Konto"),Modifier.size(22.dp),tint=Color.White)
+            Box(Modifier.align(Alignment.CenterEnd).size(44.dp).press(action={ nav.open(Kind.Settings) }).glass(CircleShape,6.dp,Tone.clear),contentAlignment=Alignment.Center) {
+                Icon(Glyph.gear,t("Ustawienia"),Modifier.size(22.dp),tint=Color.White)
             }
         }
     }

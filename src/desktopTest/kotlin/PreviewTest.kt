@@ -98,9 +98,11 @@ class PreviewTest {
         shot("start-5-tablet",full=false,size=tall,view={ Welcome(it,1) { } })
         shot("start-6-tv",full=false,size=1920 to 1080,view={ Welcome(it,1,true) { } })
         shot("en-1-start") { _,_,_ -> english=true }
-        shot("en-2-konto") { _,n,_ -> english=true; n.open(Kind.Account) }
+        shot("en-2-konto") { _,n,_ -> english=true; n.open(Kind.Settings) }
         shot("en-3-pc",size=window) { _,n,_ -> english=true; n.tab=Tab.Search; n.query="night" }
         shot("en-4-tv",tv=true) { _,n,_ -> english=true; n.tab=Tab.Library }
+        shot("ust-1-telefon",update=true) { _,n,_ -> n.open(Kind.Settings) }
+        shot("ust-2-pc",size=window,update=true) { _,n,_ -> n.open(Kind.Settings) }
         shot("nowa-1-telefon",update=true)
         shot("nowa-2-pc",size=window,update=true) { _,n,_ -> n.tab=Tab.Library }
         shot("nowa-3-tv",tv=true,update=true)
@@ -115,15 +117,15 @@ class PreviewTest {
         shot("tv-5-biblioteka",tv=true) { _,n,_ -> n.tab=Tab.Library }
         shot("tv-6-playlista",tv=true) { _,n,_ -> n.tab=Tab.Library; n.open(Kind.List,"Na wieczór") }
         shot("tv-7-nowy",full=false,tv=true)
-        shot("tv-8-o-aplikacji",tv=true) { _,n,_ -> n.open(Kind.Account) }
+        shot("tv-8-o-aplikacji",tv=true) { _,n,_ -> n.open(Kind.Settings) }
         shot("30-telewizory",outputs=true) { _,n,_ -> n.player=true; n.casting=true }
         shot("25-gatunek") { _,n,_ -> n.tab=Tab.Search; n.open(Kind.Genre,"Jazz") }
         shot("26-archive") { _,n,_ -> n.tab=Tab.Search; n.open(Kind.Archive,"rainbow") }
-        shot("27-konto-serwisy") { _,n,_ -> n.open(Kind.Account) }
+        shot("27-konto-serwisy") { _,n,_ -> n.open(Kind.Settings) }
         shot("28-brak-sieci") { _,n,_ -> n.tab=Tab.Search; n.open(Kind.Genre,"Rock") }
         shot("29-menu-sieci") { _,n,_ -> n.menu=Menu(parseAudius(AudiusSample).first()) }
         shot("10-youtube") { _,n,_ -> n.tab=Tab.Search; n.query="https://youtu.be/abcdEFG-123" }
-        shot("11-konto") { _,n,_ -> n.open(Kind.Account) }
+        shot("11-konto") { _,n,_ -> n.open(Kind.Settings) }
         shot("12-odtwarzacz") { p,n,_ -> n.player=true; p.write(library[6],"[01:10.00] Teraz śpiewamy ten wers\n[01:20.00] A ten dopiero nadejdzie") }
         shot("13-pauza") { p,n,a -> n.player=true; a.playing=false; p.poll() }
         shot("14-tekst") { p,n,_ -> n.player=true; n.view=View.Lyrics; p.write(library[6],"[00:50.00] Pierwszy wers piosenki\n[01:02.00] Drugi wers jest trochę dłuższy od pierwszego\n[01:12.50] Teraz śpiewamy ten\n[01:20.00] A ten dopiero nadejdzie\n[01:31.00] I jeszcze jeden na koniec") }

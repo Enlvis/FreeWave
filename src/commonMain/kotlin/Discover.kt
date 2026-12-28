@@ -58,7 +58,7 @@ private suspend fun findVideos(host:String,query:String):Pair<List<Video>,String
         if(response.status.value!=200) error("HTTP")
         parseVideos(response.bodyAsText()).let { it to if(it.isEmpty()) t("Brak wyników w YouTube.") else "" }
     } catch(e:CancellationException) { throw e }
-    catch(_:Exception) { emptyList<Video>() to t("Serwer Invidious nie odpowiedział. Sprawdź adres w ustawieniach konta.") }
+    catch(_:Exception) { emptyList<Video>() to t("Serwer Invidious nie odpowiedział. Sprawdź adres w Ustawieniach.") }
     finally { client.close() }
 }
 
@@ -78,7 +78,7 @@ internal fun SearchScreen(player:Player,nav:Nav,embed:((String)->Unit)?) {
     var asked by remember { mutableStateOf("") }
     LaunchedEffect(query) { if(query.length<2 || video!=null || sound!=null) asked="" else { delay(450); asked=query } }
 
-    Screen(t("Przeglądaj"),actions={ if(!wide) GlassTap(Glyph.user,t("Konto")) { nav.open(Kind.Account) } }) {
+    Screen(t("Przeglądaj"),actions={ if(!wide) GlassTap(Glyph.gear,t("Ustawienia")) { nav.open(Kind.Settings) } }) {
         item(key="search") { SearchField(nav,Modifier.widthIn(max=660.dp).fillMaxWidth().padding(horizontal=20.dp)) }
         if(query.isEmpty()) {
             item { Heading(t("Gatunki")) }
@@ -123,7 +123,7 @@ internal fun SearchScreen(player:Player,nav:Nav,embed:((String)->Unit)?) {
         }
         if(shows("Jamendo")) item(key="jamendo") {
             if(validKey(player.jamendo)) Songs(player,nav,Source.Jamendo,asked,single) { catalog.jamendo(asked,player.jamendo) }
-            else if(single) Column { Spacer(Modifier.height(16.dp)); LinkRow(Glyph.link,t("Podłącz Jamendo"),t("Wklej darmowy klucz w ustawieniach konta")) { nav.open(Kind.Account) } }
+            else if(single) Column { Spacer(Modifier.height(16.dp)); LinkRow(Glyph.link,t("Podłącz Jamendo"),t("Wklej darmowy klucz w Ustawieniach")) { nav.open(Kind.Settings) } }
         }
         if(shows("Internet Archive")) item(key="archive") { Albums(player,nav,asked,single) { catalog.archive(asked) } }
         if(shows("YouTube")) item(key="youtube") { Videos(player,nav,asked,::watch) { open("https://www.youtube.com/results?search_query=${query.encodeURLParameter()}") } }
