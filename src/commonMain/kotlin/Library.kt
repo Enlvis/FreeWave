@@ -210,7 +210,7 @@ internal fun LibraryPage(player:Player,nav:Nav,page:Page,session:SoundCloudSessi
         Kind.Album -> Collection(player,nav,page.key,player.songs.filter { it.album==page.key },null)
         Kind.List -> Collection(player,nav,page.key,player.resolve(player.playlists.firstOrNull { it.name==page.key }?.urls.orEmpty()),page.key)
         Kind.Playlists -> Playlists(player,nav)
-        Kind.Settings -> Screen(t("Ustawienia"),nav::back) { item { Settings(player,session) { nav.open(it) } } }
+        Kind.Settings -> Screen(t("Ustawienia"),nav::back) { item { Settings(player,session,{ nav.asking=true }) { nav.open(it) } } }
         Kind.Genre -> GenrePage(player,nav,page.key)
         Kind.Archive -> ArchivePage(player,nav,page.key)
         Kind.Privacy -> Reading(t("Polityka prywatności"),PrivacyText,nav::back)

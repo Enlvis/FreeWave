@@ -58,7 +58,7 @@ internal fun FreeWaveTheme(content:@Composable ()->Unit) {
 
 /** Ikony rysowane na siatce 24x24. */
 internal object Glyph {
-    private fun make(name:String,line:String="",fill:String="",width:Float=1.9f)=
+    internal fun make(name:String,line:String="",fill:String="",width:Float=1.9f)=
         ImageVector.Builder(name,24.dp,24.dp,24f,24f).apply {
             if(fill.isNotEmpty()) addPath(addPathNodes(fill),fill=SolidColor(Color.White))
             if(line.isNotEmpty()) addPath(addPathNodes(line),stroke=SolidColor(Color.White),strokeLineWidth=width,

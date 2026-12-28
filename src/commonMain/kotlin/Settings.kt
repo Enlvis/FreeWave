@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.*
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun Settings(player:Player,session:SoundCloudSession,open:(Kind)->Unit) {
+internal fun Settings(player:Player,session:SoundCloudSession,genres:()->Unit,open:(Kind)->Unit) {
     var shown by remember { mutableStateOf("") }
     fun flip(name:String) { shown=if(shown==name) "" else name }
     val links=LocalUriHandler.current
@@ -56,6 +56,8 @@ internal fun Settings(player:Player,session:SoundCloudSession,open:(Kind)->Unit)
             Line(Glyph.playNext,Tone.accent,t("Graj dalej podobne"),false,action={ player.flow(!player.flowing) }) { Toggle(player.flowing) }
             Split()
             var sure by remember { mutableStateOf(false) }
+            Line(Glyph.note,Color(0xFF7B4DFF),t("Ulubione gatunki"),true,action=genres)
+            Split()
             Line(Glyph.trash,Color(0xFF5B6B8C),t("Zacznij od nowa"),false,when { sure -> t("Na pewno?"); player.taste.events==0 -> t("Jeszcze się uczę"); else -> "" },{ if(sure) player.forget(); sure=!sure && player.taste.events>0 })
         }
         Text(t("FreeWave uczy się z tego, co kończysz, pomijasz i lubisz. Wszystko zostaje na tym urządzeniu."),Modifier.padding(start=16.dp,top=9.dp,end=16.dp),color=Tone.muted,fontSize=13.sp,lineHeight=18.sp)

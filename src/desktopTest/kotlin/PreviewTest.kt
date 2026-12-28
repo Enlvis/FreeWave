@@ -15,7 +15,7 @@ import kotlinx.coroutines.Runnable
 import kotlin.test.*
 
 /** Zastępuje główny wątek: zadania czekają w kolejce i wykonują się między klatkami. */
-private class FrameQueue:CoroutineDispatcher() {
+internal class FrameQueue:CoroutineDispatcher() {
     private val jobs=ConcurrentLinkedQueue<Runnable>()
     override fun dispatch(context:CoroutineContext,block:Runnable) { jobs.add(block) }
     fun drain() { while(true) (jobs.poll() ?: return).run() }
@@ -97,6 +97,12 @@ class PreviewTest {
         shot("start-4-pc-jezyk",full=false,size=window,view={ Welcome(it,1) { } })
         shot("start-5-tablet",full=false,size=tall,view={ Welcome(it,1) { } })
         shot("start-6-tv",full=false,size=1920 to 1080,view={ Welcome(it,1,true) { } })
+        val asked:(Player,Nav,FakeAudio)->Unit={ p,_,_ -> p.prefer(setOf("Rock","Electronic","Lo-Fi","Jazz"),moods.map { it.audius }) }
+        shot("gust-1-telefon",full=false,view={ Welcome(it,2) { } },setup=asked)
+        shot("gust-2-pc",full=false,size=window,view={ Welcome(it,2) { } },setup=asked)
+        shot("gust-3-tablet",full=false,size=tall,view={ Welcome(it,2) { } },setup=asked)
+        shot("gust-4-tv",full=false,size=1920 to 1080,view={ Welcome(it,2,true) { } },setup=asked)
+        shot("gust-5-maly",full=false,size=720 to 1280,view={ Welcome(it,2) { } })
         shot("en-1-start") { _,_,_ -> english=true }
         shot("en-2-konto") { _,n,_ -> english=true; n.open(Kind.Settings) }
         shot("en-3-pc",size=window) { _,n,_ -> english=true; n.tab=Tab.Search; n.query="night" }

@@ -28,6 +28,18 @@ internal class Taste(private var marks:Map<String,Mark> = emptyMap(),private var
     fun since(url:String,now:Long)=heard[url]?.let { now-it }
     fun skippedLately(url:String,now:Long)=skipped[url]?.let { now-it<14*day }==true
 
+    /** Gatunki wskazane przez słuchacza. Wskazany dostaje mocny start, a odznaczony jest zapominany. */
+    fun choose(liked:Set<String>,asked:List<String>,now:Long):Taste {
+        val next=marks.toMutableMap()
+        for(genre in asked) {
+            val key="g:$genre"
+            if(genre in liked) next[key]=Mark(weight(key,now).coerceAtLeast(4.0),now) else if(likes(genre,now)) next.remove(key)
+        }
+        // Sam wybór wystarcza, żeby od razu polecać.
+        return Taste(next,heard,skipped,if(liked.isEmpty()) events else events.coerceAtLeast(3))
+    }
+    fun likes(genre:String,now:Long)=weight("g:$genre",now)>=1.5
+
     /** Dopisuje sygnał. Dodatni znaczy, że się podobało. */
     fun learn(song:Track,signal:Double,now:Long,played:Boolean=false):Taste {
         val next=marks.toMutableMap()

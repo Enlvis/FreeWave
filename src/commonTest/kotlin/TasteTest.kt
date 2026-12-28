@@ -32,6 +32,14 @@ class TasteTest {
         val owned=rock.take(5).map { it.url }.toSet()
         assertTrue(suggest(rock,taste,0,8,owned=owned).none { it.url in owned })
     }
+    @Test fun chosenGenresWorkFromTheStart() {
+        val asked=listOf("Rock","Techno")
+        val taste=Taste().choose(setOf("Techno"),asked,0)
+        assertTrue(taste.known)
+        assertTrue(suggest(rock+techno,taste,0,10).count { "Techno" in it.tags }>=6)
+        assertFalse(Taste().choose(emptySet(),asked,0).known)
+        assertFalse(taste.choose(setOf("Rock"),asked,0).likes("Techno",0))
+    }
     @Test fun oldTasteFades() {
         val taste=Taste().learn(rock[0],4.0,0)
         assertEquals(4.0,taste.weight("g:Rock",0),.001)

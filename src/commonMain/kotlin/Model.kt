@@ -244,6 +244,7 @@ class Player(val audio:Audio,private val store:Store=NoStore,internal val now:()
     fun key(value:String) { jamendo=value.trim(); save() }
     fun server(value:String) { host=value; save() }
     fun flow(value:Boolean) { flowing=value; save() }
+    internal fun prefer(liked:Set<String>,asked:List<String>) { taste=taste.choose(liked,asked,now()); save() }
     fun forget() { taste=Taste(); save() }
     fun share(value:Boolean) { sharing=value; save() }
     fun speak(value:String) { language=value; english=value=="en"; save() }

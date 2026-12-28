@@ -86,8 +86,7 @@ internal fun SearchScreen(player:Player,nav:Nav,embed:((String)->Unit)?) {
                 Row(Modifier.padding(horizontal=20.dp).padding(bottom=14.dp),horizontalArrangement=Arrangement.spacedBy(14.dp)) {
                     pair.forEach { i ->
                         Box(Modifier.weight(1f).aspectRatio(1.6f).press { nav.open(Kind.Genre,genres[i].label) }.clip(RoundedCornerShape(18.dp))) {
-                            Artwork(60+i,Modifier.fillMaxSize())
-                            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent,Color.Black.copy(.7f)))))
+                            GenreArt(genres[i],Modifier.fillMaxSize())
                             Text(t(genres[i].label),Modifier.align(Alignment.BottomStart).padding(13.dp),color=Color.White,fontWeight=FontWeight.Bold,fontSize=16.sp)
                         }
                     }

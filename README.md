@@ -45,9 +45,10 @@ po wypchnięciu taga zaczynającego się od v.
 
 FreeWave liczy polecane na urządzeniu, bez konta i bez wysyłania historii. Kod jest w Taste.kt.
 
-1. **Uczy się:** dosłuchany utwór dodaje punkty jego gatunkowi, nastrojowi, tagom i artyście, serce i playlista dodają więcej, a szybkie pominięcie odejmuje. Po 30 dniach punkty tracą połowę wartości.
-2. **Szuka:** bierze z Audius popularne utwory z ulubionych gatunków, utwory ulubionych artystów oraz nagrania mniej znanych twórców.
-3. **Układa:** ocenia każdy utwór, odejmuje punkty za niedawno słuchane i pominięte, a potem dba o różnorodność: najwyżej dwa utwory jednego artysty i co piąte miejsce na coś nowego.
+1. **Pyta:** przy pierwszym uruchomieniu wybierasz ulubione gatunki, więc polecane działają od razu. Zmienisz je w Ustawieniach.
+2. **Uczy się:** dosłuchany utwór dodaje punkty jego gatunkowi, nastrojowi, tagom i artyście, serce i playlista dodają więcej, a szybkie pominięcie odejmuje. Po 30 dniach punkty tracą połowę wartości.
+3. **Szuka:** bierze z Audius popularne utwory z ulubionych gatunków, utwory ulubionych artystów oraz nagrania mniej znanych twórców.
+4. **Układa:** ocenia każdy utwór, odejmuje punkty za niedawno słuchane i pominięte, a potem dba o różnorodność: najwyżej dwa utwory jednego artysty i co piąte miejsce na coś nowego.
 
 ## Ekrany
 

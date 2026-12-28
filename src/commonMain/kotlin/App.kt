@@ -54,6 +54,8 @@ internal class Nav {
     var dressing by mutableStateOf<String?>(null)
     var compact by mutableStateOf(false)
     var casting by mutableStateOf(false)
+    /** Otwarte pytanie o ulubione gatunki. */
+    var asking by mutableStateOf(false)
     /** Ktoś pisze w polu tekstowym, więc skróty klawiszowe czekają. */
     val writing=mutableStateOf(false)
     /** Wybrana półka Biblioteki na telewizorze. */
@@ -85,11 +87,11 @@ fun App(audio:Audio,store:Store,embed:((String)->Unit)?=null,blur:Boolean=true,t
     val updates=remember(updater) { updater?.let { Updates(it,Internet) } }
     LaunchedEffect(updates) { while(updates!=null) { updates.check(); delay(6*60*60*1000L) } }
     val fresh=player.language.isEmpty()
-    if(!fresh) back(nav.canGoBack,nav::back)
+    if(!fresh && !nav.asking) back(nav.canGoBack,nav::back)
     if(desk!=null) SideEffect { desk.key={ shortcut(player,nav,it) }; desk.drop=player::add }
     if(presence!=null) Share(player,presence)
     CompositionLocalProvider(LocalPresence provides presence,LocalUpdates provides updates,LocalBar provides bar,LocalLights provides lights,LocalBlur provides blur,LocalGlass provides glass) {
-        Crossfade(fresh,animationSpec=tween(500)) { hello -> if(hello) Welcome(player,tv=tv,back=back,done=player::speak) else if(tv) TvShell(player,nav) else Shell(player,nav,embed) }
+        Crossfade(if(fresh) 0 else if(nav.asking) 1 else 2,animationSpec=tween(500)) { part -> if(part==0) Welcome(player,tv=tv,back=back,done=player::speak) else if(part==1) Welcome(player,2,tv,true,back) { nav.asking=false } else if(tv) TvShell(player,nav) else Shell(player,nav,embed) }
     }
 }
 

@@ -86,7 +86,7 @@ internal fun TvShell(player:Player,nav:Nav) = FreeWaveTheme {
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Tone.base.copy(.25f),Tone.base.copy(.78f),Tone.base)))) 
                 AnimatedContent(Triple(nav.tab,nav.page,nav.depth),transitionSpec={ fadeIn(tween(220)) togetherWith fadeOut(tween(140)) }) { (tab,page) ->
                     when {
-                        page.kind==Kind.Settings -> TvAbout(player)
+                        page.kind==Kind.Settings -> TvAbout(player,nav)
                         page.kind!=Kind.Root -> TvPage(player,page) { lit=it }
                         tab==Tab.Home -> TvHome(player,nav) { lit=it }
                         tab==Tab.Search -> TvSearch(player,nav) { lit=it }
@@ -233,8 +233,7 @@ private fun TvSearch(player:Player,nav:Nav,light:(Track)->Unit) {
             Row(Modifier.fillMaxWidth().padding(horizontal=edge).padding(top=18.dp),horizontalArrangement=Arrangement.spacedBy(18.dp)) {
                 row.forEach { i ->
                     Box(Modifier.weight(1f).aspectRatio(1.35f).then(if(i==0) Modifier.focusRequester(start) else Modifier).remote(RoundedCornerShape(18.dp),t(genres[i].label),1.06f) { nav.open(Kind.Genre,genres[i].label) }) {
-                        Artwork(60+i,Modifier.fillMaxSize())
-                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent,Color.Black.copy(.72f)))))
+                        GenreArt(genres[i],Modifier.fillMaxSize())
                         Text(t(genres[i].label),Modifier.align(Alignment.BottomStart).padding(15.dp),fontSize=18.sp,fontWeight=FontWeight.Bold)
                     }
                 }
@@ -362,7 +361,7 @@ private fun TvPage(player:Player,page:Page,light:(Track)->Unit) {
 }
 
 @Composable
-private fun TvAbout(player:Player) {
+private fun TvAbout(player:Player,nav:Nav) {
     val start=rememberStart(Unit)
     val parts=listOf("FreeWave $AppVersion" to t("Audius i Internet Archive grają od razu, bez konta. Własne pliki i klucz Jamendo dodasz wygodniej w wersji na telefon."))+PrivacyText+TermsText
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(start=edge,end=edge,top=92.dp,bottom=40.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -377,6 +376,7 @@ private fun TvAbout(player:Player) {
                 Text(t("Polecane"),fontSize=18.sp,fontWeight=FontWeight.Bold)
                 Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                     TvButton(t("Graj dalej podobne"),if(player.flowing) Glyph.check else null,on=player.flowing) { player.flow(!player.flowing) }
+                    TvButton(t("Ulubione gatunki"),null) { nav.asking=true }
                     var sure by remember { mutableStateOf(false) }
                     TvButton(if(sure) t("Na pewno?") else t("Zacznij od nowa"),null) { if(sure) player.forget(); sure=!sure && player.taste.events>0 }
                 }
