@@ -43,18 +43,18 @@ internal fun Settings(player:Player,session:SoundCloudSession,open:(Kind)->Unit)
                 if(player.jamendo.isNotEmpty()) Note(if(validKey(player.jamendo)) t("Zapisany. Wyniki pojawią się w wyszukiwarce.") else t("Client ID to same litery i cyfry."),!validKey(player.jamendo))
             }
             Split()
-            Fold(Glyph.play,Color(0xFFE5243B),"YouTube",if(validHost(player.host)) t("Wyszukiwanie włączone") else t("Tylko linki"),shown=="youtube",{ flip("youtube") }) {
+            Fold(Brand.youtube.icon,Brand.youtube.color,"YouTube",if(validHost(player.host)) t("Wyszukiwanie włączone") else t("Tylko linki"),shown=="youtube",{ flip("youtube") }) {
                 Note(t("Adres serwera Invidious włącza wyniki w zakładce Przeglądaj. Linki z YouTube działają bez niego."))
                 Entry(player.host,player::server,t("https://adres-serwera"))
                 if(player.host.isNotBlank() && !validHost(player.host)) Note(t("Adres musi zaczynać się od https:// i nie może mieć ścieżki."),true)
             }
             Split()
-            Fold(Glyph.user,Color(0xFFFF8A00),"SoundCloud",session.name ?: t("Tylko linki"),shown=="soundcloud",{ flip("soundcloud") }) { SoundCloudLogin(session) }
+            Fold(Brand.soundCloud.icon,Brand.soundCloud.color,"SoundCloud",session.name ?: t("Tylko linki"),shown=="soundcloud",{ flip("soundcloud") }) { SoundCloudLogin(session) }
         }
         Text(t("Audius i Internet Archive grają od razu, bez konta i klucza."),Modifier.padding(start=16.dp,top=9.dp,end=16.dp),color=Tone.muted,fontSize=13.sp,lineHeight=18.sp)
         Group(t("Aplikacja")) {
             if(LocalPresence.current!=null) {
-                Line(Glyph.lyrics,Color(0xFF5865F2),"Discord",false,action={ player.share(!player.sharing) }) { Toggle(player.sharing) }
+                Line(Brand.discord.icon,Brand.discord.color,"Discord",false,action={ player.share(!player.sharing) }) { Toggle(player.sharing) }
                 Split()
             }
             LocalUpdates.current?.let { updates ->
@@ -75,7 +75,7 @@ internal fun Settings(player:Player,session:SoundCloudSession,open:(Kind)->Unit)
             Split()
             Line(Glyph.document,Color(0xFF5B6B8C),t("Regulamin"),true,"",{ open(Kind.Terms) })
             Split()
-            Line(Glyph.link,Color(0xFF3A3F4B),t("Kod na GitHubie"),true,"",{ runCatching { links.openUri("https://github.com/Enlvis/FreeWave") } })
+            Line(Brand.gitHub.icon,Color(0xFF3A3F4B),t("Kod na GitHubie"),true,"",{ runCatching { links.openUri("https://github.com/Enlvis/FreeWave") } })
         }
         Column(Modifier.fillMaxWidth().padding(top=28.dp),horizontalAlignment=Alignment.CenterHorizontally) {
             Icon(Glyph.logo,null,Modifier.size(54.dp),tint=Tone.accent)

@@ -124,3 +124,6 @@ nie zapewnia praw do muzyki. Uwzględnij [warunki YouTube](https://www.youtube.c
 
 Skrót Spotify otwiera wyszukiwanie w Spotify. FreeWave nie importuje katalogu
 ani strumieni Spotify. Zobacz [Spotify Developer Policy](https://developer.spotify.com/policy).
+
+Loga serwisów pochodzą z zestawu [Simple Icons](https://simpleicons.org) (CC0) i są znakami towarowymi swoich właścicieli.
+FreeWave nie jest z nimi powiązany.

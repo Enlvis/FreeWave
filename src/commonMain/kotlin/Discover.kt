@@ -127,7 +127,7 @@ internal fun SearchScreen(player:Player,nav:Nav,embed:((String)->Unit)?) {
         }
         if(shows("Internet Archive")) item(key="archive") { Albums(player,nav,asked,single) { catalog.archive(asked) } }
         if(shows("YouTube")) item(key="youtube") { Videos(player,nav,asked,::watch) { open("https://www.youtube.com/results?search_query=${query.encodeURLParameter()}") } }
-        if(!single) item(key="spotify") { LinkRow(Glyph.link,t("Szukaj w Spotify"),t("Otwiera Spotify")) { open("https://open.spotify.com/search/${query.encodeURLParameter()}") } }
+        if(!single) item(key="spotify") { LinkRow(Brand.spotify.icon,t("Szukaj w Spotify"),t("Otwiera Spotify")) { open("https://open.spotify.com/search/${query.encodeURLParameter()}") } }
         if(note.isNotEmpty()) item { Text(note,Modifier.padding(horizontal=20.dp,vertical=16.dp),color=Tone.muted) }
     }
 }
@@ -186,14 +186,15 @@ private fun Videos(player:Player,nav:Nav,query:String,watch:(String)->Unit,site:
         Heading(t("YouTube i Spotify"))
         results.forEach { video -> LinkRow(Glyph.play,video.title,null) { watch(video.id) } }
         if(message.isNotEmpty()) Text(message,Modifier.padding(horizontal=20.dp,vertical=10.dp),color=Tone.muted,lineHeight=22.sp)
-        LinkRow(Glyph.link,t("Szukaj w YouTube"),t("Otwiera YouTube. Skopiowany link zagra tutaj"),site)
+        LinkRow(Brand.youtube.icon,t("Szukaj w YouTube"),t("Otwiera YouTube. Skopiowany link zagra tutaj"),site)
     }
 }
 
 @Composable
 private fun LinkRow(icon:ImageVector,title:String,info:String?,action:()->Unit) {
     Row(Modifier.fillMaxWidth().clickable(role=Role.Button,onClick=action).padding(horizontal=20.dp,vertical=9.dp),verticalAlignment=Alignment.CenterVertically) {
-        Box(Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)).background(Tone.raised),contentAlignment=Alignment.Center) { Icon(icon,null,Modifier.size(20.dp),tint=Tone.accentSoft) }
+        val brand=listOf(Brand.spotify,Brand.youtube).firstOrNull { it.icon===icon }
+        Box(Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)).background(brand?.color ?: Tone.raised),contentAlignment=Alignment.Center) { Icon(icon,null,Modifier.size(if(brand!=null) 26.dp else 20.dp),tint=if(brand!=null) Color.White else Tone.accentSoft) }
         Column(Modifier.weight(1f).padding(start=14.dp)) {
             Text(title,maxLines=2,overflow=TextOverflow.Ellipsis,fontSize=16.sp,lineHeight=20.sp)
             if(info!=null) Text(info,color=Tone.muted,fontSize=14.sp,lineHeight=18.sp)
