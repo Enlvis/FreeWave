@@ -1,6 +1,6 @@
 <p align="center"><img src="assets/logo.svg" width="128" alt="Logo FreeWave"></p>
 
-# FreeWave
+<h1 align="center">FreeWave</h1>
 
 Odtwarzacz na Androida i iOS: Twoje pliki oraz muzyka z otwartych serwisów, bez reklam. Wspólny interfejs w Kotlinie
 i Compose Multiplatform jest w src/commonMain. Kod jest na licencji MIT.
