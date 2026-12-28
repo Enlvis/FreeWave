@@ -215,6 +215,7 @@ private fun check(audio:DesktopAudio,report:File) {
             return "${audio.time} s z ${audio.duration} po ${(System.nanoTime()-began)/1000000} ms, ${audio.problem.ifEmpty { "bez błędu" }}$seen"
         }
         val lines=ArrayList<String>()
+        val relay=Relay()
         for(one in all.drop(1).take(2)+listOfNotNull(song)) {
             val url=streamUrl(one.url,"")!!
             lines+=runCatching {
@@ -227,7 +228,12 @@ private fun check(audio:DesktopAudio,report:File) {
                 val copy=File.createTempFile("freewave",".mp3").apply { writeBytes(head) }
                 "sieć: $size B, $kind, 3 MB w $took ms | plik mp3: "+listen(copy.toURI().toASCIIString(),15)
             }.getOrElse { "$it" }
-            lines+="strumień: "+listen(url,35)
+            lines+="pośrednik: "+listen(relay.link(url),25)
+            lines+="adres końcowy: "+runCatching {
+                val link=URI(url).toURL().openConnection() as java.net.HttpURLConnection
+                link.inputStream.use { }
+                listen(link.url.toString(),12)
+            }.getOrElse { "$it" }
         }
         val online=lines.joinToString("\n")
         // Cichy plik WAV odróżnia brak karty dźwiękowej od kłopotu z siecią albo z MP3.

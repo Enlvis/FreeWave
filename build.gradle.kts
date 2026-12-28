@@ -53,7 +53,7 @@ compose.desktop {
             packageVersion = "0.2.0"
             description = "Odtwarzacz muzyki FreeWave"
             vendor = "FreeWave"
-            modules("java.logging", "java.management", "java.xml", "jdk.crypto.ec", "jdk.jfr", "jdk.unsupported")
+            modules("java.logging", "java.management", "java.xml", "jdk.crypto.ec", "jdk.httpserver", "jdk.jfr", "jdk.unsupported")
             // Instalatory na Windows i Maca powstają z folderu aplikacji w desktop/installer.
             windows { iconFile.set(file("desktop/icon.ico")) }
             linux {
