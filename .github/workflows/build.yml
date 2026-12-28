@@ -1,7 +1,7 @@
 name: Build
 on:
   push:
-    branches: [main, redesign]
+    branches: [main]
     tags: ["v*"]
   workflow_dispatch:
 permissions:
