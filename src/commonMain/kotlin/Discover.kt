@@ -135,7 +135,8 @@ internal fun SearchScreen(player:Player,nav:Nav,embed:((String)->Unit)?) {
 /** Wybór serwisu nad wynikami. */
 @Composable
 private fun Filters(nav:Nav) {
-    LazyRow(Modifier.padding(top=16.dp),contentPadding=PaddingValues(horizontal=20.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+    val row=rememberLazyListState()
+    LazyRow(Modifier.padding(top=16.dp).grab(row),row,contentPadding=PaddingValues(horizontal=20.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         items(listOf("Wszystko","Biblioteka","Audius","Internet Archive","Jamendo","YouTube")) { name ->
             val value=if(name=="Wszystko") "" else name
             val on=nav.filter==value

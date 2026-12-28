@@ -47,7 +47,7 @@ internal fun HomeScreen(player:Player,nav:Nav) {
             val picks=picks(player,nav)
             if(picks.isNotEmpty()) {
                 beside(rail) { Heading("Wybrane dla Ciebie") }
-                beside(rail) { LazyRow(contentPadding=PaddingValues(horizontal=20.dp),horizontalArrangement=Arrangement.spacedBy(14.dp)) { items(picks) { PickCard(it) } } }
+                beside(rail) { val row=rememberLazyListState(); LazyRow(Modifier.grab(row),row,contentPadding=PaddingValues(horizontal=20.dp),horizontalArrangement=Arrangement.spacedBy(14.dp)) { items(picks) { PickCard(it) } } }
             }
             if(recent.isNotEmpty()) {
                 beside(rail) { Heading("Wróć do słuchania") }
@@ -100,7 +100,7 @@ private fun Hero(player:Player,spots:List<Spot>,top:Dp,scrolled:()->Float) {
     val pager=rememberPagerState { spots.size }
     val rail=LocalRail.current
     Box(Modifier.fillMaxWidth().height(top+if(rail>0.dp) 400.dp else 452.dp).clipToBounds()) {
-        HorizontalPager(pager,Modifier.fillMaxSize()) { number ->
+        HorizontalPager(pager,Modifier.fillMaxSize().grab(pager) { pager.animateScrollToPage(pager.currentPage) }) { number ->
             val spot=spots[number]
             val covers=spot.songs.distinctBy { it.album.ifEmpty { it.url } }.let { (it+spot.songs+player.newest).distinct() }.take(4)
             BoxWithConstraints(Modifier.fillMaxSize()) {

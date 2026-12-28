@@ -1,10 +1,24 @@
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.draganddrop.dragAndDropTarget
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draganddrop.*
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.toComposeImageBitmap
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.*
+import java.awt.Dimension
+import java.awt.FileDialog
+import java.awt.Frame
 import java.awt.image.BufferedImage
 import java.io.File
+import java.net.URI
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import javafx.application.Platform
@@ -12,34 +26,34 @@ import javafx.collections.MapChangeListener
 import javafx.scene.image.Image
 import javafx.scene.media.*
 import javafx.util.Duration
-import javax.swing.JFileChooser
+import javax.imageio.ImageIO
 import javax.swing.SwingUtilities
-import javax.swing.filechooser.FileNameExtensionFilter
+import kotlinx.coroutines.runBlocking
 
 class DesktopAudio : Audio {
     @Volatile private var player:MediaPlayer? = null
     @Volatile override var ended = false
     @Volatile override var failed = false
+    /** Powód błędu dla --check. */
+    @Volatile var problem=""
+        private set
     private var gain=1f
     override val playing get() = player?.status == MediaPlayer.Status.PLAYING
     override val time get() = player?.currentTime?.toSeconds() ?: 0.0
     override val duration get() = player?.totalDuration?.toSeconds() ?: 0.0
 
-    override fun pick(add:(List<Track>)->Unit) {
-        val chooser = JFileChooser().apply {
-            isMultiSelectionEnabled = true
-            fileFilter = FileNameExtensionFilter("Audio", "mp3","wav","m4a","aif","aiff")
-        }
-        if(chooser.showOpenDialog(null)!=JFileChooser.APPROVE_OPTION) return
-        val files=chooser.selectedFiles.toList()
+    override fun pick(add:(List<Track>)->Unit)=read(choose("Dodaj muzykę",sounds,true),add)
+    /** Czyta pliki i całe foldery w tle, żeby okno się nie zacinało. */
+    fun read(files:List<File>,add:(List<Track>)->Unit) {
+        if(files.isEmpty()) return
         Thread {
-            val tracks=files.map { file ->
+            val tracks=files.flatMap { it.walkTopDown().filter { file -> file.isFile && file.extension.lowercase() in sounds }.sorted().toList() }.map { file ->
                 val url=file.toURI().toASCIIString()
                 val tags=tags(url,setOf("title","artist","album"))
                 trackOf(file.name,url,tags["title"] as? String,tags["artist"] as? String,tags["album"] as? String)
             }
-            SwingUtilities.invokeLater { add(tracks) }
-        }.start()
+            SwingUtilities.invokeLater { if(tracks.isNotEmpty()) add(tracks) }
+        }.apply { isDaemon=true }.start()
     }
     /** JavaFX podaje tagi z opóźnieniem, a dla plików bez nich nie podaje nic, stąd limit czasu. */
     private fun tags(url:String,wanted:Set<String>):Map<String,Any> {
@@ -69,9 +83,7 @@ class DesktopAudio : Audio {
     }
     private val pictures=File(System.getProperty("user.home"),".freewave/covers")
     override fun pickImage(done:(String)->Unit) {
-        val chooser=JFileChooser().apply { fileFilter=FileNameExtensionFilter("Obrazy","jpg","jpeg","png") }
-        if(chooser.showOpenDialog(null)!=JFileChooser.APPROVE_OPTION) return
-        val source=chooser.selectedFile
+        val source=choose("Wybierz okładkę",listOf("jpg","jpeg","png"),false).firstOrNull() ?: return
         val name="${java.util.UUID.randomUUID()}.${source.extension}"
         if(runCatching { source.copyTo(File(pictures,name)) }.isSuccess) done(name)
     }
@@ -89,9 +101,9 @@ class DesktopAudio : Audio {
                 val p = MediaPlayer(Media(url))
                 player=p
                 p.setOnEndOfMedia { if(player===p) ended=true }
-                p.setOnError { if(player===p) failed=true }
+                p.setOnError { if(player===p) { problem="${p.error}"; failed=true } }
                 p.volume=gain.toDouble(); p.play()
-            } catch (_:Exception) { failed=true }
+            } catch(e:Exception) { problem="$e"; failed=true }
         }
     }
     override fun volume(level:Float) { gain=level; Platform.runLater { player?.volume=level.toDouble() } }
@@ -105,15 +117,61 @@ class FileStore(private val file:File) : Store {
     override fun write(value:String) { runCatching { file.parentFile.mkdirs(); file.writeText(value) } }
 }
 
-/** Dopisz --tv, żeby zobaczyć wersję na telewizor. Strzałki i Enter działają jak pilot. */
+private val sounds=listOf("mp3","m4a","wav","aif","aiff")
+
+/** Systemowe okno wyboru plików. Windows filtruje po nazwie, a Mac i Linux przez filtr. */
+private fun choose(title:String,kinds:List<String>,many:Boolean):List<File> {
+    val dialog=FileDialog(null as Frame?,title,FileDialog.LOAD)
+    dialog.isMultipleMode=many
+    if(windows) dialog.file=kinds.joinToString(";") { "*.$it" } else dialog.setFilenameFilter { _,name -> name.substringAfterLast('.').lowercase() in kinds }
+    dialog.isVisible=true
+    return dialog.files.toList()
+}
+
+/**
+ * --tv pokazuje wersję na telewizor, a strzałki i Enter działają jak pilot.
+ * --check plik sprawdza zbudowaną aplikację: okno, internet i dźwięk. Używa tego build.yml.
+ */
+@OptIn(ExperimentalFoundationApi::class,ExperimentalComposeUiApi::class)
 fun main(args:Array<String>) {
     val tv="--tv" in args
+    // Mac ma jedną pętlę okien, więc JavaFX musi wiedzieć, że dzieli ją z AWT.
+    if(mac) System.setProperty("macosx.embedded","true")
     Platform.startup { Platform.setImplicitExit(false) }
-    val audio = DesktopAudio()
-    val store = FileStore(File(System.getProperty("user.home"),".freewave/library.json"))
+    val audio=DesktopAudio()
+    val store=FileStore(File(System.getProperty("user.home"),".freewave/library.json"))
+    val desk=Desk()
+    val icon=ImageIO.read(DesktopAudio::class.java.getResource("/icon.png")).toComposeImageBitmap()
+    if("--check" in args) check(audio,File(args.last()))
     application {
-        Window({ Platform.exit(); exitApplication() },title="FreeWave",icon=rememberVectorPainter(Glyph.logo),state=if(tv) rememberWindowState(width=960.dp,height=580.dp) else rememberWindowState(width=430.dp,height=890.dp)) {
-            App(audio,store,tv=tv,glass=::skiaGlass)
+        Window({ Platform.exit(); exitApplication() },rememberWindowState(size=if(tv) DpSize(960.dp,580.dp) else DpSize(1240.dp,820.dp),position=WindowPosition(Alignment.Center)),
+            title="FreeWave",icon=BitmapPainter(icon),onPreviewKeyEvent={ if(tv) false else desk.key(it) }) {
+            LaunchedEffect(Unit) { window.minimumSize=Dimension(400,640); darken(window); opened.countDown() }
+            val target=remember { object:DragAndDropTarget {
+                override fun onDrop(event:DragAndDropEvent):Boolean {
+                    val files=(event.dragData() as? DragData.FilesList)?.readFiles() ?: return false
+                    audio.read(files.mapNotNull { runCatching { File(URI(it)) }.getOrNull() }) { desk.drop(it) }
+                    return true
+                }
+            } }
+            Box(Modifier.dragAndDropTarget({ it.dragData() is DragData.FilesList },target)) { App(audio,store,tv=tv,glass=::skiaGlass,desk=desk) }
         }
     }
+}
+
+private val opened=CountDownLatch(1)
+
+/** Kończy z kodem 0, gdy okno się otworzyło i serwis z muzyką odpowiedział. Serwery budujące nie mają głośników, więc dźwięk tylko opisuje. */
+private fun check(audio:DesktopAudio,report:File) {
+    Thread {
+        val window=opened.await(60,TimeUnit.SECONDS)
+        val songs=runCatching { runBlocking { Catalog(Internet).trending() } }
+        val song=songs.getOrNull()?.firstOrNull()
+        if(song!=null) {
+            audio.start(streamUrl(song.url,"")!!)
+            for(i in 1..60) if(audio.time<.5 && !audio.failed) Thread.sleep(500)
+        }
+        report.writeText("okno: $window\nutwory: ${songs.getOrNull()?.size ?: songs.exceptionOrNull()}\ndźwięk: ${audio.time} s z ${audio.duration}, ${audio.problem.ifEmpty { "bez błędu" }}\n")
+        Runtime.getRuntime().halt(if(window && song!=null) 0 else 1)
+    }.start()
 }

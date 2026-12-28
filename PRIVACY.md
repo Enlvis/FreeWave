@@ -6,7 +6,7 @@ FreeWave nie ma własnych serwerów, reklam ani statystyk. Twórcy aplikacji nie
 
 ## Co zostaje na urządzeniu
 
-Lista utworów, ulubione, playlisty, wgrane okładki, historia odtwarzania, pobrane teksty i adres serwera Invidious. Usuniesz je, odinstalowując aplikację.
+Lista utworów, ulubione, playlisty, wgrane okładki, historia odtwarzania, pobrane teksty i adres serwera Invidious. Na telefonie usuniesz je, odinstalowując aplikację, a na komputerze, kasując folder .freewave w swoim katalogu domowym.
 
 ## Muzyka z sieci
 

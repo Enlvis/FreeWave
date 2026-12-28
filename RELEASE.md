@@ -1,10 +1,15 @@
-FreeWave 0.2 beta: Twoje pliki i muzyka z otwartych serwisów, teraz też na tabletach i telewizorach.
+FreeWave 0.2 beta: Twoje pliki i muzyka z otwartych serwisów, na telefonie, tablecie, telewizorze i komputerze.
 
 ## Który plik pobrać
 
 - **Telefon lub tablet z Androidem:** `FreeWave-0.2-beta-telefon-tablet.apk`
 - **Telewizor z Android TV lub Google TV:** `FreeWave-0.2-beta-telewizor.apk`
 - **iPhone lub iPad:** `FreeWave-0.2-beta-unsigned.ipa`
+- **Windows 10 lub 11:** `FreeWave-0.2-beta-windows.exe`
+- **Mac z procesorem Apple:** `FreeWave-0.2-beta-mac-apple-silicon.dmg`
+- **Mac z procesorem Intel:** `FreeWave-0.2-beta-mac-intel.dmg`
+- **Ubuntu i Debian:** `FreeWave-0.2-beta-linux.deb`
+- **Inny Linux:** `FreeWave-0.2-beta-linux.tar.gz`
 
 ## Co jest w środku
 
@@ -14,6 +19,7 @@ FreeWave 0.2 beta: Twoje pliki i muzyka z otwartych serwisów, teraz też na tab
 - Tytuły, artyści i okładki odczytywane z plików
 - Dziewięć gotowych okładek playlist i wgrywanie własnych
 - Kolejka, losowanie i powtarzanie
+- Wersja na Windows, macOS i Linuksa ze skrótami klawiszowymi i upuszczaniem plików na okno
 - Osobna wersja na Android TV i Google TV, sterowana pilotem
 - Nowy układ na tablety z panelem bocznym i odtwarzaczem w dwóch kolumnach
 - Granie na telewizorze przez Chromecast (Android) i AirPlay (iPhone)
@@ -25,6 +31,9 @@ FreeWave 0.2 beta: Twoje pliki i muzyka z otwartych serwisów, teraz też na tab
 
 - **Android 8.0 lub nowszy:** otwórz plik `.apk` i zezwól na instalację z tego źródła. Beta jest podpisana kluczem testowym, więc przed następną wersją może być trzeba ją odinstalować, a to usuwa bibliotekę.
 - **Telewizor:** wgraj APK z pendrive albo przez aplikację typu Send files to TV.
+- **Windows:** instalator nie ma płatnego podpisu, więc Windows może pokazać niebieskie okno SmartScreen. Kliknij „Więcej informacji”, a potem „Uruchom mimo to”.
+- **Mac:** przeciągnij FreeWave do folderu Programy. Aplikacja nie jest zatwierdzona przez Apple, więc po pierwszej próbie otwarcia zezwól na nią w Ustawieniach, w sekcji Prywatność i ochrona.
+- **Linux:** `sudo apt install ./FreeWave-0.2-beta-linux.deb`. Do dźwięku potrzebne są biblioteki FFmpeg.
 - **iPhone i iPad, iOS 16 lub nowszy:** plik `.ipa` jest niepodpisany. Podpisz go własnym Apple ID, na przykład w AltStore lub Sideloadly.
 
 ## Ograniczenia

@@ -48,7 +48,8 @@ internal fun Screen(title:String,back:(()->Unit)?=null,large:Boolean=true,action
 
 @Composable
 internal fun Shelf(player:Player,songs:List<Track>,size:Dp,open:(Track)->Unit) {
-    LazyRow(contentPadding=PaddingValues(horizontal=side),horizontalArrangement=Arrangement.spacedBy(14.dp)) {
+    val row=rememberLazyListState()
+    LazyRow(Modifier.grab(row),row,contentPadding=PaddingValues(horizontal=side),horizontalArrangement=Arrangement.spacedBy(14.dp)) {
         items(songs,key={it.url}) { song ->
             Column(Modifier.width(size).press { open(song) }) {
                 Cover(player,song,Modifier.size(size).clip(RoundedCornerShape(14.dp)))
@@ -149,7 +150,7 @@ private fun Line(icon:ImageVector,label:String,count:Int,action:()->Unit) {
 @Composable
 internal fun SongRow(player:Player,nav:Nav,song:Track,number:Int?=null,list:String?=null,open:()->Unit) {
     val active=player.current?.url==song.url
-    Row(Modifier.fillMaxWidth().clickable(role=Role.Button,onClick=open).padding(start=side,end=8.dp).heightIn(min=62.dp),verticalAlignment=Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().second(song.url to list) { nav.menu=Menu(song,list) }.clickable(role=Role.Button,onClick=open).padding(start=side,end=8.dp).heightIn(min=62.dp),verticalAlignment=Alignment.CenterVertically) {
         if(number!=null) Text("$number",Modifier.width(30.dp),color=if(active) Tone.accentSoft else Tone.muted,fontSize=16.sp)
         else Cover(player,song,Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)))
         Column(Modifier.weight(1f).padding(start=if(number!=null) 0.dp else 13.dp,end=6.dp)) {

@@ -81,6 +81,11 @@ class PreviewTest {
         shot("tab-6-kolejka",size=flat) { _,n,_ -> n.player=true; n.view=View.Queue }
         shot("tab-7-start-pion",size=tall)
         shot("tab-8-odtwarzacz-pion",size=tall,outputs=true) { p,n,_ -> n.player=true; p.write(library[6],song) }
+        val window=2480 to 1580
+        shot("pc-1-start",size=window)
+        shot("pc-2-odtwarzacz",size=window) { p,n,_ -> n.player=true; p.write(library[6],song) }
+        shot("pc-3-utwory",size=window) { _,n,_ -> n.tab=Tab.Library; n.open(Kind.Songs) }
+        shot("pc-4-wyniki",size=window) { _,n,_ -> n.tab=Tab.Search; n.query="night" }
         shot("tv-1-start",tv=true)
         shot("tv-2-odtwarzacz",tv=true) { p,n,_ -> n.player=true; p.write(library[6],song) }
         shot("tv-3-przegladaj",tv=true) { _,n,_ -> n.tab=Tab.Search }

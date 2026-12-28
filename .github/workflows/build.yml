@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
     tags: ["v*"]
+  # Ręczne uruchomienie buduje tylko wersje na komputery i dokłada je do istniejącego wydania.
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,9 +12,11 @@ concurrency:
   cancel-in-progress: true
 env:
   JVM: "-Dorg.gradle.jvmargs=-Xmx4g"
+  VERSION: 0.2-beta
 
 jobs:
   android:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -25,8 +28,8 @@ jobs:
           set -o pipefail
           sh gradlew "$JVM" :androidApp:assembleRelease --console=plain 2>&1 | tee build.log
           mkdir out
-          cp androidApp/build/outputs/apk/mobile/release/androidApp-mobile-release.apk out/FreeWave-0.2-beta-telefon-tablet.apk
-          cp androidApp/build/outputs/apk/tv/release/androidApp-tv-release.apk out/FreeWave-0.2-beta-telewizor.apk
+          cp androidApp/build/outputs/apk/mobile/release/androidApp-mobile-release.apk out/FreeWave-$VERSION-telefon-tablet.apk
+          cp androidApp/build/outputs/apk/tv/release/androidApp-tv-release.apk out/FreeWave-$VERSION-telewizor.apk
       - name: Show errors
         if: failure()
         run: |
@@ -35,6 +38,7 @@ jobs:
         with: { name: apk, path: out/*.apk, if-no-files-found: error }
 
   ios:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: macos-26
     timeout-minutes: 90
     steps:
@@ -51,7 +55,7 @@ jobs:
           app=build/Release-iphoneos/FreeWave.app
           test "$(plutil -extract CADisableMinimumFrameDurationOnPhone raw "$app/Info.plist")" = true
           mkdir -p Payload ../out && cp -R "$app" Payload/
-          zip -qry ../out/FreeWave-0.2-beta-unsigned.ipa Payload
+          zip -qry ../out/FreeWave-$VERSION-unsigned.ipa Payload
       - name: Show errors
         if: failure()
         run: |
@@ -59,10 +63,74 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: ipa, path: out/*.ipa, if-no-files-found: error }
 
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, name: windows }
+          # Starsze Ubuntu, żeby paczka działała też na nowszych systemach.
+          - { os: ubuntu-22.04, name: linux, task: packageDeb }
+          - { os: macos-15, name: mac-apple-silicon }
+          - { os: macos-15-intel, name: mac-intel }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run: { shell: bash }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - name: Build package
+        run: |
+          set -o pipefail
+          mkdir out
+          sh gradlew "$JVM" -PskipAndroid createDistributable ${{ matrix.task }} --console=plain 2>&1 | tee build.log
+      - name: Build installer
+        run: |
+          made=build/compose/binaries/main
+          case "${{ matrix.name }}" in
+            windows)
+              iscc="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+              test -x "$iscc" || choco install innosetup --version 6.4.1 -y --no-progress
+              python -m pip install -q pillow
+              python desktop/installer/scale.py build/installer
+              export MSYS2_ARG_CONV_EXCL='*'
+              "$iscc" "/DVersion=$VERSION" "/DApp=$(cygpath -w "$PWD/$made/app/FreeWave")" "/DImg=$(cygpath -w "$PWD/build/installer")" "/O$(cygpath -w "$PWD/out")" "$(cygpath -w "$PWD/desktop/installer/FreeWave.iss")" | tail -3 ;;
+            linux)
+              cp $made/deb/*.deb "out/FreeWave-$VERSION-linux.deb"
+              tar -C $made/app -czf "out/FreeWave-$VERSION-linux.tar.gz" FreeWave ;;
+            mac*)
+              codesign --force --deep --sign - $made/app/FreeWave.app
+              python3 -m venv build/venv && build/venv/bin/pip install -q dmgbuild pillow
+              build/venv/bin/dmgbuild -s desktop/installer/dmg.py -D app="$made/app/FreeWave.app" FreeWave "out/FreeWave-$VERSION-${{ matrix.name }}.dmg" ;;
+          esac
+          ls -la out
+      # Uruchamia gotową aplikację, bo brak modułu Javy wychodzi dopiero wtedy.
+      - name: Check the app
+        run: |
+          app=build/compose/binaries/main/app
+          case "${{ matrix.name }}" in
+            windows) run="$app/FreeWave/FreeWave.exe" ;;
+            linux) sudo apt-get update -qq; sudo apt-get install -y -qq xvfb libgtk-3-0 libavcodec58 libavformat58 ./out/*.deb >/dev/null; run="xvfb-run -a /opt/freewave/bin/FreeWave" ;;
+            mac*) run="$app/FreeWave.app/Contents/MacOS/FreeWave" ;;
+          esac
+          code=0; $run --check "$PWD/check.txt" > app.log 2>&1 & pid=$!
+          for i in $(seq 60); do kill -0 $pid 2>/dev/null || break; sleep 2; done
+          if kill -0 $pid 2>/dev/null; then kill $pid; code=124; else wait $pid || code=$?; fi
+          { echo "kod $code"; cat check.txt; grep -iE 'exception|error|warn' app.log | head -5; } 2>/dev/null | while IFS= read -r line; do echo "::notice title=${{ matrix.name }}::$line"; done
+          test $code = 0
+      - name: Show errors
+        if: failure()
+        run: |
+          grep -E '^e: |error:|What went wrong' -A3 build.log | head -40 | while IFS= read -r line; do echo "::error::$line"; done
+      - uses: actions/upload-artifact@v4
+        with: { name: "${{ matrix.name }}", path: out/*, if-no-files-found: error }
+
   release:
-    # GitHubowi czasem brakuje Maców. Pliki na Androida wychodzą wtedy od razu, a IPA dojdzie po ponowieniu builda.
+    # GitHubowi czasem brakuje Maców. Reszta plików wychodzi wtedy bez nich, a brakujące dojdą po ponowieniu builda.
     if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.android.result == 'success' }}
-    needs: [android, ios]
+    needs: [android, ios, desktop]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -75,7 +143,24 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release create "$GITHUB_REF_NAME" --verify-tag --title "FreeWave 0.2 beta" --notes-file RELEASE.md
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "FreeWave ${VERSION/-/ }" --notes-file RELEASE.md
           fi
           gh release upload "$GITHUB_REF_NAME" out/* --clobber
-          gh release edit "$GITHUB_REF_NAME" --title "FreeWave 0.2 beta" --notes-file RELEASE.md
+          gh release edit "$GITHUB_REF_NAME" --title "FreeWave ${VERSION/-/ }" --notes-file RELEASE.md
+
+  attach:
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
+    needs: desktop
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - name: Add to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "v$VERSION" out/* --clobber
+          gh release edit "v$VERSION" --notes-file RELEASE.md

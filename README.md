@@ -2,7 +2,7 @@
 
 <h1 align="center">FreeWave</h1>
 
-Odtwarzacz na Androida i iOS: Twoje pliki oraz muzyka z otwartych serwisów, bez reklam. Wspólny interfejs w Kotlinie
+Odtwarzacz na telefon, tablet, telewizor i komputer: Twoje pliki oraz muzyka z otwartych serwisów, bez reklam. Wspólny interfejs w Kotlinie
 i Compose Multiplatform jest w src/commonMain. Kod jest na licencji MIT.
 
 <p align="center"><img src="assets/screens/podglad.webp" width="100%" alt="Trzy ekrany FreeWave: Start z wybranymi miksami, odtwarzacz z okładką na całą szerokość i Biblioteka"></p>
@@ -13,14 +13,20 @@ Dane zostają na urządzeniu. Zobacz [politykę prywatności](PRIVACY.md) i [reg
 
 ## Skąd gra muzyka
 
-| Źródło | Jak działa |
-| --- | --- |
-| Pliki z urządzenia | Biblioteka, kolejka, playlisty, tagi i okładki |
-| [Audius](https://docs.audius.co/api) | Szukanie, gatunki i popularne utwory, bez klucza. Omija utwory z ograniczonym dostępem |
-| [Internet Archive](https://archive.org/developers/) | Albumy netlabeli i koncerty, bez klucza |
-| [Jamendo](https://developer.jamendo.com/v3.0) | Po wklejeniu darmowego Client ID w Koncie. Bezpłatny plan jest dla aplikacji niekomercyjnych |
-| YouTube i SoundCloud | Wklejony link gra w oficjalnym odtwarzaczu w osobnym oknie, poza kolejką. Mogą się tam pojawić reklamy |
-| Spotify | Tylko otwiera wyszukiwarkę Spotify |
+| Nazwa | Wyszukiwarka | Albumy | Odtwarzanie |
+| --- | :---: | :---: | :---: |
+| Pliki z urządzenia | ✅ | ✅ | ✅ |
+| [Audius](https://docs.audius.co/api) | ✅ | ❌ | ✅ |
+| [Internet Archive](https://archive.org/developers/) | ✅ | ✅ | ✅ |
+| [Jamendo](https://developer.jamendo.com/v3.0) (1) | ✅ | ❌ | ✅ |
+| YouTube (2) | ✅ | ❌ | ✅ |
+| SoundCloud (3) | ❌ | ❌ | ✅ |
+| Spotify (4) | ❌ | ❌ | ❌ |
+
+1. Po wklejeniu darmowego Client ID w Koncie. Bezpłatny plan jest dla aplikacji niekomercyjnych.
+2. Szuka przez podany serwer Invidious. Gra w oficjalnym odtwarzaczu, a na komputerze w przeglądarce, poza kolejką i czasem z reklamami.
+3. Gra z wklejonego linku, tak samo jak YouTube.
+4. Tylko otwiera wyszukiwarkę Spotify.
 
 Utwory z sieci zapisują się w bibliotece jako adresy w stylu `audius:x5dg3`, a kod jest w Sources.kt.
 FreeWave nie pobiera dźwięku z YouTube poza oficjalnym odtwarzaczem.
@@ -28,7 +34,7 @@ FreeWave nie pobiera dźwięku z YouTube poza oficjalnym odtwarzaczem.
 Teksty utworów pochodzą z otwartej bazy [LRCLIB](https://lrclib.net). Zapytanie z tytułem
 i artystą jest wysyłane dopiero po otwarciu widoku tekstu.
 
-Gotowe pliki APK i IPA są w zakładce Releases. Buduje je .github/workflows/build.yml
+Gotowe pliki na wszystkie urządzenia są w zakładce Releases. Buduje je .github/workflows/build.yml
 po wypchnięciu taga zaczynającego się od v.
 
 ## Ekrany
@@ -40,6 +46,23 @@ po wypchnięciu taga zaczynającego się od v.
 </p>
 
 <p align="center"><b>Przeglądaj</b> gatunki i linki YouTube, śledź <b>tekst</b> wers po wersie i układaj <b>kolejkę</b>.</p>
+
+## Komputer
+
+<p align="center"><img src="assets/screens/pc-start.webp" width="100%" alt="FreeWave na komputerze: panel boczny, baner i rzędy okładek"></p>
+<p align="center">
+  <img src="assets/screens/pc-odtwarzacz.webp" width="49%" alt="Odtwarzacz na komputerze: sterowanie po lewej, tekst utworu po prawej">
+  <img src="assets/screens/pc-instalator.webp" width="49%" alt="Instalator na Windows w stylu aplikacji">
+</p>
+
+- **Windows 10 i 11:** instalator `.exe`. Nie wymaga uprawnień administratora ani Javy.
+- **macOS:** osobny `.dmg` na Apple Silicon i na Intela.
+- **Linux:** `.deb` na Ubuntu i Debiana oraz `.tar.gz` na inne dystrybucje. Dźwięk potrzebuje bibliotek FFmpeg (libavcodec).
+- Muzykę dodasz też, upuszczając pliki lub cały folder na okno. Czyta MP3, M4A, WAV i AIFF.
+- Skróty: spacja odtwarza i zatrzymuje, Ctrl i strzałki zmieniają utwór, Ctrl+F szuka, a Esc cofa. Na Macu zamiast Ctrl jest Cmd.
+- Linki YouTube i SoundCloud otwierają się w przeglądarce. Rzucania na telewizor na komputerze nie ma.
+
+Okno jest w src/desktopMain, a instalatory w desktop/installer.
 
 ## Telewizor
 
@@ -74,7 +97,7 @@ Na tablety z Androidem jest ten sam APK co na telefony, a IPA działa też na iP
   Moduł androidApp kompiluje wspólny kod razem z adapterem MediaPlayer. Na iOS gra AVPlayer.
 - iOS: na macOS z Xcode, JDK 21 i XcodeGen wykonaj `cd iosApp && xcodegen generate && open FreeWave.xcodeproj`.
   Wybierz symulator lub skonfiguruj podpis na urządzeniu. Skrypt Xcode buduje framework Shared.
-- Podgląd na Windows: `.\gradlew.bat -PskipAndroid run`.
+- Komputer: `.\gradlew.bat -PskipAndroid run`, a gotowy folder aplikacji robi `createDistributable`.
 - Testy i zrzuty ekranów (folder screenshots): `.\gradlew.bat -PskipAndroid desktopTest`.
 - Na systemach innych niż Windows pomiń ustawienia magazynu certyfikatów Windows,
   przekazując `-Dorg.gradle.jvmargs=-Xmx3g` (skrypt Xcode już to robi).

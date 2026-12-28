@@ -52,6 +52,8 @@ internal class Nav {
     var dressing by mutableStateOf<String?>(null)
     var compact by mutableStateOf(false)
     var casting by mutableStateOf(false)
+    /** Ktoś pisze w polu tekstowym, więc skróty klawiszowe czekają. */
+    val writing=mutableStateOf(false)
     /** Wybrana półka Biblioteki na telewizorze. */
     var shelf by mutableStateOf(Kind.Songs)
     fun open(kind:Kind,key:String="") { stacks[tab]=stacks[tab].orEmpty()+Page(kind,key); compact=false }
@@ -74,11 +76,12 @@ internal enum class View { Cover,Lyrics,Queue }
 internal data class Menu(val song:Track,val list:String?=null,val choosing:Boolean=false)
 
 @Composable
-fun App(audio:Audio,store:Store,embed:((String)->Unit)?=null,blur:Boolean=true,tv:Boolean=false,glass:((Lens)->RenderEffect)?=null,back:@Composable (Boolean,()->Unit)->Unit={ _,_ -> }) {
+fun App(audio:Audio,store:Store,embed:((String)->Unit)?=null,blur:Boolean=true,tv:Boolean=false,glass:((Lens)->RenderEffect)?=null,desk:Desk?=null,back:@Composable (Boolean,()->Unit)->Unit={ _,_ -> }) {
     val player=remember { Player(audio,store) }
     val nav=remember { Nav() }
     LaunchedEffect(player) { while(true) { player.poll(); delay(200) } }
     back(nav.canGoBack,nav::back)
+    if(desk!=null) SideEffect { desk.key={ shortcut(player,nav,it) }; desk.drop=player::add }
     CompositionLocalProvider(LocalBlur provides blur,LocalGlass provides glass) { if(tv) TvShell(player,nav) else Shell(player,nav,embed) }
 }
 
@@ -100,7 +103,7 @@ internal fun Shell(player:Player,nav:Nav,embed:((String)->Unit)?=null) = FreeWav
         val tablet=maxWidth>=720.dp && maxHeight>=560.dp
         val rail=if(tablet) railWidth else 0.dp
         val columns=if(tablet) ((maxWidth-rail)/165.dp).toInt().coerceIn(3,6) else 2
-    CompositionLocalProvider(LocalCatalog provides catalog,LocalRail provides rail,LocalColumns provides columns) { Box(Modifier.fillMaxSize()) {
+    CompositionLocalProvider(LocalCatalog provides catalog,LocalRail provides rail,LocalColumns provides columns,LocalWriting provides nav.writing) { Box(Modifier.fillMaxSize()) {
         Layers(under={
             Box(Modifier.fillMaxSize().background(Tone.base).nestedScroll(scroll)) {
                 AnimatedContent(Triple(nav.tab,nav.page,nav.depth),transitionSpec={
@@ -198,7 +201,7 @@ internal fun SearchField(nav:Nav,modifier:Modifier,hint:String="Utwór, artysta 
     LaunchedEffect(nav.typing) { if(nav.typing) { nav.typing=false; runCatching { target.requestFocus() } } }
     Row(modifier.height(50.dp).clip(CircleShape).background(Color.White.copy(.10f)).border(.8.dp,Color.White.copy(.10f),CircleShape).padding(start=16.dp,end=4.dp),verticalAlignment=Alignment.CenterVertically) {
         Icon(Glyph.search,null,Modifier.size(20.dp),tint=Tone.muted)
-        BasicTextField(nav.query,{nav.query=it},Modifier.weight(1f).padding(horizontal=10.dp).focusRequester(target).semantics { contentDescription="Szukaj muzyki" },singleLine=true,
+        BasicTextField(nav.query,{nav.query=it},Modifier.weight(1f).padding(horizontal=10.dp).focusRequester(target).writing().semantics { contentDescription="Szukaj muzyki" },singleLine=true,
             textStyle=LocalTextStyle.current.copy(fontSize=17.sp,color=Tone.text),cursorBrush=SolidColor(Tone.accent),
             keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),keyboardActions=KeyboardActions(onSearch={focus.clearFocus()}),
             decorationBox={ field ->
@@ -344,7 +347,7 @@ internal fun NameField(hint:String,done:(String)->Unit) {
 
 @Composable
 internal fun Entry(value:String,change:(String)->Unit,hint:String,modifier:Modifier=Modifier,secret:Boolean=false,lines:Int=1,submit:()->Unit={}) {
-    BasicTextField(value,change,modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White.copy(.08f)).padding(horizontal=14.dp,vertical=13.dp).semantics { contentDescription=hint },
+    BasicTextField(value,change,modifier.writing().fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White.copy(.08f)).padding(horizontal=14.dp,vertical=13.dp).semantics { contentDescription=hint },
         singleLine=lines==1,minLines=lines,maxLines=if(lines==1) 1 else lines+5,
         textStyle=LocalTextStyle.current.copy(color=Tone.text,fontSize=16.sp),cursorBrush=SolidColor(Tone.accent),
         visualTransformation=if(secret) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,

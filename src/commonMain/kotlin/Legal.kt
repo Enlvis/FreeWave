@@ -10,7 +10,7 @@ internal const val AppVersion="0.2-beta"
 /** Te same dokumenty są w PRIVACY.md i TERMS.md. Zmieniaj je razem. */
 internal val PrivacyText=listOf(
     "W skrócie" to "FreeWave nie ma własnych serwerów, reklam ani statystyk. Twórcy aplikacji nie dostają Twoich danych.",
-    "Co zostaje na urządzeniu" to "Lista utworów, ulubione, playlisty, wgrane okładki, historia odtwarzania, pobrane teksty i adres serwera Invidious. Usuniesz je, odinstalowując aplikację.",
+    "Co zostaje na urządzeniu" to "Lista utworów, ulubione, playlisty, wgrane okładki, historia odtwarzania, pobrane teksty i adres serwera Invidious. Na telefonie usuniesz je, odinstalowując aplikację, a na komputerze, kasując folder .freewave w swoim katalogu domowym.",
     "Muzyka z sieci" to "Start pobiera listę popularnych utworów z Audius. Gdy szukasz, wpisana fraza trafia do Audius, Internet Archive i Jamendo, jeśli podasz jego klucz. Serwisy, z których grasz lub oglądasz okładki, widzą też Twój adres IP.",
     "SoundCloud" to "Wklejony oauth_token trafia wyłącznie do SoundCloud, żeby sprawdzić konto. Aplikacja trzyma go w pamięci i zapomina po wylogowaniu lub zamknięciu.",
     "Teksty utworów" to "Gdy otworzysz widok tekstu, a na telewizorze odtwarzacz, aplikacja wysyła tytuł i artystę do lrclib.net. Serwis widzi też Twój adres IP.",

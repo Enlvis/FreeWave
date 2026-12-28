@@ -1,7 +1,10 @@
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -216,8 +219,10 @@ internal fun Modifier.glass(shape:Shape,lift:Dp=14.dp,tint:Color=Tone.glass,base
 internal fun Modifier.press(enabled:Boolean=true,label:String?=null,action:()->Unit):Modifier {
     val touch=remember { MutableInteractionSource() }
     val held by touch.collectIsPressedAsState()
+    val over by touch.collectIsHoveredAsState()
     val size by animateFloatAsState(if(held) .95f else 1f)
-    return this.graphicsLayer { scaleX=size; scaleY=size; alpha=if(held) .75f else 1f }
+    val light by animateFloatAsState(if(held) .75f else if(over && enabled) .86f else 1f)
+    return this.graphicsLayer { scaleX=size; scaleY=size; alpha=light }.then(if(enabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
         .clickable(touch,null,enabled,label,Role.Button,onClick=action)
 }
 
