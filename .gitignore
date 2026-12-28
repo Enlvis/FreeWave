@@ -1,0 +1,14 @@
+﻿.gradle/
+.kotlin/
+.idea/
+build/
+*.log
+local.properties
+node_modules/
+screenshots/
+*.jks
+*.keystore
+.env*
+*.p12
+*.mobileprovision
+xcuserdata/
