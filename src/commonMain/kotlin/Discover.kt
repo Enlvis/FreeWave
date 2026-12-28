@@ -117,13 +117,18 @@ internal fun SearchScreen(player:Player,nav:Nav,embed:((String)->Unit)?) {
                 items(if(single) mine else mine.take(4),key={it.url}) { song -> SongRow(player,nav,song) { player.play(mine,song,from=t("Wyniki wyszukiwania")) } }
             } else if(single) item { Text(t("Nie masz takiego utworu."),Modifier.padding(horizontal=20.dp,vertical=24.dp),color=Tone.muted) }
         }
+        if(nav.filter=="Audius") item(key="audius-albums") { Discs(player,nav,Source.Audius,asked) { catalog.audiusAlbums(asked) } }
         if(shows("Audius")) item(key="audius") {
             Songs(player,nav,Source.Audius,asked,single) { catalog.audius(asked) }
         }
+        if(!single) item(key="audius-albums") { Discs(player,nav,Source.Audius,asked) { catalog.audiusAlbums(asked) } }
+        val jamendo:LazyListScope.()->Unit={ if(validKey(player.jamendo)) item(key="jamendo-albums") { Discs(player,nav,Source.Jamendo,asked) { catalog.jamendoAlbums(asked,player.jamendo) } } }
+        if(nav.filter=="Jamendo") jamendo()
         if(shows("Jamendo")) item(key="jamendo") {
             if(validKey(player.jamendo)) Songs(player,nav,Source.Jamendo,asked,single) { catalog.jamendo(asked,player.jamendo) }
             else if(single) Column { Spacer(Modifier.height(16.dp)); LinkRow(Glyph.link,t("Podłącz Jamendo"),t("Wklej darmowy klucz w Ustawieniach")) { nav.open(Kind.Settings) } }
         }
+        if(!single) jamendo()
         if(shows("Internet Archive")) item(key="archive") { Albums(player,nav,asked,single) { catalog.archive(asked) } }
         if(shows("YouTube")) item(key="youtube") { Videos(player,nav,asked,::watch) { open("https://www.youtube.com/results?search_query=${query.encodeURLParameter()}") } }
         if(!single) item(key="spotify") { LinkRow(Brand.spotify.icon,t("Szukaj w Spotify"),t("Otwiera Spotify")) { open("https://open.spotify.com/search/${query.encodeURLParameter()}") } }
@@ -164,10 +169,31 @@ private fun Songs(player:Player,nav:Nav,source:Source,query:String,single:Boolea
     Results(source.label,query,single,{ nav.filter=source.label },load) { song,all -> SongRow(player,nav,song) { player.play(all,song,from=source.label) } }
 
 @Composable
-private fun Albums(player:Player,nav:Nav,query:String,single:Boolean,load:suspend ()->List<ArchiveItem>) =
+private fun Albums(player:Player,nav:Nav,query:String,single:Boolean,load:suspend ()->List<Disc>) =
     Results(Source.Archive.label,query,single,{ nav.filter=Source.Archive.label },load) { item,_ ->
-        GroupRow({ Picture(player,archiveArt(item.id),item.title,it) },item.title,item.artist.ifEmpty { "Album" },RoundedCornerShape(10.dp)) { nav.open(Kind.Archive,item.id) }
+        GroupRow({ Picture(player,item.cover,item.title,it) },item.title,item.artist.ifEmpty { "Album" },RoundedCornerShape(10.dp)) { nav.open(Kind.Online,item.key) }
     }
+
+/** Albumy z serwisu jako okładki przewijane w bok. */
+@Composable
+private fun Discs(player:Player,nav:Nav,source:Source,query:String,load:suspend ()->List<Disc>) {
+    if(query.isEmpty()) return
+    val found=rememberFetch(source,query,load=load).value.orEmpty()
+    if(found.isEmpty()) return
+    val row=rememberLazyListState()
+    Column {
+        Heading(albumsFrom(source))
+        LazyRow(Modifier.grab(row),row,contentPadding=PaddingValues(horizontal=20.dp),horizontalArrangement=Arrangement.spacedBy(14.dp)) {
+            items(found,key={ it.key }) { disc ->
+                Column(Modifier.width(142.dp).press(label=disc.title) { nav.open(Kind.Online,disc.key) }) {
+                    Picture(player,disc.cover,disc.title,Modifier.size(142.dp).clip(RoundedCornerShape(14.dp)))
+                    Text(disc.title,Modifier.padding(top=8.dp),maxLines=1,overflow=TextOverflow.Ellipsis,fontSize=14.sp,lineHeight=18.sp,fontWeight=FontWeight.Medium)
+                    Text(listOf(disc.artist,if(disc.count>0) songCount(disc.count) else "").filter { it.isNotEmpty() }.joinToString(", "),maxLines=1,overflow=TextOverflow.Ellipsis,color=Tone.muted,fontSize=13.sp,lineHeight=17.sp)
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun Videos(player:Player,nav:Nav,query:String,watch:(String)->Unit,site:()->Unit) {

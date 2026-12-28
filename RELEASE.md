@@ -20,6 +20,8 @@ FreeWave 0.2 beta: Twoje pliki i muzyka z otwartych serwisów, na telefonie, tab
 - Dziewięć gotowych okładek playlist i wgrywanie własnych
 - Kolejka, losowanie i powtarzanie
 - Powitanie przy pierwszym uruchomieniu i wybór języka: polski albo angielski
+- Nowy odtwarzacz: okładka rozlana na ekran, układ poziomy na telefonie i tekst zapalany litera po literze
+- Albumy z Audius i Jamendo w wyszukiwarce
 - Pytanie o ulubione gatunki przy pierwszym uruchomieniu
 - Polecane dla Ciebie: aplikacja uczy się na urządzeniu, co lubisz, i gra dalej podobne utwory
 - Status w Discordzie na komputerze: tytuł, artysta, okładka i czas utworu

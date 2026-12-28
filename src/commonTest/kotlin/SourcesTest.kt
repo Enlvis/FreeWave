@@ -17,10 +17,23 @@ internal const val ArchiveAlbumSample="""{"metadata":{"title":"Rainbow Reef EP",
 {"name":"03.flac","format":"Flac"},{"name":"03_64kb.mp3","format":"64Kbps MP3","original":"03.flac"},{"name":"03_vbr.mp3","format":"VBR MP3","original":"03.flac","track":"3"},
 {"name":"okladka.jpg","format":"JPEG"}]}"""
 
+internal const val AudiusAlbumsSample="""{"data":{"albums":[
+{"id":"kpgMNk3","playlist_name":"One Night In Yumeland","is_album":true,"track_count":9,"is_stream_gated":false,"user":{"name":"DreamEater "},"access":{"stream":true},"artwork":{"480x480":"https://x.example/a.jpg"}},
+{"id":"aAQ4g","playlist_name":"Night Calls Me Remixes","is_album":true,"track_count":4,"user":{"name":"Perfetto"},"access":{"stream":true}},
+{"id":"J5lvd","playlist_name":"Cherry Blossom Nightmare","is_album":true,"track_count":15,"user":{"name":"Unlike Pluto"},"access":{"stream":true}},
+{"id":"platny","playlist_name":"Zamknięty","is_album":true,"track_count":3,"is_stream_gated":true,"access":{"stream":false}},
+{"id":"lista","playlist_name":"Playlista","is_album":false,"track_count":3},{"id":"pusty","playlist_name":"Pusty","is_album":true,"track_count":0}],"tracks":[]}}"""
+internal const val JamendoAlbumsSample="""{"headers":{"status":"success"},"results":[{"id":"104336","name":"Rock &amp; Night","artist_name":"Ola","image":"https://x.example/b.jpg"}]}"""
+internal const val JamendoAlbumSample="""{"headers":{"status":"success"},"results":[{"id":"104336","name":"Rock &amp; Night","artist_name":"Ola","image":"https://x.example/b.jpg","tracks":[
+{"id":"22","position":"2","name":"Drugi"},{"id":"11","position":"1","name":"Pierwszy"}]}]}"""
+
 internal object FakeWeb:Web {
     override suspend fun text(url:String)=when {
         "genre=Rock" in url -> error("brak sieci")
+        "kind=albums" in url -> AudiusAlbumsSample
         "audius" in url -> AudiusSample
+        "jamendo" in url && "/albums/tracks" in url -> JamendoAlbumSample
+        "jamendo" in url && "/albums/" in url -> JamendoAlbumsSample
         "advancedsearch" in url -> ArchiveSearchSample
         "metadata" in url -> ArchiveAlbumSample
         else -> error("nieznany adres")
@@ -35,7 +48,28 @@ class SourcesTest {
         assertEquals(Track("The Night Air Was Cool","audius:x5dg3","ATTLAS","","https://img/480x480.jpg","https://audius.co/attlas/the-night-air"),found[0])
         assertEquals("Roads",found[1].album)
     }
-    @Test fun archiveKeepsSafeIds() = assertEquals(listOf(ArchiveItem("rainbow","Rainbow Reef EP","Monday Night Fever"),ArchiveItem("live1","Night Live","Ola, Jan")),parseArchive(ArchiveSearchSample))
+    @Test fun audiusAlbumsSkipClosedAndPlaylists() {
+        val found=parseAudiusAlbums(AudiusAlbumsSample)
+        assertEquals(listOf("audius:kpgMNk3","audius:aAQ4g","audius:J5lvd"),found.map { it.key })
+        assertEquals("DreamEater",found[0].artist)
+    }
+    @Test fun jamendoAlbumKeepsOrder() {
+        val (disc,songs)=parseJamendoAlbum(JamendoAlbumSample)!!
+        assertEquals("Rock & Night",disc.title)
+        assertEquals(listOf("jamendo:11","jamendo:22"),songs.map { it.url })
+        assertEquals("Ola",songs[0].artist)
+    }
+    @Test fun openedAlbumRemembersItsTitle()=kotlinx.coroutines.runBlocking {
+        val catalog=Catalog(FakeWeb)
+        val disc=catalog.audiusAlbums("night").first()
+        val (opened,songs)=catalog.album(disc.key)
+        assertEquals("One Night In Yumeland",opened.title)
+        assertTrue(songs.all { it.album==opened.title })
+        assertEquals("jamendo:104336",catalog.jamendoAlbums("rock","klucz").single().key)
+        assertEquals(2,catalog.album("jamendo:104336","klucz").second.size)
+        assertEquals(3,catalog.album("ia:rainbow").second.size)
+    }
+    @Test fun archiveKeepsSafeIds() = assertEquals(listOf(Disc("rainbow","Rainbow Reef EP","Monday Night Fever"),Disc("live1","Night Live","Ola, Jan")),parseArchive(ArchiveSearchSample))
     @Test fun archiveTakesOneFilePerSong() {
         val (album,songs)=parseArchiveAlbum("rainbow",ArchiveAlbumSample)
         assertEquals("Rainbow Reef EP",album.title)

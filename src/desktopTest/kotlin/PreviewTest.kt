@@ -107,6 +107,22 @@ class PreviewTest {
         shot("en-2-konto") { _,n,_ -> english=true; n.open(Kind.Settings) }
         shot("en-3-pc",size=window) { _,n,_ -> english=true; n.tab=Tab.Search; n.query="night" }
         shot("en-4-tv",tv=true) { _,n,_ -> english=true; n.tab=Tab.Library }
+        val words="[00:50.00] Pierwszy wers piosenki\n[01:02.00] Drugi wers jest trochę dłuższy od pierwszego\n[01:12.50] Teraz śpiewamy ten wers razem\n[01:20.00] A ten dopiero nadejdzie\n[01:31.00] I jeszcze jeden na koniec"
+        val side=1740 to 824
+        val sunset:(Player)->Unit={ it.play(it.newest,library[2],from="Biblioteka"); it.write(library[2],words); it.audio.seek(74.0); it.poll() }
+        shot("gra-1-telefon",outputs=true) { p,n,_ -> n.player=true; p.write(library[6],words) }
+        shot("gra-2-poziom",size=side,outputs=true) { p,n,_ -> n.player=true; sunset(p) }
+        shot("gra-3-poziom-tekst",size=side,outputs=true) { p,n,_ -> n.player=true; n.view=View.Lyrics; sunset(p) }
+        shot("gra-4-poziom-kolejka",size=side,outputs=true) { p,n,_ -> n.player=true; n.view=View.Queue; sunset(p) }
+        shot("gra-5-pc",size=window) { p,n,_ -> n.player=true; sunset(p) }
+        shot("gra-6-pc-tekst",size=window) { p,n,_ -> n.player=true; n.view=View.Lyrics; sunset(p) }
+        shot("gra-7-tv",tv=true) { p,n,_ -> n.player=true; sunset(p) }
+        shot("gra-8-telefon-tekst") { p,n,_ -> n.player=true; n.view=View.Lyrics; p.write(library[6],words) }
+        shot("gra-9-telefon-kolejka") { p,n,_ -> n.player=true; n.view=View.Queue }
+        shot("alb-1-wyniki") { _,n,_ -> n.tab=Tab.Search; n.query="night"; n.filter="Audius" }
+        shot("alb-2-album") { _,n,_ -> n.tab=Tab.Search; n.open(Kind.Online,"audius:kpgMNk3") }
+        shot("alb-3-pc",size=window) { p,n,_ -> p.key("0123abcd"); n.tab=Tab.Search; n.query="night" }
+        shot("alb-4-tv",tv=true) { _,n,_ -> n.tab=Tab.Search; n.query="night" }
         val learned:(Player,Nav,FakeAudio)->Unit={ p,_,_ -> parseAudius(AudiusSample).take(3).forEach(p::like) }
         shot("pol-1-telefon",setup=learned)
         shot("pol-2-pc",size=window,setup=learned)
@@ -132,7 +148,7 @@ class PreviewTest {
         shot("tv-8-o-aplikacji",tv=true) { _,n,_ -> n.open(Kind.Settings) }
         shot("30-telewizory",outputs=true) { _,n,_ -> n.player=true; n.casting=true }
         shot("25-gatunek") { _,n,_ -> n.tab=Tab.Search; n.open(Kind.Genre,"Jazz") }
-        shot("26-archive") { _,n,_ -> n.tab=Tab.Search; n.open(Kind.Archive,"rainbow") }
+        shot("26-archive") { _,n,_ -> n.tab=Tab.Search; n.open(Kind.Online,"ia:rainbow") }
         shot("27-konto-serwisy") { _,n,_ -> n.open(Kind.Settings) }
         shot("28-brak-sieci") { _,n,_ -> n.tab=Tab.Search; n.open(Kind.Genre,"Rock") }
         shot("29-menu-sieci") { _,n,_ -> n.menu=Menu(parseAudius(AudiusSample).first()) }

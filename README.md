@@ -17,9 +17,9 @@ Dane zostają na urządzeniu. Zobacz [politykę prywatności](PRIVACY.md) i [reg
 | Nazwa | Wyszukiwarka | Albumy | Odtwarzanie |
 | --- | :---: | :---: | :---: |
 | Pliki z urządzenia | ✅ | ✅ | ✅ |
-| [Audius](https://docs.audius.co/api) | ✅ | ❌ | ✅ |
+| [Audius](https://docs.audius.co/api) | ✅ | ✅ | ✅ |
 | [Internet Archive](https://archive.org/developers/) | ✅ | ✅ | ✅ |
-| [Jamendo](https://developer.jamendo.com/v3.0) (1) | ✅ | ❌ | ✅ |
+| [Jamendo](https://developer.jamendo.com/v3.0) (1) | ✅ | ✅ | ✅ |
 | YouTube (2) | ✅ | ❌ | ✅ |
 | SoundCloud (3) | ❌ | ❌ | ✅ |
 | Spotify (4) | ❌ | ❌ | ❌ |
@@ -52,6 +52,7 @@ FreeWave liczy polecane na urządzeniu, bez konta i bez wysyłania historii. Kod
 
 ## Ekrany
 
+<p align="center"><img src="assets/screens/telefon-poziom.webp" width="100%" alt="Odtwarzacz na telefonie w poziomie: okładka rozpływa się w tło, a słowa tekstu zapalają się w rytm piosenki"></p>
 <p align="center">
   <img src="assets/screens/przegladaj.webp" width="32%" alt="Przeglądaj: pole wyszukiwania i kafelki gatunków">
   <img src="assets/screens/tekst.webp" width="32%" alt="Tekst utworu z wyróżnionym bieżącym wersem">
@@ -64,7 +65,7 @@ FreeWave liczy polecane na urządzeniu, bez konta i bez wysyłania historii. Kod
 
 <p align="center"><img src="assets/screens/pc-start.webp" width="100%" alt="FreeWave na komputerze: panel boczny, baner i rzędy okładek"></p>
 <p align="center">
-  <img src="assets/screens/pc-odtwarzacz.webp" width="49%" alt="Odtwarzacz na komputerze: sterowanie po lewej, tekst utworu po prawej">
+  <img src="assets/screens/pc-odtwarzacz.webp" width="49%" alt="Odtwarzacz na komputerze: okładka rozlana po lewej, tekst utworu po prawej">
   <img src="assets/screens/pc-instalator.webp" width="49%" alt="Instalator na Windows w stylu aplikacji">
 </p>
 
@@ -98,7 +99,7 @@ Okno jest w src/desktopMain, a instalatory w desktop/installer.
 
 <p align="center"><img src="assets/screens/tablet-start.webp" width="100%" alt="Start na tablecie: szklany panel boczny, baner i rzędy okładek"></p>
 <p align="center">
-  <img src="assets/screens/tablet-odtwarzacz.webp" width="49%" alt="Odtwarzacz na tablecie w dwóch kolumnach: sterowanie i tekst utworu">
+  <img src="assets/screens/tablet-odtwarzacz.webp" width="49%" alt="Odtwarzacz na tablecie: okładka rozlana po lewej, obok sterowanie i tekst">
   <img src="assets/screens/tablet-biblioteka.webp" width="49%" alt="Biblioteka na tablecie z panelem bocznym i siatką okładek">
 </p>
 

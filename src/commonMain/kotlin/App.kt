@@ -31,7 +31,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 internal enum class Tab(val label:String,val icon:ImageVector) { Home("Start",Glyph.home),Search("Przeglądaj",Glyph.browse),Library("Biblioteka",Glyph.library) }
-internal enum class Kind { Root,Songs,Liked,Artists,Albums,Playlists,Artist,Album,List,Settings,Privacy,Terms,Genre,Archive }
+internal enum class Kind { Root,Songs,Liked,Artists,Albums,Playlists,Artist,Album,List,Settings,Privacy,Terms,Genre,Online }
 internal data class Page(val kind:Kind,val key:String="")
 
 /** Gdzie jest użytkownik: zakładka, otwarte strony, odtwarzacz i menu utworu. */

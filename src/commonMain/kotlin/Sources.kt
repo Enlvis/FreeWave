@@ -11,6 +11,7 @@ import kotlinx.serialization.json.*
 internal enum class Source(val label:String,val prefix:String) {
     Audius("Audius","audius:"),Archive("Internet Archive","ia:"),Jamendo("Jamendo","jamendo:")
 }
+internal fun albumsFrom(source:Source)=(if(english) "Albums from " else "Albumy z ")+source.label
 internal fun sourceOf(url:String)=Source.entries.firstOrNull { url.startsWith(it.prefix) }
 
 /** Adres, z którego da się odtworzyć utwór. Pliki z urządzenia zostają bez zmian. */
@@ -42,8 +43,12 @@ internal object Internet:Web {
 }
 internal val LocalWeb=staticCompositionLocalOf<Web> { Internet }
 
-/** Album z Internet Archive na liście wyników. Pliki dociągają się po otwarciu. */
-internal data class ArchiveItem(val id:String,val title:String,val artist:String)
+/** Album z sieci na liście wyników. Utwory dociągają się po otwarciu. [count] to liczba utworów, a zero znaczy, że nie jest znana. */
+internal data class Disc(val id:String,val title:String,val artist:String,val source:Source=Source.Archive,val art:String="",val count:Int=0) {
+    /** Adres dla nawigacji, na przykład "audius:kpgMNk3". */
+    val key get()=source.prefix+id
+    val cover get()=if(source==Source.Archive) archiveArt(id) else art
+}
 
 private fun JsonObject.text(key:String)=when(val value=this[key]) {
     is JsonPrimitive -> value.contentOrNull.orEmpty()
@@ -77,18 +82,41 @@ internal fun parseJamendo(body:String):List<Track> = root(body).let { answer ->
     }
 }
 
+private val plainId=Regex("[a-zA-Z0-9]+")
+internal fun parseAudiusAlbums(body:String):List<Disc> = root(body).child("data")?.list("albums").orEmpty().mapNotNull { row ->
+    val id=row.text("id")
+    val count=row.text("track_count").toIntOrNull() ?: 0
+    val open=row.text("is_album")=="true" && row.text("is_stream_gated")!="true" && row.text("is_delete")!="true" && row.child("access")?.text("stream")!="false"
+    if(!open || count==0 || !plainId.matches(id)) null
+    else Disc(id,row.text("playlist_name").trim().ifEmpty { "Album" },row.child("user")?.text("name").orEmpty().trim(),Source.Audius,safe(row.child("artwork")?.text("480x480").orEmpty()),count)
+}.distinctBy { it.id }
+
+private fun jamendoRows(body:String)=root(body).let { answer -> if(answer.child("headers")?.text("status")=="failed") error("Jamendo"); answer.list("results") }
+internal fun parseJamendoAlbums(body:String):List<Disc> = jamendoRows(body).mapNotNull { row ->
+    val id=row.text("id")
+    if(!plainId.matches(id)) null else Disc(id,plain(row.text("name")),plain(row.text("artist_name")),Source.Jamendo,safe(row.text("image")))
+}
+/** Utwory albumu z Jamendo. Dane artysty i okładka są przy albumie, a nie przy utworach. */
+internal fun parseJamendoAlbum(body:String):Pair<Disc,List<Track>>? {
+    val row=jamendoRows(body).firstOrNull() ?: return null
+    val disc=Disc(row.text("id"),plain(row.text("name")),plain(row.text("artist_name")),Source.Jamendo,safe(row.text("image")))
+    return disc to row.list("tracks").filter { plainId.matches(it.text("id")) }.sortedBy { it.text("position").toIntOrNull() ?: Int.MAX_VALUE }.map {
+        Track(plain(it.text("name")),Source.Jamendo.prefix+it.text("id"),disc.artist,disc.title,disc.art,"https://www.jamendo.com/track/"+it.text("id"))
+    }
+}
+
 private val archiveId=Regex("[a-zA-Z0-9._-]+")
-internal fun parseArchive(body:String):List<ArchiveItem> = root(body).child("response")?.list("docs").orEmpty().mapNotNull { row ->
+internal fun parseArchive(body:String):List<Disc> = root(body).child("response")?.list("docs").orEmpty().mapNotNull { row ->
     val id=row.text("identifier")
-    if(!archiveId.matches(id)) null else ArchiveItem(id,row.text("title").ifEmpty { id },row.text("creator"))
+    if(!archiveId.matches(id)) null else Disc(id,row.text("title").ifEmpty { id },row.text("creator"))
 }
 internal fun archiveArt(id:String)="https://archive.org/services/img/$id"
 
 /** Każdy utwór ma w Archive kilka formatów. Wybieramy jeden plik MP3 na utwór, w kolejności z albumu. */
-internal fun parseArchiveAlbum(id:String,body:String):Pair<ArchiveItem,List<Track>> {
+internal fun parseArchiveAlbum(id:String,body:String):Pair<Disc,List<Track>> {
     val all=root(body)
     val info=all.child("metadata")
-    val item=ArchiveItem(id,info?.text("title").orEmpty().ifEmpty { id },info?.text("creator").orEmpty())
+    val item=Disc(id,info?.text("title").orEmpty().ifEmpty { id },info?.text("creator").orEmpty())
     val best=listOf("VBR MP3","320Kbps MP3","256Kbps MP3","192Kbps MP3","MP3","128Kbps MP3","64Kbps MP3")
     val files=all.list("files").filter { it.text("name").endsWith(".mp3",true) && it.text("private")!="true" }
         .groupBy { it.text("original").ifEmpty { it.text("name") }.substringBeforeLast('.').removeSuffix("_64kb").removeSuffix("_vbr") }
@@ -123,14 +151,37 @@ internal class Catalog(private val web:Web) {
     suspend fun underground()=once("https://api.audius.co/v1/tracks/trending/underground?limit=30&app_name=FreeWave",::parseAudius)
     suspend fun audius(query:String)=once("https://api.audius.co/v1/tracks/search?query=${query.encodeURLParameter()}&limit=20&app_name=FreeWave",::parseAudius)
     suspend fun jamendo(query:String,key:String)=once("https://api.jamendo.com/v3.0/tracks/?client_id=$key&format=json&limit=20&imagesize=400&include=musicinfo&search=${query.encodeURLParameter()}",::parseJamendo)
-    suspend fun archive(query:String):List<ArchiveItem> {
+    suspend fun archive(query:String):List<Disc> {
         // Zostają same słowa, bo znaki specjalne mają w tej wyszukiwarce własne znaczenie.
         val words=query.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }.joinToString(" AND ") { it.lowercase() }
         if(words.isEmpty()) return emptyList()
         val ask="mediatype:audio AND collection:(netlabels OR etree) AND (title:($words) OR creator:($words))".encodeURLParameter()
         return once("https://archive.org/advancedsearch.php?q=$ask&fl=identifier,title,creator&sort%5B%5D=downloads+desc&rows=15&output=json",::parseArchive)
     }
-    suspend fun album(id:String)=once("https://archive.org/metadata/$id") { parseArchiveAlbum(id,it) }
+    /** Albumy z wyników. Audius podaje potem same utwory, więc tytuł i okładkę trzeba zapamiętać. */
+    private val discs=HashMap<String,Disc>()
+    private fun keep(found:List<Disc>)=found.also { list -> list.forEach { discs[it.key]=it } }
+    suspend fun audiusAlbums(query:String)=keep(once("https://api.audius.co/v1/search/autocomplete?kind=albums&query=${query.encodeURLParameter()}&limit=12&app_name=FreeWave",::parseAudiusAlbums))
+    suspend fun jamendoAlbums(query:String,key:String):List<Disc> {
+        fun ask(by:String)="https://api.jamendo.com/v3.0/albums/?client_id=$key&format=json&limit=12&imagesize=400&order=popularity_total&$by=${query.encodeURLParameter()}"
+        val named=once(ask("namesearch"),::parseJamendoAlbums)
+        // Zapytanie może być nazwą artysty, a nie albumu.
+        val made=if(named.size>=12) emptyList() else runCatchingNetwork { once(ask("artist_name"),::parseJamendoAlbums) }.orEmpty()
+        return keep((made+named).distinctBy { it.id })
+    }
+    suspend fun album(address:String,jamendo:String=""):Pair<Disc,List<Track>> {
+        val source=Source.entries.first { address.startsWith(it.prefix) }
+        val id=address.removePrefix(source.prefix)
+        return when(source) {
+            Source.Audius -> {
+                val songs=once("https://api.audius.co/v1/playlists/$id/tracks?app_name=FreeWave",::parseAudius)
+                val disc=discs[address] ?: Disc(id,songs.firstOrNull()?.album.orEmpty().ifEmpty { "Album" },songs.firstOrNull()?.artist.orEmpty(),source)
+                disc to songs.map { it.copy(album=disc.title) }
+            }
+            Source.Jamendo -> once("https://api.jamendo.com/v3.0/albums/tracks/?client_id=$jamendo&format=json&imagesize=400&id=$id") { parseJamendoAlbum(it) ?: error("Jamendo") }
+            Source.Archive -> once("https://archive.org/metadata/$id") { parseArchiveAlbum(id,it) }
+        }
+    }
 }
 internal val LocalCatalog=staticCompositionLocalOf<Catalog> { error("Brak katalogu") }
 

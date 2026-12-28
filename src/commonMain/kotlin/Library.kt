@@ -212,7 +212,7 @@ internal fun LibraryPage(player:Player,nav:Nav,page:Page,session:SoundCloudSessi
         Kind.Playlists -> Playlists(player,nav)
         Kind.Settings -> Screen(t("Ustawienia"),nav::back) { item { Settings(player,session,{ nav.asking=true }) { nav.open(it) } } }
         Kind.Genre -> GenrePage(player,nav,page.key)
-        Kind.Archive -> ArchivePage(player,nav,page.key)
+        Kind.Online -> OnlinePage(player,nav,page.key)
         Kind.Privacy -> Reading(t("Polityka prywatności"),PrivacyText,nav::back)
         Kind.Terms -> Reading(t("Regulamin"),TermsText,nav::back)
         Kind.Root -> Unit
@@ -314,12 +314,12 @@ private fun GenrePage(player:Player,nav:Nav,key:String) {
 }
 
 @Composable
-private fun ArchivePage(player:Player,nav:Nav,id:String) {
+private fun OnlinePage(player:Player,nav:Nav,id:String) {
     val catalog=LocalCatalog.current
-    val found=rememberFetch(id) { catalog.album(id) }
+    val found=rememberFetch(id) { catalog.album(id,player.jamendo) }
     val album=found.value
-    if(album!=null && album.second.isNotEmpty()) Collection(player,nav,album.first.title,album.second,null," z Internet Archive")
-    else Screen("Album",nav::back) { item { Waiting(found,t("Brak plików MP3"),album!=null) } }
+    if(album!=null && album.second.isNotEmpty()) Collection(player,nav,album.first.title,album.second,null,(if(english) " from " else " z ")+album.first.source.label)
+    else Screen("Album",nav::back) { item { Waiting(found,t("Tego albumu nie da się teraz odtworzyć."),album!=null) } }
 }
 
 /** Kółko, błąd z ponowieniem albo informacja, że nic nie ma. */

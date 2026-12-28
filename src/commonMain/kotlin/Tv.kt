@@ -243,8 +243,10 @@ private fun TvSearch(player:Player,nav:Nav,light:(Track)->Unit) {
             if(mine.isNotEmpty()) item { TvSongs(player,nav,t("W Twojej bibliotece"),mine,t("Wyniki wyszukiwania"),light) }
             item(key="audius") { TvFound(asked,"Audius",{ catalog.audius(asked) }) { TvSongs(player,nav,"Audius",it,"Audius",light) } }
             if(validKey(player.jamendo)) item(key="jamendo") { TvFound(asked,"Jamendo",{ catalog.jamendo(asked,player.jamendo) }) { TvSongs(player,nav,"Jamendo",it,"Jamendo",light) } }
+            item(key="audius-albums") { TvFound(asked,albumsFrom(Source.Audius),{ catalog.audiusAlbums(asked) }) { TvDiscs(player,nav,Source.Audius,it) } }
+            if(validKey(player.jamendo)) item(key="jamendo-albums") { TvFound(asked,albumsFrom(Source.Jamendo),{ catalog.jamendoAlbums(asked,player.jamendo) }) { TvDiscs(player,nav,Source.Jamendo,it) } }
             item(key="archive") { TvFound(asked,"Internet Archive",{ catalog.archive(asked) }) { found ->
-                TvRow("Internet Archive",found) { item -> TvTile(item.title,item.artist,{ Picture(player,archiveArt(item.id),item.title,it) }) { nav.open(Kind.Archive,item.id) } }
+                TvRow("Internet Archive",found) { item -> TvTile(item.title,item.artist,{ Picture(player,item.cover,item.title,it) }) { nav.open(Kind.Online,item.key) } }
             } }
         }
     }
@@ -306,7 +308,7 @@ private fun TvPage(player:Player,page:Page,light:(Track)->Unit) {
     val fetch=rememberFetch(page) {
         when(page.kind) {
             Kind.Genre -> t(genres.firstOrNull { it.label==key }?.label ?: t("Popularne")) to catalog.trending(genres.firstOrNull { it.label==key }?.audius.orEmpty())
-            Kind.Archive -> catalog.album(key).let { it.first.title to it.second }
+            Kind.Online -> catalog.album(key,player.jamendo).let { it.first.title to it.second }
             else -> key to emptyList()
         }
     }
@@ -319,7 +321,7 @@ private fun TvPage(player:Player,page:Page,light:(Track)->Unit) {
         else -> fetch.value?.second.orEmpty()
     }
     val title=when(page.kind) { Kind.Songs -> t("Utwory"); Kind.Liked -> t("Ulubione"); else -> fetch.value?.first ?: key }
-    val under=when(page.kind) { Kind.Genre -> t("Najczęściej słuchane na Audius"); Kind.Archive -> "Internet Archive"; Kind.List -> t("Playlista"); Kind.Album -> artists(songs); else -> "" }
+    val under=when(page.kind) { Kind.Genre -> t("Najczęściej słuchane na Audius"); Kind.Online -> Source.entries.first { key.startsWith(it.prefix) }.label; Kind.List -> t("Playlista"); Kind.Album -> artists(songs); else -> "" }
     val start=rememberStart(songs.isEmpty())
     if(songs.isEmpty()) {
         Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
@@ -398,14 +400,15 @@ private fun TvAbout(player:Player,nav:Nav) {
 private fun TvPlayer(player:Player,nav:Nav,song:Track) {
     val start=rememberStart(Unit)
     Layers(under={
-        Crossfade(song,animationSpec=tween(700)) { Mood(player,it,Modifier.fillMaxSize()) }
-        Row(Modifier.fillMaxSize().padding(start=edge+8.dp,end=edge,top=34.dp,bottom=146.dp),verticalAlignment=Alignment.CenterVertically) {
-            Column(Modifier.width(300.dp)) {
-                Cover(player,song,Modifier.size(268.dp).shadow(34.dp,RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp)))
-                Text(song.name,Modifier.padding(top=16.dp).semantics { heading() },fontSize=26.sp,lineHeight=31.sp,letterSpacing=(-.7).sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
-                Text(player.problem.ifEmpty { song.artist.ifEmpty { t("Nieznany artysta") } },fontSize=18.sp,lineHeight=23.sp,color=if(player.failed) Tone.accentSoft else Color.White.copy(.8f),maxLines=1,overflow=TextOverflow.Ellipsis)
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val art=maxWidth*.54f
+            Spill(player,song,art,Modifier.fillMaxSize())
+            Column(Modifier.align(Alignment.BottomStart).width(art*.8f).padding(start=edge+8.dp,bottom=152.dp)) {
+                val shade=LocalTextStyle.current.copy(shadow=Shadow(Color.Black.copy(.55f),blurRadius=18f))
+                Text(song.name,Modifier.semantics { heading() },style=shade,fontSize=30.sp,lineHeight=35.sp,letterSpacing=(-.8).sp,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
+                Text(player.problem.ifEmpty { song.artist.ifEmpty { t("Nieznany artysta") } },style=shade,fontSize=18.sp,lineHeight=23.sp,color=if(player.failed) Tone.accentSoft else Color.White.copy(.88f),maxLines=1,overflow=TextOverflow.Ellipsis)
             }
-            Box(Modifier.weight(1f).fillMaxHeight().padding(start=44.dp)) { Lyrics(player,song,true) }
+            Box(Modifier.align(Alignment.TopEnd).fillMaxHeight().width(maxWidth-art*.96f).padding(end=edge,top=30.dp,bottom=140.dp)) { Lyrics(player,song,true,.42f) }
         }
     }) {
         Column(Modifier.align(Alignment.BottomCenter).padding(horizontal=edge,vertical=26.dp).fillMaxWidth().glass(RoundedCornerShape(34.dp),18.dp,Tone.frost).padding(horizontal=26.dp).padding(top=10.dp,bottom=10.dp)) {
@@ -429,6 +432,10 @@ private fun TvPlayer(player:Player,nav:Nav,song:Track) {
         }
     }
 }
+
+@Composable
+private fun TvDiscs(player:Player,nav:Nav,source:Source,found:List<Disc>) =
+    TvRow(albumsFrom(source),found) { disc -> TvTile(disc.title,disc.artist,{ Picture(player,disc.cover,disc.title,it) }) { nav.open(Kind.Online,disc.key) } }
 
 /** Pasek postępu. Strzałki w lewo i prawo przewijają o 10 sekund. */
 @Composable

@@ -1,3 +1,7 @@
+import androidx.compose.foundation.background
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.ui.draw.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
@@ -140,10 +144,11 @@ private fun haze(source:ImageBitmap):ImageBitmap {
     for(size in listOf(9,18,36,72)) image=shrink(image,size)
     return image
 }
-private class Haze(val image:ImageBitmap,val shade:Float)
+/** [tone] to przygaszony kolor okładki na tło, a [pale] jasny na zaznaczone przyciski. */
+internal class Haze(val image:ImageBitmap,val shade:Float,val tone:Color,val pale:Color)
 
 @Composable
-private fun rememberHaze(player:Player,song:Track):Haze {
+internal fun rememberHaze(player:Player,song:Track):Haze {
     val cover=player.covers[song.url]
     val index=seed(song.album.ifEmpty { song.name })
     return remember(cover,index) {
@@ -153,8 +158,11 @@ private fun rememberHaze(player:Player,song:Track):Haze {
         // Im jaśniejsza okładka, tym mocniejsze przyciemnienie, żeby biały tekst był czytelny.
         val pixels=image.toPixelMap()
         var light=0f
-        for(y in 0 until 72 step 8) for(x in 0 until 72 step 8) pixels[x,y].let { light=max(light,.3f*it.red+.59f*it.green+.11f*it.blue) }
-        Haze(image,(1f-.42f/light.coerceAtLeast(.01f)).coerceIn(.16f,.6f))
+        var red=0f; var green=0f; var blue=0f
+        for(y in 0 until 72 step 8) for(x in 0 until 72 step 8) pixels[x,y].let { light=max(light,.3f*it.red+.59f*it.green+.11f*it.blue); red+=it.red/81f; green+=it.green/81f; blue+=it.blue/81f }
+        val mean=Color(red.coerceIn(0f,1f),green.coerceIn(0f,1f),blue.coerceIn(0f,1f))
+        val glow=.3f*red+.59f*green+.11f*blue
+        Haze(image,(1f-.42f/light.coerceAtLeast(.01f)).coerceIn(.16f,.6f),lerp(mean,Color.Black,(1f-.27f/glow.coerceAtLeast(.01f)).coerceIn(.08f,.75f)),lerp(mean,Color.White,.78f))
     }
 }
 
@@ -166,6 +174,44 @@ internal fun Mood(player:Player,song:Track,modifier:Modifier) {
         drawImage(haze.image,dstOffset=IntOffset((-.15f*size.width).toInt(),(-.1f*size.height).toInt()),
             dstSize=IntSize((size.width*1.3f).toInt(),(size.height*1.2f).toInt()),filterQuality=FilterQuality.Low)
         drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha=haze.shade),Color.Black.copy(alpha=(haze.shade+.22f).coerceAtMost(.78f)))))
+    }
+}
+
+/** Okładka, która powoli oddycha, dopóki gra muzyka. */
+@Composable
+internal fun LivingCover(player:Player,song:Track,modifier:Modifier) {
+    val breath=remember { Animatable(0f) }
+    // Na starszych Androidach obraz stoi, bo ciągły ruch kosztowałby je zbyt wiele.
+    val move=player.playing && LocalBlur.current
+    var out by remember { mutableStateOf(true) }
+    LaunchedEffect(move) { while(move) { breath.animateTo(if(out) 1f else 0f,tween(13000,easing=FastOutSlowInEasing)); out=!out } }
+    Box(modifier.clipToBounds()) {
+        AnimatedContent(song,Modifier.fillMaxSize(),contentKey={ it.url },transitionSpec={ (fadeIn(tween(600))+scaleIn(tween(900),1.08f)) togetherWith fadeOut(tween(600)) }) { shown ->
+            Cover(player,shown,Modifier.fillMaxSize().graphicsLayer { val b=breath.value; scaleX=1.02f+.07f*b; scaleY=1.02f+.07f*b; translationY=-size.height*.012f*b; translationX=size.width*.01f*b })
+        }
+    }
+}
+
+/** Okładka przy lewej krawędzi, szeroka na [wide], która rozlewa się w swój kolor na resztę ekranu. */
+@Composable
+internal fun Spill(player:Player,song:Track,wide:Dp,modifier:Modifier) {
+    val haze=rememberHaze(player,song)
+    val tone by animateColorAsState(haze.tone,tween(700))
+    Box(modifier.background(tone)) {
+        // Rozmyta kopia sięga dalej niż ostra, więc kolory wypływają spod okładki.
+        Crossfade(haze,Modifier.width(wide*1.42f).fillMaxHeight(),tween(700)) { shown ->
+            Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy=CompositingStrategy.Offscreen }) {
+                drawImage(shown.image,dstSize=IntSize(size.width.toInt(),size.height.toInt()),filterQuality=FilterQuality.Low)
+                drawRect(Brush.horizontalGradient(.5f to Color.Black,.8f to Color.Black.copy(.35f),1f to Color.Transparent),blendMode=BlendMode.DstIn)
+            }
+        }
+        LivingCover(player,song,Modifier.width(wide).fillMaxHeight().graphicsLayer { compositingStrategy=CompositingStrategy.Offscreen }.drawWithContent {
+            drawContent()
+            drawRect(Brush.verticalGradient(.7f to Color.Transparent,1f to Color.Black.copy(.45f)))
+            drawRect(Brush.horizontalGradient(.56f to Color.Black,.78f to Color.Black.copy(.40f),.97f to Color.Transparent),blendMode=BlendMode.DstIn)
+        })
+        // Cień pod początkiem tekstu, potrzebny przy bardzo jasnych okładkach.
+        Box(Modifier.width(wide*1.42f).fillMaxHeight().background(Brush.horizontalGradient(.45f to Color.Transparent,.7f to Color.Black.copy(.32f),1f to Color.Transparent)))
     }
 }
 
