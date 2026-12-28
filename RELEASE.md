@@ -1,4 +1,10 @@
-Pierwsza publiczna beta FreeWave: Twoje pliki i muzyka z otwartych serwisów, bez reklam.
+FreeWave 0.2 beta: Twoje pliki i muzyka z otwartych serwisów, teraz też na tabletach i telewizorach.
+
+## Który plik pobrać
+
+- **Telefon lub tablet z Androidem:** `FreeWave-0.2-beta-telefon-tablet.apk`
+- **Telewizor z Android TV lub Google TV:** `FreeWave-0.2-beta-telewizor.apk`
+- **iPhone lub iPad:** `FreeWave-0.2-beta-unsigned.ipa`
 
 ## Co jest w środku
 
@@ -8,17 +14,22 @@ Pierwsza publiczna beta FreeWave: Twoje pliki i muzyka z otwartych serwisów, be
 - Tytuły, artyści i okładki odczytywane z plików
 - Dziewięć gotowych okładek playlist i wgrywanie własnych
 - Kolejka, losowanie i powtarzanie
+- Osobna wersja na Android TV i Google TV, sterowana pilotem
+- Nowy układ na tablety z panelem bocznym i odtwarzaczem w dwóch kolumnach
+- Granie na telewizorze przez Chromecast (Android) i AirPlay (iPhone)
 - Teksty utworów z czasem, pobierane z LRCLIB
 - Muzyka z Audius i Internet Archive bez konta, a z Jamendo po wklejeniu darmowego klucza
 - Linki z YouTube i SoundCloud w ich oficjalnych odtwarzaczach, które mogą pokazywać reklamy
 
 ## Instalacja
 
-- **Android 8.0 lub nowszy:** pobierz plik `.apk` i zezwól na instalację z tego źródła. Beta jest podpisana kluczem testowym, więc przed następną wersją może być trzeba ją odinstalować, a to usuwa bibliotekę.
-- **iPhone, iOS 16 lub nowszy:** plik `.ipa` jest niepodpisany. Podpisz go własnym Apple ID, na przykład w AltStore lub Sideloadly.
+- **Android 8.0 lub nowszy:** otwórz plik `.apk` i zezwól na instalację z tego źródła. Beta jest podpisana kluczem testowym, więc przed następną wersją może być trzeba ją odinstalować, a to usuwa bibliotekę.
+- **Telewizor:** wgraj APK z pendrive albo przez aplikację typu Send files to TV.
+- **iPhone i iPad, iOS 16 lub nowszy:** plik `.ipa` jest niepodpisany. Podpisz go własnym Apple ID, na przykład w AltStore lub Sideloadly.
 
 ## Ograniczenia
 
 - Brak sterowania z ekranu blokady
+- Przez Chromecast nie zagrają pliki z telefonu, tylko muzyka z sieci
 - Na Androidzie system może zatrzymać muzykę, gdy aplikacja jest w tle
 - SoundCloud i YouTube grają tylko z linków, poza kolejką i playlistami. Logowanie do SoundCloud tylko sprawdza konto

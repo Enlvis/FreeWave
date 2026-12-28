@@ -14,6 +14,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -21,6 +22,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import java.io.File
@@ -82,7 +86,6 @@ class MainActivity : ComponentActivity(), Audio {
     override fun pickImage(done:(String)->Unit) { useImage=done; gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
     override fun image(name:String):ImageBitmap?=BitmapFactory.decodeFile(File(pictures,name).path)?.asImageBitmap()
     override fun decode(data:ByteArray):ImageBitmap?=shrink(data)?.asImageBitmap()
-    override val loading get()=player!=null && !ready && !failed
     override fun dropImage(name:String) { File(pictures,name).delete() }
     override fun onCreate(state:Bundle?) {
         val bars=SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
@@ -94,38 +97,68 @@ class MainActivity : ComponentActivity(), Audio {
             override fun write(value:String) { saved.edit().putString("library",value).apply() }
         }
         val glass=if(Build.VERSION.SDK_INT>=33) LiquidGlass()::effect else null
+        val tv=BuildConfig.FLAVOR=="tv"
+        findTelevisions(::moveToTelevision,::moveToPhone) { cast=it }
         setContent { App(this@MainActivity,store,embed={ page ->
-            if(playing) player?.pause()
+            if(playing) toggle()
             startActivity(Intent(this@MainActivity,WebPlayerActivity::class.java).putExtra("page",page))
-        },blur=Build.VERSION.SDK_INT>=31,glass=glass) { active,back -> BackHandler(active,back) } }
+        },blur=Build.VERSION.SDK_INT>=31,tv=tv,glass=glass) { active,back -> BackHandler(active,back) } }
     }
-    override fun pick(add:(List<Track>)->Unit) { addFiles=add; chooser.launch(arrayOf("audio/*")) }
+    override fun pick(add:(List<Track>)->Unit) { addFiles=add; 
+        // Wiele telewizorów nie ma systemowego wyboru plików.
+        runCatching { chooser.launch(arrayOf("audio/*")) }.onFailure { addFiles=null; Toast.makeText(this,"To urządzenie nie ma wyboru plików",Toast.LENGTH_LONG).show() }
+    }
     private var player:MediaPlayer?=null
     private var gain=1f
-    override fun volume(level:Float) { gain=level; if(ready) player?.setVolume(level,level) }
     private var ready=false
-    override var failed=false
-    override var ended=false
-    override val playing get()=ready && player?.isPlaying==true
-    override val time get()=if(ready) player!!.currentPosition/1000.0 else 0.0
-    override val duration get()=if(ready) player!!.duration/1000.0 else 0.0
+    private var broken=false
+    private var over=false
+    private val here get()=ready && player?.isPlaying==true
+
+    // Gdy wybrany jest telewizor, wszystkie polecenia idą do niego zamiast do telefonu.
+    private var cast by mutableStateOf<Television?>(null)
+    private val far get()=cast?.takeIf { it.linked }
+    override val outputs get()=cast
+    private var song:Track?=null
+    private var address:String?=null
+    override fun describe(song:Track) { this.song=song }
+
+    override fun volume(level:Float) { gain=level; far?.volume(level) ?: run { if(ready) player?.setVolume(level,level) } }
+    override val playing get()=far?.playing ?: here
+    override val loading get()=far?.loading ?: (player!=null && !ready && !broken)
+    override val failed get()=far?.failed ?: broken
+    override val ended get()=far?.ended ?: over
+    override val time get()=far?.time ?: if(ready) player!!.currentPosition/1000.0 else 0.0
+    override val duration get()=far?.duration ?: if(ready) player!!.duration/1000.0 else 0.0
     override fun start(url:String) {
-        ready=false
-        failed=false
-        ended=false
-        player?.release()
+        address=url
+        val tv=far
+        if(tv!=null) { release(); tv.load(url,song,0.0,true) } else begin(url,0.0,true)
+    }
+    private fun release() { ready=false; broken=false; over=false; player?.release(); player=null }
+    private fun begin(url:String,at:Double,play:Boolean) {
+        release()
         val p=MediaPlayer()
         player=p
         try {
             p.setDataSource(this,Uri.parse(url))
-            p.setOnErrorListener { _,_,_ -> failed=true; ready=false; true }
-            p.setOnPreparedListener { ready=true; it.setVolume(gain,gain); it.start() }
-            p.setOnCompletionListener { ended=true }
+            p.setOnErrorListener { _,_,_ -> if(player===p) { broken=true; ready=false }; true }
+            p.setOnPreparedListener { ready=true; it.setVolume(gain,gain); if(at>0) it.seekTo((at*1000).toInt()); if(play) it.start() }
+            p.setOnCompletionListener { if(player===p) over=true }
             p.prepareAsync()
-        } catch(_:Exception) { failed=true }
+        } catch(_:Exception) { broken=true }
     }
-    override fun toggle() { if(ready) { if(playing) player?.pause() else player?.start() } }
-    override fun seek(seconds:Double) { if(ready) { ended=false; player?.seekTo((seconds*1000).toInt()) } }
-    override fun stop() { ready=false; ended=false; player?.release(); player=null }
-    override fun onDestroy() { ready=false; player?.release(); super.onDestroy() }
+    override fun toggle() { far?.toggle() ?: run { if(ready) { if(here) player?.pause() else player?.start() } } }
+    override fun seek(seconds:Double) { far?.seek(seconds) ?: run { if(ready) { over=false; player?.seekTo((seconds*1000).toInt()) } } }
+    override fun stop() { far?.stop(); address=null; release() }
+
+    private fun moveToTelevision() {
+        val url=address ?: return
+        val at=if(ready) player!!.currentPosition/1000.0 else 0.0
+        val play=here
+        release()
+        cast?.load(url,song,at,play)
+    }
+    private fun moveToPhone(at:Double) { address?.let { begin(it,at,false) } }
+    override fun onDestroy() { cast?.release(); release(); super.onDestroy() }
 }

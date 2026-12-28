@@ -31,8 +31,13 @@ class PreviewTest {
         .mapIndexed { i,(name,artist) -> Track(name,"$i",artist,listOf("Fala","Sól","Peron 4","Zorza","Kwiaty")[i%5]) }
 
     @OptIn(ExperimentalComposeUiApi::class)
-    private fun shot(name:String,full:Boolean=true,glass:Boolean=true,setup:(Player,Nav,FakeAudio)->Unit={_,_,_->}) {
+    private fun shot(name:String,full:Boolean=true,glass:Boolean=true,tv:Boolean=false,outputs:Boolean=false,size:Pair<Int,Int> =if(tv) 1920 to 1080 else 824 to 1740,setup:(Player,Nav,FakeAudio)->Unit={_,_,_->}) {
         val audio=FakeAudio()
+        if(outputs) audio.outputs=object:Outputs {
+            override val devices=listOf(Output("1","Telewizor w salonie"),Output("2","Głośnik w kuchni"))
+            override val active=""
+            override fun open() {}
+        }
         val player=Player(audio)
         val nav=Nav()
         if(full) {
@@ -46,7 +51,7 @@ class PreviewTest {
         setup(player,nav,audio)
         val dir=File("screenshots/redesign").apply { mkdirs() }
         val queue=FrameQueue()
-        val scene=ImageComposeScene(824,1740,Density(2f),queue) { CompositionLocalProvider(LocalGlass provides if(glass) ::skiaGlass else null,LocalBlur provides glass,LocalWeb provides FakeWeb) { Shell(player,nav) } }
+        val scene=ImageComposeScene(size.first,size.second,Density(2f),queue) { CompositionLocalProvider(LocalGlass provides if(glass) ::skiaGlass else null,LocalBlur provides glass,LocalWeb provides FakeWeb) { if(tv) TvShell(player,nav) else Shell(player,nav) } }
         try {
             var frame=scene.render(0)
             for(i in 1..90) { Thread.sleep(9); queue.drain(); frame=scene.render(i*32_000_000L) }
@@ -63,6 +68,26 @@ class PreviewTest {
         shot("07-playlista") { _,n,_ -> n.tab=Tab.Library; n.open(Kind.List,"Na wieczór") }
         shot("08-szukaj") { _,n,_ -> n.tab=Tab.Search }
         shot("09-wyniki") { _,n,_ -> n.tab=Tab.Search; n.query="ve" }
+        val song="[00:50.00] Pierwszy wers piosenki\n[01:02.00] Drugi wers jest trochę dłuższy od pierwszego\n[01:12.50] Teraz śpiewamy ten\n[01:20.00] A ten dopiero nadejdzie\n[01:31.00] I jeszcze jeden na koniec"
+        val flat=2388 to 1668
+        val tall=1668 to 2388
+        shot("tab-1-start",size=flat,outputs=true)
+        shot("tab-2-odtwarzacz",size=flat,outputs=true) { p,n,_ -> n.player=true; p.write(library[6],song) }
+        shot("tab-3-przegladaj",size=flat) { _,n,_ -> n.tab=Tab.Search }
+        shot("tab-4-biblioteka",size=flat) { _,n,_ -> n.tab=Tab.Library }
+        shot("tab-5-playlista",size=flat) { _,n,_ -> n.tab=Tab.Library; n.open(Kind.List,"Na wieczór") }
+        shot("tab-6-kolejka",size=flat) { _,n,_ -> n.player=true; n.view=View.Queue }
+        shot("tab-7-start-pion",size=tall)
+        shot("tab-8-odtwarzacz-pion",size=tall,outputs=true) { p,n,_ -> n.player=true; p.write(library[6],song) }
+        shot("tv-1-start",tv=true)
+        shot("tv-2-odtwarzacz",tv=true) { p,n,_ -> n.player=true; p.write(library[6],song) }
+        shot("tv-3-przegladaj",tv=true) { _,n,_ -> n.tab=Tab.Search }
+        shot("tv-4-wyniki",tv=true) { _,n,_ -> n.tab=Tab.Search; n.query="night" }
+        shot("tv-5-biblioteka",tv=true) { _,n,_ -> n.tab=Tab.Library }
+        shot("tv-6-playlista",tv=true) { _,n,_ -> n.tab=Tab.Library; n.open(Kind.List,"Na wieczór") }
+        shot("tv-7-nowy",full=false,tv=true)
+        shot("tv-8-o-aplikacji",tv=true) { _,n,_ -> n.open(Kind.Account) }
+        shot("30-telewizory",outputs=true) { _,n,_ -> n.player=true; n.casting=true }
         shot("25-gatunek") { _,n,_ -> n.tab=Tab.Search; n.open(Kind.Genre,"Jazz") }
         shot("26-archive") { _,n,_ -> n.tab=Tab.Search; n.open(Kind.Archive,"rainbow") }
         shot("27-konto-serwisy") { _,n,_ -> n.open(Kind.Account) }

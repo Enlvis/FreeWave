@@ -67,6 +67,8 @@ internal fun SearchScreen(player:Player,nav:Nav,embed:((String)->Unit)?) {
     val handler=LocalUriHandler.current
     val catalog=LocalCatalog.current
     val query=nav.query.trim()
+    val wide=wide
+    val columns=if(wide) LocalColumns.current.coerceAtMost(4) else 2
     var note by remember(query) { mutableStateOf("") }
     fun open(url:String) { try { handler.openUri(url) } catch(_:Exception) { note="Nie można otworzyć linku." } }
     fun watch(id:String) { if(embed!=null) embed(youtubePlayer(id)) else open("https://www.youtube.com/watch?v=$id") }
@@ -76,11 +78,11 @@ internal fun SearchScreen(player:Player,nav:Nav,embed:((String)->Unit)?) {
     var asked by remember { mutableStateOf("") }
     LaunchedEffect(query) { if(query.length<2 || video!=null || sound!=null) asked="" else { delay(450); asked=query } }
 
-    Screen("Przeglądaj",actions={ GlassTap(Glyph.user,"Konto") { nav.open(Kind.Account) } }) {
-        item(key="search") { SearchField(nav,Modifier.fillMaxWidth().padding(horizontal=20.dp)) }
+    Screen("Przeglądaj",actions={ if(!wide) GlassTap(Glyph.user,"Konto") { nav.open(Kind.Account) } }) {
+        item(key="search") { SearchField(nav,Modifier.widthIn(max=660.dp).fillMaxWidth().padding(horizontal=20.dp)) }
         if(query.isEmpty()) {
             item { Heading("Gatunki") }
-            items(genres.indices.chunked(2)) { pair ->
+            items(genres.indices.chunked(columns)) { pair ->
                 Row(Modifier.padding(horizontal=20.dp).padding(bottom=14.dp),horizontalArrangement=Arrangement.spacedBy(14.dp)) {
                     pair.forEach { i ->
                         Box(Modifier.weight(1f).aspectRatio(1.6f).press { nav.open(Kind.Genre,genres[i].label) }.clip(RoundedCornerShape(18.dp))) {
@@ -89,6 +91,7 @@ internal fun SearchScreen(player:Player,nav:Nav,embed:((String)->Unit)?) {
                             Text(genres[i].label,Modifier.align(Alignment.BottomStart).padding(13.dp),color=Color.White,fontWeight=FontWeight.Bold,fontSize=16.sp)
                         }
                     }
+                    repeat(columns-pair.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
             return@Screen

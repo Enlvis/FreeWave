@@ -105,13 +105,15 @@ class FileStore(private val file:File) : Store {
     override fun write(value:String) { runCatching { file.parentFile.mkdirs(); file.writeText(value) } }
 }
 
-fun main() {
+/** Dopisz --tv, żeby zobaczyć wersję na telewizor. Strzałki i Enter działają jak pilot. */
+fun main(args:Array<String>) {
+    val tv="--tv" in args
     Platform.startup { Platform.setImplicitExit(false) }
     val audio = DesktopAudio()
     val store = FileStore(File(System.getProperty("user.home"),".freewave/library.json"))
     application {
-        Window({ Platform.exit(); exitApplication() },title="FreeWave",icon=rememberVectorPainter(Glyph.logo),state=rememberWindowState(width=430.dp,height=890.dp)) {
-            App(audio,store,glass=::skiaGlass)
+        Window({ Platform.exit(); exitApplication() },title="FreeWave",icon=rememberVectorPainter(Glyph.logo),state=if(tv) rememberWindowState(width=960.dp,height=580.dp) else rememberWindowState(width=430.dp,height=890.dp)) {
+            App(audio,store,tv=tv,glass=::skiaGlass)
         }
     }
 }

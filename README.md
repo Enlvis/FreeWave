@@ -41,10 +41,24 @@ po wypchnięciu taga zaczynającego się od v.
 
 <p align="center"><b>Przeglądaj</b> gatunki i linki YouTube, śledź <b>tekst</b> wers po wersie i układaj <b>kolejkę</b>.</p>
 
+## Telewizor
+
+- **Android TV i Google TV:** osobny APK z układem sterowanym pilotem. Kod jest w Tv.kt, a wariant pakietu w androidApp/src/tv.
+- **Chromecast:** przycisk telewizora w odtwarzaczu na Androidzie pokazuje urządzenia z tej samej sieci Wi-Fi.
+  Zagra tam muzyka z Audius, Internet Archive i Jamendo. Telewizor sam pobiera dźwięk, więc pliki z telefonu grają tylko na telefonie.
+  Korzysta z zamkniętej biblioteki Google Cast i wymaga Usług Google Play.
+- **iPhone:** ten sam przycisk otwiera AirPlay, który działa także z plikami.
+- Podgląd wersji na telewizor na komputerze: `.\gradlew.bat -PskipAndroid run --args="--tv"`. Strzałki i Enter działają jak pilot.
+
+## Tablet
+
+Od szerokości 720 dp aplikacja pokazuje panel boczny, więcej kafelków w rzędzie i odtwarzacz w dwóch kolumnach.
+Na tablety z Androidem jest ten sam APK co na telefony, a IPA działa też na iPadzie. Kod jest w Tablet.kt.
+
 ## Budowanie
 
 - Android: JDK 21 lub 25, Android SDK 36, ANDROID_HOME lub sdk.dir w local.properties.
-  Uruchom `.\gradlew.bat :androidApp:assembleDebug` w katalogu projektu.
+  Uruchom `.\gradlew.bat :androidApp:assembleMobileDebug` (telefon i tablet) albo `:androidApp:assembleTvDebug` w katalogu projektu.
   Moduł androidApp kompiluje wspólny kod razem z adapterem MediaPlayer. Na iOS gra AVPlayer.
 - iOS: na macOS z Xcode, JDK 21 i XcodeGen wykonaj `cd iosApp && xcodegen generate && open FreeWave.xcodeproj`.
   Wybierz symulator lub skonfiguruj podpis na urządzeniu. Skrypt Xcode buduje framework Shared.

@@ -8,6 +8,9 @@ interface AppleAudio {
     fun volume(level:Float)
     fun choose()
     fun showPage(address:String)
+    /** Systemowe okno wyboru głośników i telewizorów AirPlay. */
+    fun showRoutes()
+    val route:String
     fun start(url:String)
     fun toggle()
     fun stop()
@@ -42,6 +45,12 @@ private fun NSData.toBytes():ByteArray {
 private fun decode(data:NSData):ImageBitmap=skiaImage(data.toBytes())
 
 class AppleBridge(private val native:AppleAudio):Audio {
+    override val outputs=object:Outputs {
+        override val devices=emptyList<Output>()
+        override val active get()=native.route
+        override val system=true
+        override fun open()=native.showRoutes()
+    }
     private var callback:((List<Track>)->Unit)?=null
     override fun pick(add:(List<Track>)->Unit) { callback=add; native.choose() }
     fun imported(name:String,url:String,title:String?,artist:String?,album:String?) { callback?.invoke(listOf(trackOf(name,url,title,artist,album))) }

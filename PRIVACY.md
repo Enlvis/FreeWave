@@ -18,11 +18,15 @@ Wklejony oauth_token trafia wyłącznie do SoundCloud, żeby sprawdzić konto. A
 
 ## Teksty utworów
 
-Gdy otworzysz widok tekstu, aplikacja wysyła tytuł i artystę do lrclib.net. Serwis widzi też Twój adres IP.
+Gdy otworzysz widok tekstu, a na telewizorze odtwarzacz, aplikacja wysyła tytuł i artystę do lrclib.net. Serwis widzi też Twój adres IP.
 
 ## YouTube, Spotify i Invidious
 
 Linki YouTube i SoundCloud grają w odtwarzaczach tych serwisów, które mogą pokazywać reklamy i używać plików cookie. Linki do Spotify i YouTube otwierają te serwisy. Jeśli podasz serwer Invidious, dostanie on wyszukiwane frazy i Twój adres IP.
+
+## Telewizory
+
+Lista telewizorów Chromecast pochodzi z Usług Google Play, które szukają ich w Twojej sieci Wi-Fi i działają na zasadach Google. Do wybranego telewizora trafia adres utworu, tytuł, artysta i okładka. Na iPhonie robi to AirPlay.
 
 ## Uprawnienia
 

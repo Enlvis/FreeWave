@@ -3,6 +3,7 @@ import PhotosUI
 import WebKit
 import Shared
 import AVFoundation
+import AVKit
 import UniformTypeIdentifiers
 
 final class Player: NSObject, ObservableObject, AppleAudio {
@@ -13,6 +14,18 @@ final class Player: NSObject, ObservableObject, AppleAudio {
               ["www.youtube.com", "w.soundcloud.com"].contains(url.host ?? "") else { return }
         player?.pause()
         video = Clip(url: url)
+    }
+    /// System nie ma polecenia otwierającego okno AirPlay, więc naciskamy jego przycisk za użytkownika.
+    private lazy var routes = AVRoutePickerView(frame: CGRect(x: -80, y: -80, width: 44, height: 44))
+    func showRoutes() {
+        if routes.superview == nil {
+            let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+            scene?.windows.first?.addSubview(routes)
+        }
+        routes.subviews.compactMap { $0 as? UIButton }.first?.sendActions(for: .touchUpInside)
+    }
+    var route: String {
+        AVAudioSession.sharedInstance().currentRoute.outputs.first { $0.portType == .airPlay }?.portName ?? ""
     }
     @Published var importing = false
     private var player: AVPlayer?

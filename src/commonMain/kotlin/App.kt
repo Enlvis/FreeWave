@@ -51,11 +51,15 @@ internal class Nav {
     /** Nazwa playlisty, dla której otwarto wybór okładki. */
     var dressing by mutableStateOf<String?>(null)
     var compact by mutableStateOf(false)
+    var casting by mutableStateOf(false)
+    /** Wybrana półka Biblioteki na telewizorze. */
+    var shelf by mutableStateOf(Kind.Songs)
     fun open(kind:Kind,key:String="") { stacks[tab]=stacks[tab].orEmpty()+Page(kind,key); compact=false }
     fun choose(next:Tab) { if(tab==next) stacks[next]=emptyList(); tab=next; compact=false }
-    val canGoBack get()=menu!=null || dressing!=null || player || depth>0 || tab!=Tab.Home
+    val canGoBack get()=casting || menu!=null || dressing!=null || player || depth>0 || tab!=Tab.Home
     fun back() {
         when {
+            casting -> casting=false
             menu!=null -> menu=null
             dressing!=null -> dressing=null
             player && view!=View.Cover -> view=View.Cover
@@ -70,12 +74,12 @@ internal enum class View { Cover,Lyrics,Queue }
 internal data class Menu(val song:Track,val list:String?=null,val choosing:Boolean=false)
 
 @Composable
-fun App(audio:Audio,store:Store,embed:((String)->Unit)?=null,blur:Boolean=true,glass:((Lens)->RenderEffect)?=null,back:@Composable (Boolean,()->Unit)->Unit={ _,_ -> }) {
+fun App(audio:Audio,store:Store,embed:((String)->Unit)?=null,blur:Boolean=true,tv:Boolean=false,glass:((Lens)->RenderEffect)?=null,back:@Composable (Boolean,()->Unit)->Unit={ _,_ -> }) {
     val player=remember { Player(audio,store) }
     val nav=remember { Nav() }
     LaunchedEffect(player) { while(true) { player.poll(); delay(200) } }
     back(nav.canGoBack,nav::back)
-    CompositionLocalProvider(LocalBlur provides blur,LocalGlass provides glass) { Shell(player,nav,embed) }
+    CompositionLocalProvider(LocalBlur provides blur,LocalGlass provides glass) { if(tv) TvShell(player,nav) else Shell(player,nav,embed) }
 }
 
 @Composable
@@ -91,7 +95,12 @@ internal fun Shell(player:Player,nav:Nav,embed:((String)->Unit)?=null) = FreeWav
             }
         }
     }
-    CompositionLocalProvider(LocalCatalog provides catalog) { Box(Modifier.fillMaxSize().background(Tone.base)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Tone.base)) {
+        // Tablet w pionie i poziomie, ale nie telefon obrócony na bok.
+        val tablet=maxWidth>=720.dp && maxHeight>=560.dp
+        val rail=if(tablet) railWidth else 0.dp
+        val columns=if(tablet) ((maxWidth-rail)/165.dp).toInt().coerceIn(3,6) else 2
+    CompositionLocalProvider(LocalCatalog provides catalog,LocalRail provides rail,LocalColumns provides columns) { Box(Modifier.fillMaxSize()) {
         Layers(under={
             Box(Modifier.fillMaxSize().background(Tone.base).nestedScroll(scroll)) {
                 AnimatedContent(Triple(nav.tab,nav.page,nav.depth),transitionSpec={
@@ -102,20 +111,37 @@ internal fun Shell(player:Player,nav:Nav,embed:((String)->Unit)?=null) = FreeWav
                             (slideOutHorizontally(tween(300)) { -it*way/5 }+fadeOut(tween(160)))
                     }
                 }) { (tab,page) ->
-                    when {
-                        page.kind!=Kind.Root -> LibraryPage(player,nav,page,session)
-                        tab==Tab.Home -> HomeScreen(player,nav)
-                        tab==Tab.Library -> LibraryScreen(player,nav)
-                        else -> SearchScreen(player,nav,embed)
+                    // Start sam podkłada baner pod panel boczny, reszta zaczyna się obok niego.
+                    if(page.kind==Kind.Root && tab==Tab.Home) HomeScreen(player,nav)
+                    else Box(Modifier.fillMaxSize().padding(start=rail)) {
+                        when {
+                            page.kind!=Kind.Root -> LibraryPage(player,nav,page,session)
+                            tab==Tab.Library -> LibraryScreen(player,nav)
+                            else -> SearchScreen(player,nav,embed)
+                        }
                     }
                 }
             }
+            if(tablet) player.current?.let { song -> Mood(player,song,Modifier.width(rail).fillMaxHeight().graphicsLayer { alpha=if(nav.tab==Tab.Home && nav.page.kind==Kind.Root) 0f else .75f; compositingStrategy=CompositingStrategy.Offscreen }.drawWithContent {
+                drawContent()
+                drawRect(Brush.horizontalGradient(.55f to Color.Black,1f to Color.Transparent),blendMode=BlendMode.DstIn)
+            }) }
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(120.dp).background(Brush.verticalGradient(listOf(Color.Transparent,Tone.base.copy(.7f)))))
-        }) { BottomBar(player,nav,Modifier.align(Alignment.BottomCenter)) }
+        }        ) {
+            if(tablet) {
+                Sidebar(player,nav,Modifier.align(Alignment.CenterStart))
+                player.current?.let { song ->
+                    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start=rail).navigationBarsPadding().padding(horizontal=24.dp).padding(bottom=14.dp),contentAlignment=Alignment.Center) {
+                        MiniPlayer(player,song,Modifier.widthIn(max=540.dp).fillMaxWidth().height(62.dp)) { nav.view=View.Cover; nav.player=true }
+                    }
+                }
+            } else BottomBar(player,nav,Modifier.align(Alignment.BottomCenter))
+        }
         PlayerSheet(player,nav)
         SongMenu(player,nav)
         CoverMenu(player,nav)
-    } }
+        OutputMenu(player,nav)
+    } } }
 }
 
 private fun mix(a:Dp,b:Dp,t:Float)=a+(b-a)*t
@@ -166,7 +192,7 @@ private fun Tabs(nav:Nav,modifier:Modifier) {
 }
 
 @Composable
-internal fun SearchField(nav:Nav,modifier:Modifier) {
+internal fun SearchField(nav:Nav,modifier:Modifier,hint:String="Utwór, artysta lub link YouTube") {
     val focus=LocalFocusManager.current
     val target=remember { FocusRequester() }
     LaunchedEffect(nav.typing) { if(nav.typing) { nav.typing=false; runCatching { target.requestFocus() } } }
@@ -177,7 +203,7 @@ internal fun SearchField(nav:Nav,modifier:Modifier) {
             keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),keyboardActions=KeyboardActions(onSearch={focus.clearFocus()}),
             decorationBox={ field ->
                 Box(contentAlignment=Alignment.CenterStart) {
-                    if(nav.query.isEmpty()) Text("Utwór, artysta lub link YouTube",color=Tone.muted,fontSize=16.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                    if(nav.query.isEmpty()) Text(hint,color=Tone.muted,fontSize=16.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                     field()
                 }
             })
@@ -277,6 +303,24 @@ private fun BoxScope.CoverMenu(player:Player,nav:Nav) = Sheet(nav.dressing,{nav.
     }
     MenuRow(Glyph.image,"Wgraj własną",Tone.accentSoft) { player.audio.pickImage { choose("own:$it") } }
     if(list.urls.isNotEmpty()) MenuRow(Glyph.album,"Użyj okładki pierwszego utworu") { choose("") }
+}
+
+/** Lista telewizorów i głośników w tej samej sieci Wi-Fi. */
+@Composable
+private fun BoxScope.OutputMenu(player:Player,nav:Nav) {
+    val outputs=player.audio.outputs ?: return
+    if(nav.casting) DisposableEffect(outputs) { outputs.open(); onDispose { outputs.close() } }
+    Sheet(if(nav.casting) outputs else null,{nav.casting=false}) { found ->
+        Text("Gdzie ma grać?",Modifier.padding(horizontal=22.dp,vertical=12.dp).semantics { heading() },fontWeight=FontWeight.Bold,fontSize=20.sp)
+        fun pick(device:Output?) { found.choose(device); nav.casting=false }
+        MenuRow(Glyph.phone,"Ten telefon",if(player.output.isEmpty()) Tone.accentSoft else Tone.text) { pick(null) }
+        found.devices.forEach { device -> MenuRow(Glyph.tv,device.name,if(player.output==device.name) Tone.accentSoft else Tone.text) { pick(device) } }
+        if(found.devices.isEmpty()) Row(Modifier.padding(horizontal=22.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically) {
+            CircularProgressIndicator(Modifier.size(20.dp),color=Tone.accentSoft,strokeWidth=2.dp)
+            Text("Szukam telewizorów w tej samej sieci Wi-Fi",Modifier.padding(start=17.dp),color=Tone.muted,fontSize=15.sp,lineHeight=20.sp)
+        }
+        Text("Na telewizorze zagra muzyka z Audius, Internet Archive i Jamendo. Pliki z telefonu grają tylko tutaj.",Modifier.padding(horizontal=22.dp,vertical=12.dp),color=Tone.muted,fontSize=14.sp,lineHeight=19.sp)
+    }
 }
 
 @Composable

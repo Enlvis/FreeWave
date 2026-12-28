@@ -96,6 +96,8 @@ internal object Glyph {
     val trash=make("trash",line="M4.5 7H19.5M9.5 7V4.5H14.5V7M6.5 7L7.4 19.5H16.6L17.5 7M10.4 10.8V15.8M13.6 10.8V15.8")
     val link=make("link",line="M14 4.5H19.5V10M19.2 4.8L11 13M10 6H7A2.5 2.5 0 0 0 4.5 8.5V17A2.5 2.5 0 0 0 7 19.5H15.5A2.5 2.5 0 0 0 18 17V14")
     val image=make("image",line="M6.5 4H17.5A2.5 2.5 0 0 1 20 6.5V17.5A2.5 2.5 0 0 1 17.5 20H6.5A2.5 2.5 0 0 1 4 17.5V6.5A2.5 2.5 0 0 1 6.5 4M4.3 16.6L8.8 12L16.5 19.8M13.4 16.6L16 14L19.8 17.6M15.3 8.4H15.4")
+    val tv=make("tv",line="M5.5 5H18.5A2.2 2.2 0 0 1 20.7 7.2V14.8A2.2 2.2 0 0 1 18.5 17H5.5A2.2 2.2 0 0 1 3.3 14.8V7.2A2.2 2.2 0 0 1 5.5 5M8.5 20.2H15.5")
+    val phone=make("phone",line="M9 3.2H15A2.2 2.2 0 0 1 17.2 5.4V18.6A2.2 2.2 0 0 1 15 20.8H9A2.2 2.2 0 0 1 6.8 18.6V5.4A2.2 2.2 0 0 1 9 3.2M11 17.8H13")
     val document=make("document",line="M7 3.8H13.5L18.5 8.8V18A2.2 2.2 0 0 1 16.3 20.2H7.7A2.2 2.2 0 0 1 5.5 18V6A2.2 2.2 0 0 1 7.7 3.8M13.3 4V9H18.3M9 13H15M9 16.4H13")
     val logo=ImageVector.Builder("logo",24.dp,24.dp,1254f,1254f).apply {
         addPath(addPathNodes(LogoPath),fill=SolidColor(Tone.accent))

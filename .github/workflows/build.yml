@@ -24,7 +24,9 @@ jobs:
         run: |
           set -o pipefail
           sh gradlew "$JVM" :androidApp:assembleRelease --console=plain 2>&1 | tee build.log
-          mkdir out && cp androidApp/build/outputs/apk/release/androidApp-release.apk out/FreeWave-0.1-beta.apk
+          mkdir out
+          cp androidApp/build/outputs/apk/mobile/release/androidApp-mobile-release.apk out/FreeWave-0.2-beta-telefon-tablet.apk
+          cp androidApp/build/outputs/apk/tv/release/androidApp-tv-release.apk out/FreeWave-0.2-beta-telewizor.apk
       - name: Show errors
         if: failure()
         run: |
@@ -49,7 +51,7 @@ jobs:
           app=build/Release-iphoneos/FreeWave.app
           test "$(plutil -extract CADisableMinimumFrameDurationOnPhone raw "$app/Info.plist")" = true
           mkdir -p Payload ../out && cp -R "$app" Payload/
-          zip -qry ../out/FreeWave-0.1-beta-unsigned.ipa Payload
+          zip -qry ../out/FreeWave-0.2-beta-unsigned.ipa Payload
       - name: Show errors
         if: failure()
         run: |
@@ -72,7 +74,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release create "$GITHUB_REF_NAME" --prerelease --verify-tag --title "FreeWave 0.1 beta" --notes-file RELEASE.md
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "FreeWave 0.2 beta" --notes-file RELEASE.md
           fi
           gh release upload "$GITHUB_REF_NAME" out/* --clobber
-          gh release edit "$GITHUB_REF_NAME" --prerelease --title "FreeWave 0.1 beta" --notes-file RELEASE.md
+          gh release edit "$GITHUB_REF_NAME" --title "FreeWave 0.2 beta" --notes-file RELEASE.md

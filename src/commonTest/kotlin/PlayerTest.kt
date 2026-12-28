@@ -3,6 +3,7 @@ import kotlin.test.*
 
 internal class FakeAudio:Audio {
     val started=mutableListOf<String>()
+    override var outputs:Outputs?=null
     override var playing=false
     override var ended=false
     override var failed=false

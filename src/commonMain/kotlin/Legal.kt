@@ -5,7 +5,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 
-internal const val AppVersion="0.1-beta"
+internal const val AppVersion="0.2-beta"
 
 /** Te same dokumenty są w PRIVACY.md i TERMS.md. Zmieniaj je razem. */
 internal val PrivacyText=listOf(
@@ -13,8 +13,9 @@ internal val PrivacyText=listOf(
     "Co zostaje na urządzeniu" to "Lista utworów, ulubione, playlisty, wgrane okładki, historia odtwarzania, pobrane teksty i adres serwera Invidious. Usuniesz je, odinstalowując aplikację.",
     "Muzyka z sieci" to "Start pobiera listę popularnych utworów z Audius. Gdy szukasz, wpisana fraza trafia do Audius, Internet Archive i Jamendo, jeśli podasz jego klucz. Serwisy, z których grasz lub oglądasz okładki, widzą też Twój adres IP.",
     "SoundCloud" to "Wklejony oauth_token trafia wyłącznie do SoundCloud, żeby sprawdzić konto. Aplikacja trzyma go w pamięci i zapomina po wylogowaniu lub zamknięciu.",
-    "Teksty utworów" to "Gdy otworzysz widok tekstu, aplikacja wysyła tytuł i artystę do lrclib.net. Serwis widzi też Twój adres IP.",
+    "Teksty utworów" to "Gdy otworzysz widok tekstu, a na telewizorze odtwarzacz, aplikacja wysyła tytuł i artystę do lrclib.net. Serwis widzi też Twój adres IP.",
     "YouTube, Spotify i Invidious" to "Linki YouTube i SoundCloud grają w odtwarzaczach tych serwisów, które mogą pokazywać reklamy i używać plików cookie. Linki do Spotify i YouTube otwierają te serwisy. Jeśli podasz serwer Invidious, dostanie on wyszukiwane frazy i Twój adres IP.",
+    "Telewizory" to "Lista telewizorów Chromecast pochodzi z Usług Google Play, które szukają ich w Twojej sieci Wi-Fi i działają na zasadach Google. Do wybranego telewizora trafia adres utworu, tytuł, artysta i okładka. Na iPhonie robi to AirPlay.",
     "Uprawnienia" to "Aplikacja otwiera tylko te pliki i zdjęcia, które sam wybierzesz, oraz korzysta z internetu.",
     "Kontakt" to "Pytania i zgłoszenia: github.com/Enlvis/FreeWave/issues. Nie wklejaj tam tokenów. Stan na 28 grudnia 2026.")
 internal val TermsText=listOf(

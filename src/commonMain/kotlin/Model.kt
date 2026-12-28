@@ -8,7 +8,24 @@ data class Track(val name:String,val url:String,val artist:String="",val album:S
 /** [cover]: "set:3" to gotowa okładka, "own:plik.jpg" to wgrana, a pusta oznacza okładkę pierwszego utworu. */
 data class Playlist(val name:String,val urls:List<String>,val cover:String="")
 
+/** Urządzenie, na którym może zagrać muzyka, na przykład telewizor. */
+data class Output(val id:String,val name:String)
+interface Outputs {
+    val devices:List<Output>
+    /** Nazwa urządzenia, na którym teraz gra. Pusta oznacza ten telefon. */
+    val active:String
+    /** System ma własne okno wyboru (AirPlay), więc nie pokazujemy listy. */
+    val system:Boolean get()=false
+    fun open()
+    fun close() {}
+    fun choose(device:Output?) {}
+}
+
 interface Audio {
+    /** Granie na telewizorze. Brak, gdy urządzenie tego nie potrafi. */
+    val outputs:Outputs? get()=null
+    /** Opis utworu dla ekranu telewizora, podawany tuż przed [start]. */
+    fun describe(song:Track) {}
     fun volume(level:Float)
     fun pick(add:(List<Track>)->Unit)
     fun start(url:String)
@@ -78,6 +95,7 @@ class Player(val audio:Audio,private val store:Store=NoStore) {
     var playing by mutableStateOf(false); private set
     var failed by mutableStateOf(false); private set
     var loading by mutableStateOf(false); private set
+    var output by mutableStateOf(""); private set
     var time by mutableStateOf(0.0); private set
     var total by mutableStateOf(0.0); private set
     var volume by mutableStateOf(1f); private set
@@ -90,6 +108,7 @@ class Player(val audio:Audio,private val store:Store=NoStore) {
     val problem get()=when {
         !failed -> ""
         blocked -> "Podaj klucz Jamendo w Koncie"
+        output.isNotEmpty() && current?.let { sourceOf(it.url) }==null && audio.outputs?.system==false -> "Na telewizorze zagra tylko muzyka z sieci"
         current?.let { sourceOf(it.url) }!=null -> "Nie można odtworzyć. Sprawdź internet"
         else -> "Nie można odtworzyć pliku"
     }
@@ -99,6 +118,7 @@ class Player(val audio:Audio,private val store:Store=NoStore) {
     fun poll() {
         playing=audio.playing
         loading=loaded && audio.loading
+        output=audio.outputs?.active.orEmpty()
         time=audio.time.takeIf { loaded && it.isFinite() } ?: 0.0
         total=audio.duration.takeIf { loaded && it.isFinite() && it>0 } ?: 0.0
         failed=loaded && (audio.failed || blocked)
@@ -118,6 +138,7 @@ class Player(val audio:Audio,private val store:Store=NoStore) {
         time=0.0; total=0.0
         val address=streamUrl(song.url,jamendo)
         blocked=address==null
+        audio.describe(song)
         if(address!=null) audio.start(address) else audio.stop()
         recent=(listOf(song.url)+recent).distinct().take(24)
         guests=(listOf(song)+guests).distinctBy { it.url }.filter { it.url in recent && !owns(it) }
