@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/logo.svg" width="128" alt="Logo FreeWave"></p>
+<p align="center"><img src="assets/logo_wo_bg.png" width="128" alt="Logo FreeWave"></p>
 
 <h1 align="center">FreeWave</h1>
 
