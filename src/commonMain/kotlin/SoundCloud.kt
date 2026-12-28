@@ -48,7 +48,7 @@ class SoundCloudSession {
 }
 
 @Composable
-internal fun SoundCloudAccount(session:SoundCloudSession,host:String,changeHost:(String)->Unit,open:(Kind)->Unit) {
+internal fun SoundCloudAccount(session:SoundCloudSession,host:String,changeHost:(String)->Unit,key:String,changeKey:(String)->Unit,open:(Kind)->Unit) {
     var input by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
@@ -60,19 +60,27 @@ internal fun SoundCloudAccount(session:SoundCloudSession,host:String,changeHost:
         scope.launch { try { message=session.login(key) } finally { busy=false } }
     }
     Column(Modifier.fillMaxWidth().padding(horizontal=20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
-        Card("SoundCloud") {
+        Card("Działa od razu") {
+            Text("Audius i Internet Archive grają bez konta i bez klucza. Linki z YouTube i SoundCloud wklej w zakładce Przeglądaj.",color=Tone.muted,fontSize=15.sp,lineHeight=21.sp)
+        }
+        Card("Jamendo") {
+            Text("Muzyka na wolnych licencjach. Załóż darmową aplikację na devportal.jamendo.com i wklej jej Client ID.",color=Tone.muted,fontSize=15.sp,lineHeight=21.sp)
+            Entry(key,changeKey,"Client ID")
+            if(key.isNotEmpty()) Text(if(validKey(key)) "Zapisany. Wyniki pojawią się w wyszukiwarce." else "Client ID to same litery i cyfry.",color=if(validKey(key)) Tone.muted else Tone.accentSoft,fontSize=14.sp)
+        }
+        Card("Konto SoundCloud") {
             if(session.name!=null) {
                 Text("Zalogowano jako ${session.name}")
                 Pill("Wyloguj",null,false,Modifier.fillMaxWidth()) { session.logout() }
             } else {
-                Text("Wklej oauth_token ze swojego konta. FreeWave wyśle go tylko do SoundCloud i zapomni po zamknięciu aplikacji.",color=Tone.muted,fontSize=15.sp,lineHeight=21.sp)
+                Text("Na razie tylko sprawdza konto, bo API SoundCloud daje aplikacjom 30-sekundowe fragmenty. Linki grają bez logowania. Token trafia tylko do SoundCloud i znika po zamknięciu aplikacji.",color=Tone.muted,fontSize=15.sp,lineHeight=21.sp)
                 Entry(input,{input=it},"oauth_token",secret=true,submit=::login)
                 Pill(if(busy) "Sprawdzam…" else "Zaloguj się",null,true,Modifier.fillMaxWidth(),!busy && input.isNotBlank(),::login)
                 if(message.isNotEmpty()) Text(message,color=Tone.accentSoft,fontSize=15.sp,lineHeight=21.sp)
             }
         }
         Card("Wyniki z YouTube") {
-            Text("Adres serwera Invidious włącza wyniki w zakładce Szukaj. Linki z YouTube działają bez niego.",color=Tone.muted,fontSize=15.sp,lineHeight=21.sp)
+            Text("Adres serwera Invidious włącza wyniki w zakładce Przeglądaj. Linki z YouTube działają bez niego.",color=Tone.muted,fontSize=15.sp,lineHeight=21.sp)
             Entry(host,changeHost,"https://adres-serwera")
             if(host.isNotBlank() && !validHost(host)) Text("Adres musi zaczynać się od https:// i nie może mieć ścieżki.",color=Tone.accentSoft,fontSize=14.sp)
         }

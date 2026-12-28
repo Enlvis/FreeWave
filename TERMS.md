@@ -6,11 +6,11 @@ To darmowy odtwarzacz muzyki o otwartym kodzie na licencji MIT. Wersja beta moż
 
 ## Twoja muzyka
 
-Dodawaj tylko pliki i okładki, z których możesz legalnie korzystać. FreeWave nie udostępnia muzyki i nie daje do niej praw.
+Dodawaj tylko pliki i okładki, z których możesz legalnie korzystać. Utwory z Audius, Internet Archive i Jamendo należą do ich twórców i mają własne licencje. FreeWave ich nie przechowuje i nie daje do nich praw.
 
 ## Inne serwisy
 
-YouTube, Spotify, SoundCloud, LRCLIB i Invidious to niezależne usługi z własnymi regulaminami. FreeWave nie jest z nimi powiązany.
+Audius, Internet Archive, Jamendo, YouTube, Spotify, SoundCloud, LRCLIB i Invidious to niezależne usługi z własnymi regulaminami. FreeWave nie jest z nimi powiązany.
 
 ## Token SoundCloud
 

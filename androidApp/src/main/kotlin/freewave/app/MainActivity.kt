@@ -81,6 +81,8 @@ class MainActivity : ComponentActivity(), Audio {
     }
     override fun pickImage(done:(String)->Unit) { useImage=done; gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
     override fun image(name:String):ImageBitmap?=BitmapFactory.decodeFile(File(pictures,name).path)?.asImageBitmap()
+    override fun decode(data:ByteArray):ImageBitmap?=shrink(data)?.asImageBitmap()
+    override val loading get()=player!=null && !ready && !failed
     override fun dropImage(name:String) { File(pictures,name).delete() }
     override fun onCreate(state:Bundle?) {
         val bars=SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
@@ -92,9 +94,9 @@ class MainActivity : ComponentActivity(), Audio {
             override fun write(value:String) { saved.edit().putString("library",value).apply() }
         }
         val glass=if(Build.VERSION.SDK_INT>=33) LiquidGlass()::effect else null
-        setContent { App(this@MainActivity,store,youtube={ id ->
+        setContent { App(this@MainActivity,store,embed={ page ->
             if(playing) player?.pause()
-            startActivity(Intent(this@MainActivity,YouTubeActivity::class.java).putExtra("video",id))
+            startActivity(Intent(this@MainActivity,WebPlayerActivity::class.java).putExtra("page",page))
         },blur=Build.VERSION.SDK_INT>=31,glass=glass) { active,back -> BackHandler(active,back) } }
     }
     override fun pick(add:(List<Track>)->Unit) { addFiles=add; chooser.launch(arrayOf("audio/*")) }

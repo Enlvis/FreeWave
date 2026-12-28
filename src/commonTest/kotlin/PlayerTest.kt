@@ -89,6 +89,20 @@ class PlayerTest {
         assertEquals("zwykly",pickLyrics(body,197.5))
         assertEquals("",pickLyrics(body,100.0))
     }
+    @Test fun networkTracksPlayAndSurviveRestart() {
+        val store=MemoryStore(); val audio=FakeAudio(); val p=ready(audio,store)
+        val web=Track("Sieć","audius:x5dg3","ATTLAS",art="https://a/b.jpg",link="https://audius.co/x")
+        p.play(listOf(web)); assertEquals("https://api.audius.co/v1/tracks/x5dg3/stream?app_name=FreeWave",audio.started.last())
+        assertFalse(p.owns(web)); assertEquals(web,Player(FakeAudio(),store).current)
+        p.like(web); assertTrue(p.owns(web)); assertEquals(web,Player(FakeAudio(),store).songs.last())
+    }
+    @Test fun jamendoNeedsKey() {
+        val audio=FakeAudio(); val p=ready(audio)
+        p.play(listOf(Track("J","jamendo:12"))); p.poll(); assertTrue(audio.started.isEmpty()); assertTrue("Jamendo" in p.problem)
+        p.key("abc12345"); p.toggle(); p.poll(); assertTrue("id=12" in audio.started.single()); assertEquals("",p.problem)
+    }
+    @Test fun readsOlderLibrary() =
+        assertEquals(Track("A","a","Ola","Lato"),Player(FakeAudio(),MemoryStore("""{"songs":[["a","A","Ola","Lato"]]}""")).songs.single())
     @Test fun damagedStoreStartsEmpty() = assertTrue(Player(FakeAudio(),MemoryStore("{oops")).songs.isEmpty())
     @Test fun names() {
         assertEquals(Track("Tytuł","u","Ola"),trackOf("Ola - Tytuł.mp3","u"))

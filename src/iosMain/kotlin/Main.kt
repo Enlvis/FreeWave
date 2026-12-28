@@ -1,15 +1,13 @@
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.window.ComposeUIViewController
 import kotlinx.cinterop.*
-import org.jetbrains.skia.Image
 import platform.Foundation.*
 import platform.posix.memcpy
 
 interface AppleAudio {
     fun volume(level:Float)
     fun choose()
-    fun showVideo(id:String)
+    fun showPage(address:String)
     fun start(url:String)
     fun toggle()
     fun stop()
@@ -18,6 +16,7 @@ interface AppleAudio {
     fun chooseImage()
     fun image(name:String):NSData?
     fun dropImage(name:String)
+    val loading:Boolean
     val playing:Boolean
     val ended:Boolean
     val failed:Boolean
@@ -40,7 +39,7 @@ private fun NSData.toBytes():ByteArray {
     return target
 }
 
-private fun decode(data:NSData):ImageBitmap=Image.makeFromEncoded(data.toBytes()).toComposeImageBitmap()
+private fun decode(data:NSData):ImageBitmap=skiaImage(data.toBytes())
 
 class AppleBridge(private val native:AppleAudio):Audio {
     private var callback:((List<Track>)->Unit)?=null
@@ -57,10 +56,12 @@ class AppleBridge(private val native:AppleAudio):Audio {
     override fun toggle()=native.toggle()
     override fun stop()=native.stop()
     override fun seek(seconds:Double)=native.seek(seconds)
+    override fun decode(data:ByteArray):ImageBitmap?=skiaImage(data)
+    override val loading get()=native.loading
     override val playing get()=native.playing
     override val ended get()=native.ended
     override val failed get()=native.failed
     override val time get()=native.time
     override val duration get()=native.duration
-    fun controller()=ComposeUIViewController { App(this@AppleBridge,AppleStore,youtube=native::showVideo,glass=::skiaGlass) }
+    fun controller()=ComposeUIViewController { App(this@AppleBridge,AppleStore,embed=native::showPage,glass=::skiaGlass) }
 }

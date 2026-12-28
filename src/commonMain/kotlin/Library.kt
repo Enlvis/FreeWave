@@ -151,7 +151,8 @@ internal fun SongRow(player:Player,nav:Nav,song:Track,number:Int?=null,list:Stri
         else Cover(player,song,Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)))
         Column(Modifier.weight(1f).padding(start=if(number!=null) 0.dp else 13.dp,end=6.dp)) {
             Text(song.name,maxLines=1,overflow=TextOverflow.Ellipsis,fontSize=16.sp,lineHeight=20.sp,color=if(active) Tone.accentSoft else Tone.text)
-            if(song.artist.isNotEmpty() && number==null) Text(song.artist,maxLines=1,overflow=TextOverflow.Ellipsis,fontSize=14.sp,lineHeight=18.sp,color=Tone.muted)
+            val under=listOf(song.artist,sourceOf(song.url)?.label.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ")
+            if(under.isNotEmpty() && number==null) Text(under,maxLines=1,overflow=TextOverflow.Ellipsis,fontSize=14.sp,lineHeight=18.sp,color=Tone.muted)
         }
         if(player.liked(song)) Icon(Glyph.heartFull,"Ulubiony",Modifier.size(14.dp),tint=Tone.accent)
         IconTap(Glyph.more,"Więcej opcji",size=21.dp,tint=Tone.muted) { nav.menu=Menu(song,list) }
@@ -204,7 +205,9 @@ internal fun LibraryPage(player:Player,nav:Nav,page:Page,session:SoundCloudSessi
         Kind.Album -> Collection(player,nav,page.key,player.songs.filter { it.album==page.key },null)
         Kind.List -> Collection(player,nav,page.key,player.resolve(player.playlists.firstOrNull { it.name==page.key }?.urls.orEmpty()),page.key)
         Kind.Playlists -> Playlists(player,nav)
-        Kind.Account -> Screen("Konto",nav::back) { item { SoundCloudAccount(session,player.host,player::server) { nav.open(it) } } }
+        Kind.Account -> Screen("Konto",nav::back) { item { SoundCloudAccount(session,player.host,player::server,player.jamendo,player::key) { nav.open(it) } } }
+        Kind.Genre -> GenrePage(player,nav,page.key)
+        Kind.Archive -> ArchivePage(player,nav,page.key)
         Kind.Privacy -> Reading("Polityka prywatności",PrivacyText,nav::back)
         Kind.Terms -> Reading("Regulamin",TermsText,nav::back)
         Kind.Root -> Unit
@@ -223,7 +226,7 @@ private fun SongList(player:Player,nav:Nav,title:String,songs:List<Track>,empty:
 }
 
 @Composable
-private fun GroupRow(cover:@Composable (Modifier)->Unit,name:String,info:String,shape:Shape,action:()->Unit) {
+internal fun GroupRow(cover:@Composable (Modifier)->Unit,name:String,info:String,shape:Shape,action:()->Unit) {
     Row(Modifier.fillMaxWidth().clickable(role=Role.Button,onClick=action).padding(horizontal=side,vertical=8.dp),verticalAlignment=Alignment.CenterVertically) {
         cover(Modifier.size(56.dp).clip(shape))
         Column(Modifier.weight(1f).padding(horizontal=14.dp)) {
@@ -249,7 +252,7 @@ private fun Playlists(player:Player,nav:Nav) {
 
 /** Strona albumu lub playlisty z dużą okładką. */
 @Composable
-private fun Collection(player:Player,nav:Nav,title:String,songs:List<Track>,list:String?) {
+private fun Collection(player:Player,nav:Nav,title:String,songs:List<Track>,list:String?,note:String="") {
     var asking by remember { mutableStateOf(false) }
     Screen(title,nav::back,large=false,actions={ if(list!=null) { GlassTap(Glyph.image,"Zmień okładkę") { nav.dressing=list }; GlassTap(Glyph.trash,"Usuń playlistę") { asking=true } } }) {
         item {
@@ -274,6 +277,47 @@ private fun Collection(player:Player,nav:Nav,title:String,songs:List<Track>,list
         if(songs.isEmpty()) { item { Empty("Pusta playlista","Dodaj utwory z menu z trzema kropkami przy tytule.") }; return@Screen }
         item { PlayButtons(player,songs,title) }
         itemsIndexed(songs,key={_,s->s.url}) { i,song -> SongRow(player,nav,song,if(list==null) i+1 else null,list) { player.play(songs,song,from=title) } }
-        item { Text(songCount(songs.size),Modifier.padding(horizontal=side,vertical=18.dp),color=Tone.muted,fontSize=14.sp) }
+        item { Text(songCount(songs.size)+note,Modifier.padding(horizontal=side,vertical=18.dp),color=Tone.muted,fontSize=14.sp) }
+    }
+}
+
+/** Popularne utwory z Audius, wszystkie albo z jednego gatunku. */
+@Composable
+private fun GenrePage(player:Player,nav:Nav,key:String) {
+    val catalog=LocalCatalog.current
+    val genre=genres.firstOrNull { it.label==key }
+    val title=genre?.label ?: "Popularne"
+    val found=rememberFetch(key) { catalog.trending(genre?.audius.orEmpty()) }
+    val songs=found.value.orEmpty()
+    Screen(title,nav::back) {
+        if(songs.isEmpty()) { item { Waiting(found,"Nic tu teraz nie ma") }; return@Screen }
+        item { Text("Najczęściej słuchane w tym tygodniu na Audius",Modifier.padding(horizontal=side).padding(bottom=12.dp),color=Tone.muted,fontSize=15.sp) }
+        item { PlayButtons(player,songs,"$title, Audius") }
+        items(songs,key={it.url}) { song -> SongRow(player,nav,song) { player.play(songs,song,from="$title, Audius") } }
+    }
+}
+
+@Composable
+private fun ArchivePage(player:Player,nav:Nav,id:String) {
+    val catalog=LocalCatalog.current
+    val found=rememberFetch(id) { catalog.album(id) }
+    val album=found.value
+    if(album!=null && album.second.isNotEmpty()) Collection(player,nav,album.first.title,album.second,null," z Internet Archive")
+    else Screen("Album",nav::back) { item { Waiting(found,"Brak plików MP3",album!=null) } }
+}
+
+/** Kółko, błąd z ponowieniem albo informacja, że nic nie ma. */
+@Composable
+internal fun Waiting(fetch:Fetch<*>,empty:String,done:Boolean=!fetch.busy) {
+    Column(Modifier.fillMaxWidth().padding(horizontal=36.dp,vertical=54.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+        when {
+            fetch.failed -> {
+                Text("Nie udało się pobrać",fontWeight=FontWeight.Bold,fontSize=20.sp)
+                Text("Sprawdź internet i spróbuj jeszcze raz.",Modifier.padding(top=6.dp,bottom=18.dp),color=Tone.muted,textAlign=TextAlign.Center)
+                Pill("Spróbuj ponownie",null,false) { fetch.attempt++ }
+            }
+            done -> Text(empty,color=Tone.muted)
+            else -> CircularProgressIndicator(color=Tone.accentSoft,strokeWidth=3.dp)
+        }
     }
 }

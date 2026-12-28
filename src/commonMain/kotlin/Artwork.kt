@@ -115,9 +115,13 @@ private fun DrawScope.paintArtwork(index:Int) {
 /** Okładka z pliku, a gdy jej nie ma, grafika wygenerowana z nazwy albumu lub utworu. */
 @Composable
 internal fun Cover(player:Player,song:Track,modifier:Modifier) {
+    val web=LocalWeb.current
     LaunchedEffect(song.url) {
         if(song.url !in player.covers) {
-            val image=withContext(Dispatchers.Default) { runCatching { player.audio.cover(song.url) }.getOrNull() }
+            val image=withContext(Dispatchers.Default) {
+                try { if(song.art.isEmpty()) player.audio.cover(song.url) else player.audio.decode(web.bytes(song.art)) }
+                catch(e:CancellationException) { throw e } catch(_:Exception) { null }
+            }
             if(player.covers.size>=80) player.covers.keys.toList().take(20).forEach { player.covers.remove(it) }
             player.covers[song.url]=image
         }
@@ -230,3 +234,7 @@ internal fun Preset(index:Int,modifier:Modifier) {
         }
     }
 }
+
+/** Obraz z sieci spoza biblioteki, na przykład okładka albumu w wynikach. */
+@Composable
+internal fun Picture(player:Player,url:String,name:String,modifier:Modifier) = Cover(player,Track(name,url,art=url),modifier)

@@ -2,7 +2,7 @@
 
 # FreeWave
 
-Odtwarzacz własnej muzyki na Androida i iOS, bez reklam. Wspólny interfejs w Kotlinie
+Odtwarzacz na Androida i iOS: Twoje pliki oraz muzyka z otwartych serwisów, bez reklam. Wspólny interfejs w Kotlinie
 i Compose Multiplatform jest w src/commonMain. Kod jest na licencji MIT.
 
 <p align="center"><img src="assets/screens/podglad.webp" width="100%" alt="Trzy ekrany FreeWave: Start z wybranymi miksami, odtwarzacz z okładką na całą szerokość i Biblioteka"></p>
@@ -10,6 +10,20 @@ i Compose Multiplatform jest w src/commonMain. Kod jest na licencji MIT.
 Biblioteka, ulubione, playlisty i kolejka działają na plikach z urządzenia. Tytuły, artystów
 i okładki FreeWave odczytuje z tagów, a gdy ich brakuje, z nazwy "Artysta - Tytuł".
 Dane zostają na urządzeniu. Zobacz [politykę prywatności](PRIVACY.md) i [regulamin](TERMS.md).
+
+## Skąd gra muzyka
+
+| Źródło | Jak działa |
+| --- | --- |
+| Pliki z urządzenia | Biblioteka, kolejka, playlisty, tagi i okładki |
+| [Audius](https://docs.audius.co/api) | Szukanie, gatunki i popularne utwory, bez klucza. Omija utwory z ograniczonym dostępem |
+| [Internet Archive](https://archive.org/developers/) | Albumy netlabeli i koncerty, bez klucza |
+| [Jamendo](https://developer.jamendo.com/v3.0) | Po wklejeniu darmowego Client ID w Koncie. Bezpłatny plan jest dla aplikacji niekomercyjnych |
+| YouTube i SoundCloud | Wklejony link gra w oficjalnym odtwarzaczu w osobnym oknie, poza kolejką. Mogą się tam pojawić reklamy |
+| Spotify | Tylko otwiera wyszukiwarkę Spotify |
+
+Utwory z sieci zapisują się w bibliotece jako adresy w stylu `audius:x5dg3`, a kod jest w Sources.kt.
+FreeWave nie pobiera dźwięku z YouTube poza oficjalnym odtwarzaczem.
 
 Teksty utworów pochodzą z otwartej bazy [LRCLIB](https://lrclib.net). Zapytanie z tytułem
 i artystą jest wysyłane dopiero po otwarciu widoku tekstu.
@@ -31,7 +45,7 @@ po wypchnięciu taga zaczynającego się od v.
 
 - Android: JDK 21 lub 25, Android SDK 36, ANDROID_HOME lub sdk.dir w local.properties.
   Uruchom `.\gradlew.bat :androidApp:assembleDebug` w katalogu projektu.
-  Moduł androidApp kompiluje wspólny kod razem z adapterem MediaPlayer.
+  Moduł androidApp kompiluje wspólny kod razem z adapterem MediaPlayer. Na iOS gra AVPlayer.
 - iOS: na macOS z Xcode, JDK 21 i XcodeGen wykonaj `cd iosApp && xcodegen generate && open FreeWave.xcodeproj`.
   Wybierz symulator lub skonfiguruj podpis na urządzeniu. Skrypt Xcode buduje framework Shared.
 - Podgląd na Windows: `.\gradlew.bat -PskipAndroid run`.
@@ -42,7 +56,7 @@ po wypchnięciu taga zaczynającego się od v.
 ## Usługi zewnętrzne
 
 Konto sprawdza ręcznie podany token w [SoundCloud /me](https://developers.soundcloud.com/docs/api/guide).
-Token sesji strony może nie być akceptowany przez publiczne API. Nie ma automatycznego
+Publiczne API daje aplikacjom tylko 30-sekundowe fragmenty, dlatego utwory SoundCloud grają z linków. Token sesji strony może nie być akceptowany przez publiczne API. Nie ma automatycznego
 odświeżania. Wylogowanie usuwa token z sesji aplikacji, nie unieważnia go na serwerze.
 Nie przesyłaj tokenów w zgłoszeniach ani wiadomościach.
 

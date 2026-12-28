@@ -76,6 +76,8 @@ class DesktopAudio : Audio {
         if(runCatching { source.copyTo(File(pictures,name)) }.isSuccess) done(name)
     }
     override fun image(name:String):ImageBitmap?=javax.imageio.ImageIO.read(File(pictures,name))?.toComposeImageBitmap()
+    override fun decode(data:ByteArray):ImageBitmap?=skiaImage(data)
+    override val loading get()=player?.status==MediaPlayer.Status.UNKNOWN && !failed
     override fun dropImage(name:String) { File(pictures,name).delete() }
     override fun start(url:String) {
         ended=false

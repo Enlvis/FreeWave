@@ -1,4 +1,4 @@
-Pierwsza publiczna beta FreeWave: odtwarzacz własnej muzyki, bez reklam.
+Pierwsza publiczna beta FreeWave: Twoje pliki i muzyka z otwartych serwisów, bez reklam.
 
 ## Co jest w środku
 
@@ -9,7 +9,8 @@ Pierwsza publiczna beta FreeWave: odtwarzacz własnej muzyki, bez reklam.
 - Dziewięć gotowych okładek playlist i wgrywanie własnych
 - Kolejka, losowanie i powtarzanie
 - Teksty utworów z czasem, pobierane z LRCLIB
-- Odtwarzanie linków z YouTube
+- Muzyka z Audius i Internet Archive bez konta, a z Jamendo po wklejeniu darmowego klucza
+- Linki z YouTube i SoundCloud w ich oficjalnych odtwarzaczach, które mogą pokazywać reklamy
 
 ## Instalacja
 
@@ -20,4 +21,4 @@ Pierwsza publiczna beta FreeWave: odtwarzacz własnej muzyki, bez reklam.
 
 - Brak sterowania z ekranu blokady
 - Na Androidzie system może zatrzymać muzykę, gdy aplikacja jest w tle
-- Logowanie do SoundCloud tylko sprawdza konto, jeszcze nie odtwarza z niego muzyki
+- SoundCloud i YouTube grają tylko z linków, poza kolejką i playlistami. Logowanie do SoundCloud tylko sprawdza konto

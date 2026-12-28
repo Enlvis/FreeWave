@@ -5,22 +5,28 @@ import Shared
 import AVFoundation
 import UniformTypeIdentifiers
 
-final class Player: NSObject, ObservableObject, AppleAudio, AVAudioPlayerDelegate {
+final class Player: NSObject, ObservableObject, AppleAudio {
     @Published var video: Clip?
-    func showVideo(id: String) {
+    /// Oficjalne odtwarzacze YouTube i SoundCloud. Innych adresów nie otwieramy.
+    func showPage(address: String) {
+        guard let url = URL(string: address), url.scheme == "https",
+              ["www.youtube.com", "w.soundcloud.com"].contains(url.host ?? "") else { return }
         player?.pause()
-        ended = false
-        video = Clip(id: id)
+        video = Clip(url: url)
     }
     @Published var importing = false
-    private var player: AVAudioPlayer?
+    private var player: AVPlayer?
+    private var finish: NSObjectProtocol?
     private var gain: Float = 1
     func volume(level: Float) { gain = level; player?.volume = level }
-    var playing: Bool { player?.isPlaying ?? false }
-    var duration: Double { player?.duration ?? 0 }
-    var time: Double { player?.currentTime ?? 0 }
+    var playing: Bool { player.map { $0.timeControlStatus != .paused } ?? false }
+    var loading: Bool { player?.timeControlStatus == .waitingToPlayAtSpecifiedRate && !failed }
+    var duration: Double { finite(player?.currentItem?.duration.seconds) }
+    var time: Double { finite(player?.currentTime().seconds) }
+    private func finite(_ value: Double?) -> Double { value.flatMap { $0.isFinite ? $0 : nil } ?? 0 }
     var ended = false
-    var failed = false
+    private var broken = false
+    var failed: Bool { broken || player?.currentItem?.status == .failed }
     func choose() { importing = true }
     /// Pliki leżą w Documents/Music. Biblioteka pamięta samą nazwę, bo ścieżka aplikacji zmienia się po aktualizacji.
     static var folder: URL {
@@ -58,28 +64,37 @@ final class Player: NSObject, ObservableObject, AppleAudio, AVAudioPlayerDelegat
         let items = Player.tags(Player.folder.appendingPathComponent(url))
         return AVMetadataItem.metadataItems(from: items, filteredByIdentifier: .commonIdentifierArtwork).first?.dataValue
     }
-    func stop() { player?.stop(); player = nil; ended = false }
-    func start(url: String) {
-        player?.stop()
+    func stop() {
+        player?.pause()
         player = nil
         ended = false
-        failed = true
+        broken = false
+        if let finish { NotificationCenter.default.removeObserver(finish) }
+        finish = nil
+    }
+    /// Utwory z sieci mają pełny adres https, a pliki z biblioteki samą nazwę.
+    func start(url: String) {
+        stop()
+        guard let source = url.hasPrefix("https://") ? URL(string: url) : Player.folder.appendingPathComponent(url) else { broken = true; return }
         do {
             try AVAudioSession.sharedInstance().setCategory(.playback)
-            let p = try AVAudioPlayer(contentsOf: Player.folder.appendingPathComponent(url))
-            player = p
-            p.delegate = self
-            p.volume = gain
-            failed = !p.play()
-        } catch { failed = true }
+            try AVAudioSession.sharedInstance().setActive(true)
+        } catch { broken = true; return }
+        let item = AVPlayerItem(url: source)
+        finish = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
+            self?.ended = true
+        }
+        let p = AVPlayer(playerItem: item)
+        p.volume = gain
+        player = p
+        p.play()
     }
     func toggle() {
         if playing { player?.pause() } else { player?.play() }
     }
-    func seek(seconds: Double) { ended = false; player?.currentTime = seconds }
-    func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
-        ended = flag
-        failed = !flag
+    func seek(seconds: Double) {
+        ended = false
+        player?.seek(to: CMTime(seconds: seconds, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
     }
 }
 
@@ -100,11 +115,11 @@ struct Content: View {
         }.sheet(item: $player.video) { clip in
             VStack(spacing: 12) {
                 HStack {
-                    Text("YouTube").font(.headline)
+                    Text(clip.url.host == "www.youtube.com" ? "YouTube" : "SoundCloud").font(.headline)
                     Spacer()
                     Button("Gotowe") { player.video = nil }.fontWeight(.semibold)
                 }.padding(.horizontal, 20)
-                YouTubeView(id: clip.id)
+                WebPlayer(url: clip.url)
             }
             .padding(.top, 18)
             .background(Color("AccentBackground").ignoresSafeArea())
@@ -133,7 +148,7 @@ struct Content: View {
                                      title: Player.text(items, .commonIdentifierTitle),
                                      artist: Player.text(items, .commonIdentifierArtist),
                                      album: Player.text(items, .commonIdentifierAlbumName))
-                } catch { player.failed = true }
+                } catch { continue }
             }
         }
     }
@@ -143,18 +158,18 @@ struct Content: View {
 }
 
 struct Clip: Identifiable {
-    let id: String
+    let url: URL
+    var id: String { url.absoluteString }
 }
 
-struct YouTubeView: UIViewRepresentable {
-    let id: String
+struct WebPlayer: UIViewRepresentable {
+    let url: URL
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
         config.allowsPictureInPictureMediaPlayback = false
         let view = WKWebView(frame: .zero, configuration: config)
-        guard let bundle = Bundle.main.bundleIdentifier,
-              let url = URL(string: "https://www.youtube.com/embed/\(id)?playsinline=1") else { return view }
+        guard let bundle = Bundle.main.bundleIdentifier else { return view }
         var request = URLRequest(url: url)
         request.setValue("https://\(bundle)/", forHTTPHeaderField: "Referer")
         view.load(request)

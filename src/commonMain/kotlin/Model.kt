@@ -3,7 +3,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import kotlinx.serialization.json.*
 import kotlin.random.Random
 
-data class Track(val name:String,val url:String,val artist:String="",val album:String="")
+/** [art] i [link] mają tylko utwory z sieci: adres okładki i strona utworu w serwisie. */
+data class Track(val name:String,val url:String,val artist:String="",val album:String="",val art:String="",val link:String="")
 /** [cover]: "set:3" to gotowa okładka, "own:plik.jpg" to wgrana, a pusta oznacza okładkę pierwszego utworu. */
 data class Playlist(val name:String,val urls:List<String>,val cover:String="")
 
@@ -20,6 +21,9 @@ interface Audio {
     fun pickImage(done:(String)->Unit)
     fun image(name:String):ImageBitmap?=null
     fun dropImage(name:String) {}
+    /** Zamienia pobrany plik graficzny na obraz. */
+    fun decode(data:ByteArray):ImageBitmap?=null
+    val loading:Boolean get()=false
     val playing:Boolean
     val ended:Boolean
     val failed:Boolean
@@ -57,6 +61,9 @@ class Player(val audio:Audio,private val store:Store=NoStore) {
     var playlists by mutableStateOf(emptyList<Playlist>()); private set
     var lyrics by mutableStateOf(emptyMap<String,String>()); private set
     var host by mutableStateOf(""); private set
+    var jamendo by mutableStateOf(""); private set
+    /** Utwory z sieci, które były słuchane, ale nie trafiły do biblioteki. */
+    private var guests by mutableStateOf(emptyList<Track>())
 
     var queue by mutableStateOf(emptyList<Track>()); private set
     var index by mutableStateOf(-1); private set
@@ -66,9 +73,11 @@ class Player(val audio:Audio,private val store:Store=NoStore) {
     internal var loop by mutableStateOf(Loop.Off); private set
     private var ordered=emptyList<Track>()
     private var loaded=false
+    private var blocked=false
 
     var playing by mutableStateOf(false); private set
     var failed by mutableStateOf(false); private set
+    var loading by mutableStateOf(false); private set
     var time by mutableStateOf(0.0); private set
     var total by mutableStateOf(0.0); private set
     var volume by mutableStateOf(1f); private set
@@ -76,14 +85,23 @@ class Player(val audio:Audio,private val store:Store=NoStore) {
     internal val covers=mutableStateMapOf<String,ImageBitmap?>()
     val current get()=queue.getOrNull(index)
     val newest get()=songs.asReversed()
+    fun owns(song:Track)=songs.any { it.url==song.url }
+    /** Komunikat pod tytułem, gdy utwór nie chce grać. */
+    val problem get()=when {
+        !failed -> ""
+        blocked -> "Podaj klucz Jamendo w Koncie"
+        current?.let { sourceOf(it.url) }!=null -> "Nie można odtworzyć. Sprawdź internet"
+        else -> "Nie można odtworzyć pliku"
+    }
 
     init { restore() }
 
     fun poll() {
         playing=audio.playing
+        loading=loaded && audio.loading
         time=audio.time.takeIf { loaded && it.isFinite() } ?: 0.0
         total=audio.duration.takeIf { loaded && it.isFinite() && it>0 } ?: 0.0
-        failed=loaded && audio.failed
+        failed=loaded && (audio.failed || blocked)
         if(loaded && audio.ended) finished()
     }
     private fun finished() {
@@ -98,8 +116,11 @@ class Player(val audio:Audio,private val store:Store=NoStore) {
         index=at
         loaded=true
         time=0.0; total=0.0
-        audio.start(song.url)
+        val address=streamUrl(song.url,jamendo)
+        blocked=address==null
+        if(address!=null) audio.start(address) else audio.stop()
         recent=(listOf(song.url)+recent).distinct().take(24)
+        guests=(listOf(song)+guests).distinctBy { it.url }.filter { it.url in recent && !owns(it) }
         save()
     }
 
@@ -114,7 +135,7 @@ class Player(val audio:Audio,private val store:Store=NoStore) {
         begin(queue.indexOf(first).coerceAtLeast(0))
     }
     fun jump(at:Int)=begin(at)
-    fun toggle() { if(current==null) return; if(!loaded || audio.failed || audio.ended) begin(index) else audio.toggle() }
+    fun toggle() { if(current==null) return; if(!loaded || failed || audio.failed || audio.ended) begin(index) else audio.toggle() }
     fun next() {
         if(queue.isEmpty()) return
         if(index<queue.lastIndex) begin(index+1) else if(loop!=Loop.Off) begin(0)
@@ -170,8 +191,11 @@ class Player(val audio:Audio,private val store:Store=NoStore) {
         save()
     }
     fun liked(song:Track)=song.url in likes
-    fun like(song:Track) { likes=if(liked(song)) likes-song.url else likes+song.url; save() }
+    fun like(song:Track) { keep(song); likes=if(liked(song)) likes-song.url else likes+song.url; save() }
     fun write(song:Track,text:String) { lyrics=if(text.isBlank()) lyrics-song.url else lyrics+(song.url to text); save() }
+    /** Ulubione i playlisty trzymają tylko utwory z biblioteki, więc utwór z sieci trafia do niej od razu. */
+    private fun keep(song:Track) { if(!owns(song)) { songs=songs+song; guests=guests.filter { it.url!=song.url } } }
+    fun key(value:String) { jamendo=value.trim(); save() }
     fun server(value:String) { host=value; save() }
 
     fun create(name:String):Boolean {
@@ -186,31 +210,37 @@ class Player(val audio:Audio,private val store:Store=NoStore) {
         if(old!=cover && old.startsWith("own:")) { covers.remove(old); audio.dropImage(old.removePrefix("own:")) }
         playlists=playlists.map { if(it.name==list) it.copy(cover=cover) else it }; save()
     }
-    fun put(list:String,song:Track)=edit(list) { (it+song.url).distinct() }
+    fun put(list:String,song:Track) { keep(song); edit(list) { (it+song.url).distinct() } }
     fun take(list:String,song:Track)=edit(list) { it-song.url }
     private fun edit(list:String,change:(List<String>)->List<String>) {
         playlists=playlists.map { if(it.name==list) it.copy(urls=change(it.urls)) else it }; save()
     }
     fun resolve(urls:Collection<String>):List<Track> {
-        val byUrl=songs.associateBy { it.url }
+        val byUrl=(guests+songs).associateBy { it.url }
         return urls.mapNotNull(byUrl::get)
     }
 
     private fun save() = store.write(buildJsonObject {
-        putJsonArray("songs") { songs.forEach { s -> addJsonArray { add(s.url); add(s.name); add(s.artist); add(s.album) } } }
+        fun rows(name:String,list:List<Track>)=putJsonArray(name) { list.forEach { s -> addJsonArray { listOf(s.url,s.name,s.artist,s.album,s.art,s.link).forEach { add(it) } } } }
+        rows("songs",songs)
+        rows("guests",guests)
         putJsonArray("likes") { likes.forEach { add(it) } }
         putJsonArray("recent") { recent.forEach { add(it) } }
         putJsonArray("playlists") { playlists.forEach { p -> addJsonObject { put("name",p.name); put("cover",p.cover); putJsonArray("urls") { p.urls.forEach { add(it) } } } } }
         putJsonObject("lyrics") { lyrics.forEach { (url,text) -> put(url,text) } }
         put("host",host)
+        put("jamendo",jamendo)
     }.toString())
 
     private fun restore() {
         val root=runCatching { store.read()?.let { Json.parseToJsonElement(it).jsonObject } }.getOrNull() ?: return
         fun strings(value:JsonElement?)=(value as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
-        songs=(root["songs"] as? JsonArray).orEmpty().mapNotNull { row ->
-            strings(row).takeIf { it.size==4 }?.let { Track(it[1],it[0],it[2],it[3]) }
+        // Starsze zapisy mają cztery pola, bo nie znały utworów z sieci.
+        fun rows(name:String)=(root[name] as? JsonArray).orEmpty().mapNotNull { row ->
+            strings(row).takeIf { it.size>=4 }?.let { Track(it[1],it[0],it[2],it[3],it.getOrElse(4) { "" },it.getOrElse(5) { "" }) }
         }
+        songs=rows("songs")
+        guests=rows("guests")
         likes=strings(root["likes"]).toSet()
         recent=strings(root["recent"])
         playlists=(root["playlists"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }.mapNotNull { p ->
@@ -218,9 +248,10 @@ class Player(val audio:Audio,private val store:Store=NoStore) {
         }
         lyrics=(root["lyrics"] as? JsonObject).orEmpty().mapNotNull { (url,text) -> (text as? JsonPrimitive)?.contentOrNull?.let { url to it } }.toMap()
         host=(root["host"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+        jamendo=(root["jamendo"] as? JsonPrimitive)?.contentOrNull.orEmpty()
         // Ostatni utwór wraca do miniodtwarzacza, ale nie gra bez kliknięcia.
         resolve(recent.take(1)).firstOrNull()?.let { last ->
-            queue=newest; ordered=queue; index=queue.indexOf(last)
+            queue=if(owns(last)) newest else listOf(last); ordered=queue; index=queue.indexOf(last)
         }
     }
 }

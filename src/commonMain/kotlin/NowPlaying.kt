@@ -103,7 +103,7 @@ private fun Controls(player:Player,nav:Nav,song:Track) {
         Progress(player,Modifier.padding(top=8.dp))
         Row(Modifier.fillMaxWidth().padding(top=18.dp,bottom=20.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
             IconTap(Glyph.rewind,"Poprzedni",Modifier.size(84.dp),56.dp,Color.White,player::previous)
-            IconTap(if(player.playing) Glyph.pause else Glyph.play,if(player.playing) "Pauza" else "Odtwórz",Modifier.size(84.dp),58.dp,Color.White,player::toggle)
+            PlayTap(player,Modifier.size(84.dp),58.dp)
             IconTap(Glyph.forward,"Następny",Modifier.size(84.dp),56.dp,Color.White,player::next)
         }
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
@@ -152,13 +152,13 @@ private fun ControlCard(player:Player,nav:Nav,song:Track,view:View) {
     val shape=RoundedCornerShape(32.dp)
     Column(Modifier.padding(horizontal=14.dp).padding(top=8.dp,bottom=26.dp).fillMaxWidth().glass(shape,16.dp,Tone.frost).padding(horizontal=18.dp).padding(top=18.dp,bottom=12.dp),horizontalAlignment=Alignment.CenterHorizontally) {
         Text(song.name,fontSize=17.sp,lineHeight=22.sp,fontWeight=FontWeight.Bold,color=Color.White,maxLines=1,overflow=TextOverflow.Ellipsis)
-        Text(if(player.failed) "Nie można odtworzyć pliku" else song.artist.ifEmpty { "Nieznany artysta" },fontSize=16.sp,lineHeight=21.sp,color=soft,maxLines=1,overflow=TextOverflow.Ellipsis)
+        Text(player.problem.ifEmpty { song.artist.ifEmpty { "Nieznany artysta" } },fontSize=16.sp,lineHeight=21.sp,color=soft,maxLines=1,overflow=TextOverflow.Ellipsis)
         Progress(player,Modifier.padding(top=2.dp),true)
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
             val liked=player.liked(song)
             IconTap(if(liked) Glyph.heartFull else Glyph.heart,if(liked) "Usuń z ulubionych" else "Dodaj do ulubionych",Modifier.size(48.dp),25.dp,if(liked) Tone.accentSoft else Color.White) { player.like(song) }
             IconTap(Glyph.rewind,"Poprzedni",Modifier.size(60.dp),40.dp,Color.White,player::previous)
-            IconTap(if(player.playing) Glyph.pause else Glyph.play,if(player.playing) "Pauza" else "Odtwórz",Modifier.size(60.dp),42.dp,Color.White,player::toggle)
+            PlayTap(player,Modifier.size(60.dp),42.dp)
             IconTap(Glyph.forward,"Następny",Modifier.size(60.dp),40.dp,Color.White,player::next)
             Box(Modifier.size(48.dp).press { nav.view=View.Cover }.padding(4.dp).clip(RoundedCornerShape(12.dp)).background(Color.White),contentAlignment=Alignment.Center) {
                 Icon(if(view==View.Lyrics) Glyph.lyrics else Glyph.queue,if(view==View.Lyrics) "Ukryj tekst" else "Ukryj kolejkę",Modifier.size(24.dp),tint=Tone.base)
@@ -172,7 +172,7 @@ private fun Title(player:Player,nav:Nav,song:Track) {
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end=12.dp)) {
             Text(song.name,Modifier.semantics { heading() },fontSize=23.sp,lineHeight=28.sp,fontWeight=FontWeight.Bold,letterSpacing=(-.5).sp,color=Color.White,maxLines=1,overflow=TextOverflow.Ellipsis)
-            Text(if(player.failed) "Nie można odtworzyć pliku" else song.artist.ifEmpty { "Nieznany artysta" },fontSize=20.sp,lineHeight=25.sp,color=Color.White.copy(.85f),maxLines=1,overflow=TextOverflow.Ellipsis)
+            Text(player.problem.ifEmpty { song.artist.ifEmpty { "Nieznany artysta" } },fontSize=20.sp,lineHeight=25.sp,color=Color.White.copy(.85f),maxLines=1,overflow=TextOverflow.Ellipsis)
         }
         val liked=player.liked(song)
         val beat by animateFloatAsState(if(liked) 1f else .94f,spring(.35f,600f))

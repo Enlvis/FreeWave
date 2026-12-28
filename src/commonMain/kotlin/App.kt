@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.*
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -28,7 +29,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.abs
 
 internal enum class Tab(val label:String,val icon:ImageVector) { Home("Start",Glyph.home),Search("Przeglądaj",Glyph.browse),Library("Biblioteka",Glyph.library) }
-internal enum class Kind { Root,Songs,Liked,Artists,Albums,Playlists,Artist,Album,List,Account,Privacy,Terms }
+internal enum class Kind { Root,Songs,Liked,Artists,Albums,Playlists,Artist,Album,List,Account,Privacy,Terms,Genre,Archive }
 internal data class Page(val kind:Kind,val key:String="")
 
 /** Gdzie jest użytkownik: zakładka, otwarte strony, odtwarzacz i menu utworu. */
@@ -41,6 +42,8 @@ internal class Nav {
     var query by mutableStateOf("")
     /** Prosi pole wyszukiwania o klawiaturę po dotknięciu lupy na Starcie. */
     var typing by mutableStateOf(false)
+    /** Serwis wybrany nad wynikami. Pusty oznacza wszystkie. */
+    var filter by mutableStateOf("")
     fun search() { choose(Tab.Search); typing=true }
     var player by mutableStateOf(false)
     var view by mutableStateOf(View.Cover)
@@ -67,17 +70,19 @@ internal enum class View { Cover,Lyrics,Queue }
 internal data class Menu(val song:Track,val list:String?=null,val choosing:Boolean=false)
 
 @Composable
-fun App(audio:Audio,store:Store,youtube:((String)->Unit)?=null,blur:Boolean=true,glass:((Lens)->RenderEffect)?=null,back:@Composable (Boolean,()->Unit)->Unit={ _,_ -> }) {
+fun App(audio:Audio,store:Store,embed:((String)->Unit)?=null,blur:Boolean=true,glass:((Lens)->RenderEffect)?=null,back:@Composable (Boolean,()->Unit)->Unit={ _,_ -> }) {
     val player=remember { Player(audio,store) }
     val nav=remember { Nav() }
     LaunchedEffect(player) { while(true) { player.poll(); delay(200) } }
     back(nav.canGoBack,nav::back)
-    CompositionLocalProvider(LocalBlur provides blur,LocalGlass provides glass) { Shell(player,nav,youtube) }
+    CompositionLocalProvider(LocalBlur provides blur,LocalGlass provides glass) { Shell(player,nav,embed) }
 }
 
 @Composable
-internal fun Shell(player:Player,nav:Nav,youtube:((String)->Unit)?=null) = FreeWaveTheme {
+internal fun Shell(player:Player,nav:Nav,embed:((String)->Unit)?=null) = FreeWaveTheme {
     val session=remember { SoundCloudSession() }
+    val web=LocalWeb.current
+    val catalog=remember(web) { Catalog(web) }
     val scroll=remember {
         object:NestedScrollConnection {
             override fun onPreScroll(available:Offset,source:NestedScrollSource):Offset {
@@ -86,7 +91,7 @@ internal fun Shell(player:Player,nav:Nav,youtube:((String)->Unit)?=null) = FreeW
             }
         }
     }
-    Box(Modifier.fillMaxSize().background(Tone.base)) {
+    CompositionLocalProvider(LocalCatalog provides catalog) { Box(Modifier.fillMaxSize().background(Tone.base)) {
         Layers(under={
             Box(Modifier.fillMaxSize().background(Tone.base).nestedScroll(scroll)) {
                 AnimatedContent(Triple(nav.tab,nav.page,nav.depth),transitionSpec={
@@ -101,7 +106,7 @@ internal fun Shell(player:Player,nav:Nav,youtube:((String)->Unit)?=null) = FreeW
                         page.kind!=Kind.Root -> LibraryPage(player,nav,page,session)
                         tab==Tab.Home -> HomeScreen(player,nav)
                         tab==Tab.Library -> LibraryScreen(player,nav)
-                        else -> SearchScreen(player,nav,youtube)
+                        else -> SearchScreen(player,nav,embed)
                     }
                 }
             }
@@ -110,7 +115,7 @@ internal fun Shell(player:Player,nav:Nav,youtube:((String)->Unit)?=null) = FreeW
         PlayerSheet(player,nav)
         SongMenu(player,nav)
         CoverMenu(player,nav)
-    }
+    } }
 }
 
 private fun mix(a:Dp,b:Dp,t:Float)=a+(b-a)*t
@@ -188,13 +193,21 @@ private fun MiniPlayer(player:Player,song:Track,modifier:Modifier,open:()->Unit)
             Cover(player,song,Modifier.size(38.dp).clip(RoundedCornerShape(9.dp)))
             Column(Modifier.weight(1f).padding(start=11.dp,end=4.dp)) {
                 Text(song.name,maxLines=1,overflow=TextOverflow.Ellipsis,fontWeight=FontWeight.SemiBold,fontSize=15.sp,lineHeight=19.sp)
-                val under=if(player.failed) "Nie można odtworzyć pliku" else song.artist
+                val under=player.problem.ifEmpty { song.artist }
                 if(under.isNotEmpty()) Text(under,maxLines=1,overflow=TextOverflow.Ellipsis,fontSize=13.sp,lineHeight=17.sp,color=if(player.failed) Tone.accentSoft else Color.White.copy(.72f))
             }
-            IconTap(if(player.playing) Glyph.pause else Glyph.play,if(player.playing) "Pauza" else "Odtwórz",size=25.dp,action=player::toggle)
+            PlayTap(player,Modifier,25.dp)
             if(roomy) IconTap(Glyph.forward,"Następny",size=27.dp,action=player::next)
         }
     }
+}
+
+/** Odtwórz lub pauza, a podczas wczytywania z sieci kółko postępu. */
+@Composable
+internal fun PlayTap(player:Player,modifier:Modifier,size:Dp) {
+    if(player.loading) Box(modifier.sizeIn(minWidth=44.dp,minHeight=44.dp),contentAlignment=Alignment.Center) {
+        CircularProgressIndicator(Modifier.size(size*.72f).semantics { contentDescription="Wczytywanie" },color=Color.White,strokeWidth=size*.08f)
+    } else IconTap(if(player.playing) Glyph.pause else Glyph.play,if(player.playing) "Pauza" else "Odtwórz",modifier,size,Color.White,player::toggle)
 }
 
 /** Panel wysuwany od dołu. Podczas zamykania pokazuje ostatnią treść. */
@@ -218,6 +231,7 @@ private fun BoxScope.SongMenu(player:Player,nav:Nav) = Sheet(nav.menu,{nav.menu=
     val song=menu.song
     fun done(action:()->Unit) { action(); nav.menu=null }
     var naming by remember(menu) { mutableStateOf(false) }
+    val handler=LocalUriHandler.current
     Row(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
         Cover(player,song,Modifier.size(52.dp).clip(RoundedCornerShape(10.dp)))
         Column(Modifier.weight(1f).padding(start=13.dp)) {
@@ -237,7 +251,10 @@ private fun BoxScope.SongMenu(player:Player,nav:Nav) = Sheet(nav.menu,{nav.menu=
         MenuRow(Glyph.queue,"Dodaj na koniec kolejki") { done { player.enqueue(song) } }
         MenuRow(Glyph.playlist,"Dodaj do playlisty") { nav.menu=menu.copy(choosing=true) }
         if(menu.list!=null) MenuRow(Glyph.close,"Usuń z tej playlisty") { done { player.take(menu.list,song) } }
-        MenuRow(Glyph.trash,"Usuń z biblioteki",Tone.accentSoft) { done { player.remove(song) } }
+        val source=sourceOf(song.url)
+        if(source!=null && song.link.isNotEmpty()) MenuRow(Glyph.link,"Otwórz w ${source.label}") { done { runCatching { handler.openUri(song.link) } } }
+        if(player.owns(song)) MenuRow(Glyph.trash,"Usuń z biblioteki",Tone.accentSoft) { done { player.remove(song) } }
+        else MenuRow(Glyph.plus,"Dodaj do biblioteki",Tone.accentSoft) { done { player.add(listOf(song)) } }
     }
 }
 

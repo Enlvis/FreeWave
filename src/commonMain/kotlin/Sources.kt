@@ -1,0 +1,162 @@
+import androidx.compose.runtime.*
+import io.ktor.client.*
+import io.ktor.client.plugins.*
+import io.ktor.client.request.*
+import io.ktor.client.statement.*
+import io.ktor.http.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.json.*
+
+/** Serwisy, których utwory grają w zwykłym odtwarzaczu. Przedrostek zapisuje się w adresie utworu. */
+internal enum class Source(val label:String,val prefix:String) {
+    Audius("Audius","audius:"),Archive("Internet Archive","ia:"),Jamendo("Jamendo","jamendo:")
+}
+internal fun sourceOf(url:String)=Source.entries.firstOrNull { url.startsWith(it.prefix) }
+
+/** Adres, z którego da się odtworzyć utwór. Pliki z urządzenia zostają bez zmian. */
+internal fun streamUrl(url:String,jamendoKey:String):String? {
+    val source=sourceOf(url) ?: return url
+    val id=url.removePrefix(source.prefix)
+    return when(source) {
+        Source.Audius -> "https://api.audius.co/v1/tracks/$id/stream?app_name=FreeWave"
+        Source.Archive -> "https://archive.org/download/$id"
+        Source.Jamendo -> if(validKey(jamendoKey)) "https://api.jamendo.com/v3.0/tracks/file/?client_id=$jamendoKey&id=$id&action=stream&audioformat=mp32" else null
+    }
+}
+internal fun validKey(key:String)=Regex("[a-zA-Z0-9]{6,64}").matches(key)
+
+internal interface Web {
+    suspend fun text(url:String):String
+    suspend fun bytes(url:String):ByteArray
+}
+internal object Internet:Web {
+    private val client by lazy { HttpClient { install(HttpTimeout) { requestTimeoutMillis=20000; connectTimeoutMillis=10000 } } }
+    private suspend fun open(url:String):HttpResponse {
+        require(url.startsWith("https://"))
+        val response=client.get(url) { header(HttpHeaders.UserAgent,"FreeWave/$AppVersion (https://github.com/Enlvis/FreeWave)") }
+        if(response.status.value!=200) error("HTTP ${response.status.value}")
+        return response
+    }
+    override suspend fun text(url:String)=open(url).bodyAsText()
+    override suspend fun bytes(url:String)=open(url).readRawBytes()
+}
+internal val LocalWeb=staticCompositionLocalOf<Web> { Internet }
+
+/** Album z Internet Archive na liście wyników. Pliki dociągają się po otwarciu. */
+internal data class ArchiveItem(val id:String,val title:String,val artist:String)
+
+private fun JsonObject.text(key:String)=when(val value=this[key]) {
+    is JsonPrimitive -> value.contentOrNull.orEmpty()
+    is JsonArray -> value.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.joinToString(", ")
+    else -> ""
+}
+private fun JsonObject.child(key:String)=this[key] as? JsonObject
+private fun JsonObject.list(key:String)=(this[key] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+private fun root(body:String)=Json.parseToJsonElement(body).jsonObject
+private fun plain(text:String)=text.replace("&quot;","\"").replace("&#039;","'").replace("&#39;","'").replace("&lt;","<").replace("&gt;",">").replace("&amp;","&").trim()
+private fun safe(url:String)=url.takeIf { it.startsWith("https://") }.orEmpty()
+
+internal fun parseAudius(body:String):List<Track> = root(body).list("data").mapNotNull { row ->
+    val id=row.text("id")
+    val open=row.text("is_streamable")!="false" && row.text("is_stream_gated")!="true" && row.text("is_delete")!="true" && row.child("access")?.text("stream")!="false"
+    if(!open || !Regex("[a-zA-Z0-9]+").matches(id)) return@mapNotNull null
+    val art=row.child("artwork")
+    Track(row.text("title").trim().ifEmpty { "Bez tytułu" },Source.Audius.prefix+id,row.child("user")?.text("name").orEmpty().trim(),
+        row.child("album_backlink")?.text("playlist_name").orEmpty(),safe(art?.text("480x480").orEmpty()),
+        row.text("permalink").takeIf { it.startsWith("/") }?.let { "https://audius.co$it" }.orEmpty())
+}.distinctBy { it.url }
+
+internal fun parseJamendo(body:String):List<Track> = root(body).let { answer ->
+    if(answer.child("headers")?.text("status")=="failed") error("Jamendo")
+    answer.list("results").mapNotNull { row ->
+        val id=row.text("id")
+        if(!Regex("[0-9]+").matches(id)) return@mapNotNull null
+        Track(plain(row.text("name")),Source.Jamendo.prefix+id,plain(row.text("artist_name")),plain(row.text("album_name")),safe(row.text("image")),safe(row.text("shareurl")))
+    }
+}
+
+private val archiveId=Regex("[a-zA-Z0-9._-]+")
+internal fun parseArchive(body:String):List<ArchiveItem> = root(body).child("response")?.list("docs").orEmpty().mapNotNull { row ->
+    val id=row.text("identifier")
+    if(!archiveId.matches(id)) null else ArchiveItem(id,row.text("title").ifEmpty { id },row.text("creator"))
+}
+internal fun archiveArt(id:String)="https://archive.org/services/img/$id"
+
+/** Każdy utwór ma w Archive kilka formatów. Wybieramy jeden plik MP3 na utwór, w kolejności z albumu. */
+internal fun parseArchiveAlbum(id:String,body:String):Pair<ArchiveItem,List<Track>> {
+    val all=root(body)
+    val info=all.child("metadata")
+    val item=ArchiveItem(id,info?.text("title").orEmpty().ifEmpty { id },info?.text("creator").orEmpty())
+    val best=listOf("VBR MP3","320Kbps MP3","256Kbps MP3","192Kbps MP3","MP3","128Kbps MP3","64Kbps MP3")
+    val files=all.list("files").filter { it.text("name").endsWith(".mp3",true) && it.text("private")!="true" }
+        .groupBy { it.text("original").ifEmpty { it.text("name") }.substringBeforeLast('.').removeSuffix("_64kb").removeSuffix("_vbr") }
+        .values.map { same -> same.minBy { file -> best.indexOf(file.text("format")).let { if(it<0) best.size else it } } }
+    val tracks=files.sortedWith(compareBy<JsonObject> { it.text("track").substringBefore('/').trim().toIntOrNull() ?: Int.MAX_VALUE }.thenBy { it.text("name") }).map { file ->
+        val name=file.text("name")
+        val artist=file.text("artist").ifEmpty { item.artist }
+        val title=file.text("title").removePrefix("$artist - ").trim()
+        Track(title.ifEmpty { trackOf(name.substringAfterLast('/'),"").name },Source.Archive.prefix+id+"/"+name.split('/').joinToString("/") { it.encodeURLPathPart() },
+            artist,item.title,archiveArt(id),"https://archive.org/details/$id")
+    }
+    return item to tracks
+}
+
+internal data class Genre(val label:String,val audius:String)
+internal val genres=listOf(Genre("Pop","Pop"),Genre("Elektronika","Electronic"),Genre("R&B","R&B/Soul"),Genre("Jazz","Jazz"),
+    Genre("Hip-hop","Hip-Hop/Rap"),Genre("Rock","Rock"),Genre("Indie","Alternative"),Genre("Ambient","Ambient"))
+
+/** Zapytania do serwisów. Ostatnie odpowiedzi zostają w pamięci, żeby powrót na ekran nie pobierał ich od nowa. */
+internal class Catalog(private val web:Web) {
+    private val memory=LinkedHashMap<String,Any>()
+    @Suppress("UNCHECKED_CAST")
+    private suspend fun <T:Any> once(url:String,parse:(String)->T):T {
+        memory[url]?.let { return it as T }
+        val value=parse(web.text(url))
+        if(memory.size>=24) memory.remove(memory.keys.first())
+        memory[url]=value
+        return value
+    }
+    suspend fun trending(genre:String="")=once("https://api.audius.co/v1/tracks/trending?time=week&limit=30&app_name=FreeWave"+if(genre.isEmpty()) "" else "&genre=${genre.encodeURLParameter()}",::parseAudius)
+    suspend fun audius(query:String)=once("https://api.audius.co/v1/tracks/search?query=${query.encodeURLParameter()}&limit=20&app_name=FreeWave",::parseAudius)
+    suspend fun jamendo(query:String,key:String)=once("https://api.jamendo.com/v3.0/tracks/?client_id=$key&format=json&limit=20&imagesize=400&search=${query.encodeURLParameter()}",::parseJamendo)
+    suspend fun archive(query:String):List<ArchiveItem> {
+        // Zostają same słowa, bo znaki specjalne mają w tej wyszukiwarce własne znaczenie.
+        val words=query.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }.joinToString(" AND ") { it.lowercase() }
+        if(words.isEmpty()) return emptyList()
+        val ask="mediatype:audio AND collection:(netlabels OR etree) AND (title:($words) OR creator:($words))".encodeURLParameter()
+        return once("https://archive.org/advancedsearch.php?q=$ask&fl=identifier,title,creator&sort%5B%5D=downloads+desc&rows=15&output=json",::parseArchive)
+    }
+    suspend fun album(id:String)=once("https://archive.org/metadata/$id") { parseArchiveAlbum(id,it) }
+}
+internal val LocalCatalog=staticCompositionLocalOf<Catalog> { error("Brak katalogu") }
+
+/** Stan pobierania: jeszcze trwa, gotowe albo błąd z możliwością ponowienia. */
+@Stable
+internal class Fetch<T:Any> {
+    var value by mutableStateOf<T?>(null)
+    var failed by mutableStateOf(false)
+    var attempt by mutableStateOf(0)
+    val busy get()=value==null && !failed
+}
+@Composable
+internal fun <T:Any> rememberFetch(vararg keys:Any?,load:suspend ()->T):Fetch<T> {
+    val fetch=remember(*keys) { Fetch<T>() }
+    LaunchedEffect(fetch,fetch.attempt) {
+        if(fetch.value!=null) return@LaunchedEffect
+        fetch.failed=false
+        try { fetch.value=load() } catch(e:CancellationException) { throw e } catch(_:Exception) { fetch.failed=true }
+    }
+    return fetch
+}
+
+/** Link do utworu, playlisty lub profilu, który zagra oficjalny odtwarzacz SoundCloud. */
+internal fun soundCloudPlayer(input:String):String? {
+    val raw=input.trim()
+    if("soundcloud.com" !in raw || raw.any { it.isWhitespace() }) return null
+    val url=runCatching { Url(if("://" in raw) raw else "https://$raw") }.getOrNull() ?: return null
+    if(url.host.lowercase() !in listOf("soundcloud.com","www.soundcloud.com","m.soundcloud.com")) return null
+    val path=url.encodedPath.trim('/')
+    if(path.isEmpty()) return null
+    return "https://w.soundcloud.com/player/?url=${"https://soundcloud.com/$path".encodeURLParameter()}&color=%23fd037a&auto_play=true&visual=true"
+}
+internal fun youtubePlayer(id:String)="https://www.youtube.com/embed/$id?playsinline=1"

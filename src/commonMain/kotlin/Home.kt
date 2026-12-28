@@ -27,14 +27,21 @@ internal fun HomeScreen(player:Player,nav:Nav) {
     val solid by animateFloatAsState(if(moved) 1f else 0f)
     val recent=player.resolve(player.recent)
     val liked=player.newest.filter(player::liked)
+    val catalog=LocalCatalog.current
+    val popular=rememberFetch { catalog.trending() }.value.orEmpty()
     Layers(under={
         LazyColumn(Modifier.fillMaxSize(),state,contentPadding=PaddingValues(bottom=inset.calculateBottomPadding()+170.dp)) {
             if(player.songs.isEmpty()) {
-                item { Box(Modifier.padding(top=inset.calculateTopPadding()+80.dp)) { Welcome(player) } }
+                if(popular.isNotEmpty()) {
+                    item(key="hero") { Hero(player,spots(player,nav,recent,liked,popular),inset.calculateTopPadding()) { if(state.firstVisibleItemIndex==0) state.firstVisibleItemScrollOffset.toFloat() else 0f } }
+                    item { Heading("Popularne na Audius") { nav.open(Kind.Genre) } }
+                    item { Shelf(player,popular.take(15),156.dp) { player.play(popular,it,from="Popularne, Audius") } }
+                }
+                item { Box(Modifier.padding(top=if(popular.isEmpty()) inset.calculateTopPadding()+80.dp else 0.dp)) { Welcome(player) } }
                 return@LazyColumn
             }
             item(key="hero") {
-                Hero(player,spots(player,nav,recent,liked),inset.calculateTopPadding()) { if(state.firstVisibleItemIndex==0) state.firstVisibleItemScrollOffset.toFloat() else 0f }
+                Hero(player,spots(player,nav,recent,liked,popular),inset.calculateTopPadding()) { if(state.firstVisibleItemIndex==0) state.firstVisibleItemScrollOffset.toFloat() else 0f }
             }
             val picks=picks(player,nav)
             if(picks.isNotEmpty()) {
@@ -44,6 +51,10 @@ internal fun HomeScreen(player:Player,nav:Nav) {
             if(recent.isNotEmpty()) {
                 item { Heading("Wróć do słuchania") }
                 item { Shelf(player,recent,156.dp) { player.play(recent,it,from="Ostatnio słuchane") } }
+            }
+            if(popular.isNotEmpty()) {
+                item { Heading("Popularne na Audius") { nav.open(Kind.Genre) } }
+                item { Shelf(player,popular.take(15),156.dp) { player.play(popular,it,from="Popularne, Audius") } }
             }
             item { Heading("Ostatnio dodane") { nav.choose(Tab.Library); nav.open(Kind.Songs) } }
             item { Shelf(player,player.newest.take(12),156.dp) { player.play(player.newest,it,from="Ostatnio dodane") } }
@@ -67,13 +78,16 @@ internal fun HomeScreen(player:Player,nav:Nav) {
     }
 }
 
-private fun spots(player:Player,nav:Nav,recent:List<Track>,liked:List<Track>)=buildList {
+private fun spots(player:Player,nav:Nav,recent:List<Track>,liked:List<Track>,popular:List<Track>)=buildList {
+    val hits=Spot("AUDIUS","Popularne w tym tygodniu","Odtwórz",popular) { player.play(popular,from="Popularne, Audius") }
+    if(player.songs.isEmpty()) { add(hits); return@buildList }
     val mix=if(liked.size>=3) liked else player.newest
     add(Spot("",if(liked.size>=3) "Ulubione w nowej kolejności" else "Cała biblioteka w nowej kolejności","Odtwórz",mix) { player.play(mix,shuffle=true,from="Twój miks") })
     player.playlists.lastOrNull { player.resolve(it.urls).isNotEmpty() }?.let { list ->
         add(Spot("PLAYLISTA",list.name,"Otwórz",player.resolve(list.urls)) { nav.open(Kind.List,list.name) })
     }
     recent.firstOrNull()?.let { last -> add(Spot("OSTATNIO SŁUCHANE",last.name,"Słuchaj dalej",recent) { player.play(recent,last,from="Ostatnio słuchane") }) }
+    if(popular.isNotEmpty()) add(hits)
 }
 
 /** Baner ze stosem okładek. Tło bierze kolory z pierwszej z nich. */

@@ -46,10 +46,10 @@ class PreviewTest {
         setup(player,nav,audio)
         val dir=File("screenshots/redesign").apply { mkdirs() }
         val queue=FrameQueue()
-        val scene=ImageComposeScene(824,1740,Density(2f),queue) { CompositionLocalProvider(LocalGlass provides if(glass) ::skiaGlass else null,LocalBlur provides glass) { Shell(player,nav) } }
+        val scene=ImageComposeScene(824,1740,Density(2f),queue) { CompositionLocalProvider(LocalGlass provides if(glass) ::skiaGlass else null,LocalBlur provides glass,LocalWeb provides FakeWeb) { Shell(player,nav) } }
         try {
             var frame=scene.render(0)
-            for(i in 1..60) { Thread.sleep(4); queue.drain(); frame=scene.render(i*32_000_000L) }
+            for(i in 1..90) { Thread.sleep(9); queue.drain(); frame=scene.render(i*32_000_000L) }
             File(dir,"$name.png").writeBytes(frame.encodeToData()!!.bytes)
         } finally { scene.close() }
     }
@@ -63,6 +63,11 @@ class PreviewTest {
         shot("07-playlista") { _,n,_ -> n.tab=Tab.Library; n.open(Kind.List,"Na wieczór") }
         shot("08-szukaj") { _,n,_ -> n.tab=Tab.Search }
         shot("09-wyniki") { _,n,_ -> n.tab=Tab.Search; n.query="ve" }
+        shot("25-gatunek") { _,n,_ -> n.tab=Tab.Search; n.open(Kind.Genre,"Jazz") }
+        shot("26-archive") { _,n,_ -> n.tab=Tab.Search; n.open(Kind.Archive,"rainbow") }
+        shot("27-konto-serwisy") { _,n,_ -> n.open(Kind.Account) }
+        shot("28-brak-sieci") { _,n,_ -> n.tab=Tab.Search; n.open(Kind.Genre,"Rock") }
+        shot("29-menu-sieci") { _,n,_ -> n.menu=Menu(parseAudius(AudiusSample).first()) }
         shot("10-youtube") { _,n,_ -> n.tab=Tab.Search; n.query="https://youtu.be/abcdEFG-123" }
         shot("11-konto") { _,n,_ -> n.open(Kind.Account) }
         shot("12-odtwarzacz") { p,n,_ -> n.player=true; p.write(library[6],"[01:10.00] Teraz śpiewamy ten wers\n[01:20.00] A ten dopiero nadejdzie") }
