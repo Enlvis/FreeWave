@@ -69,7 +69,7 @@ internal fun HomeScreen(player:Player,nav:Nav) {
 
 private fun spots(player:Player,nav:Nav,recent:List<Track>,liked:List<Track>)=buildList {
     val mix=if(liked.size>=3) liked else player.newest
-    add(Spot("TWÓJ MIKS",if(liked.size>=3) "Ulubione w nowej kolejności" else "Cała biblioteka w nowej kolejności","Odtwórz",mix) { player.play(mix,shuffle=true,from="Twój miks") })
+    add(Spot("",if(liked.size>=3) "Ulubione w nowej kolejności" else "Cała biblioteka w nowej kolejności","Odtwórz",mix) { player.play(mix,shuffle=true,from="Twój miks") })
     player.playlists.lastOrNull { player.resolve(it.urls).isNotEmpty() }?.let { list ->
         add(Spot("PLAYLISTA",list.name,"Otwórz",player.resolve(list.urls)) { nav.open(Kind.List,list.name) })
     }
@@ -103,7 +103,7 @@ private fun Hero(player:Player,spots:List<Spot>,top:Dp,scrolled:()->Float) {
                 }
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Transparent,.34f to Color.Transparent,.60f to Tone.base.copy(.62f),.78f to Tone.base.copy(.82f),1f to Tone.base)))
                 Column(Modifier.align(Alignment.BottomStart).padding(horizontal=22.dp).padding(bottom=22.dp)) {
-                    Text(spot.label,fontSize=13.sp,letterSpacing=1.1.sp,fontWeight=FontWeight.SemiBold,color=Color(0xFFFF9CC9))
+                    if(spot.label.isNotEmpty()) Text(spot.label,fontSize=13.sp,letterSpacing=1.1.sp,fontWeight=FontWeight.SemiBold,color=Color(0xFFFF9CC9))
                     Text(spot.title,Modifier.padding(top=6.dp,bottom=16.dp).widthIn(max=330.dp).semantics { heading() },fontSize=33.sp,lineHeight=38.sp,letterSpacing=(-1).sp,fontWeight=FontWeight.Bold,color=Color.White,maxLines=2,overflow=TextOverflow.Ellipsis)
                     Row(Modifier.press(action=spot.open).height(44.dp).clip(CircleShape).background(Tone.accent).padding(horizontal=22.dp),verticalAlignment=Alignment.CenterVertically) {
                         Text(spot.button,fontSize=16.sp,fontWeight=FontWeight.SemiBold,color=Color.White)
