@@ -43,6 +43,12 @@ po wypchnięciu taga zaczynającego się od v.
 
 ## Telewizor
 
+<p align="center"><img src="assets/screens/tv-start.webp" width="100%" alt="Start na telewizorze: duży baner, stos okładek i rzędy kart sterowane pilotem"></p>
+<p align="center">
+  <img src="assets/screens/tv-odtwarzacz.webp" width="49%" alt="Odtwarzacz na telewizorze: okładka po lewej, tekst utworu po prawej">
+  <img src="assets/screens/tv-biblioteka.webp" width="49%" alt="Biblioteka na telewizorze: siatka okładek z zaznaczoną kartą">
+</p>
+
 - **Android TV i Google TV:** osobny APK z układem sterowanym pilotem. Kod jest w Tv.kt, a wariant pakietu w androidApp/src/tv.
 - **Chromecast:** przycisk telewizora w odtwarzaczu na Androidzie pokazuje urządzenia z tej samej sieci Wi-Fi.
   Zagra tam muzyka z Audius, Internet Archive i Jamendo. Telewizor sam pobiera dźwięk, więc pliki z telefonu grają tylko na telefonie.
@@ -51,6 +57,12 @@ po wypchnięciu taga zaczynającego się od v.
 - Podgląd wersji na telewizor na komputerze: `.\gradlew.bat -PskipAndroid run --args="--tv"`. Strzałki i Enter działają jak pilot.
 
 ## Tablet
+
+<p align="center"><img src="assets/screens/tablet-start.webp" width="100%" alt="Start na tablecie: szklany panel boczny, baner i rzędy okładek"></p>
+<p align="center">
+  <img src="assets/screens/tablet-odtwarzacz.webp" width="49%" alt="Odtwarzacz na tablecie w dwóch kolumnach: sterowanie i tekst utworu">
+  <img src="assets/screens/tablet-biblioteka.webp" width="49%" alt="Biblioteka na tablecie z panelem bocznym i siatką okładek">
+</p>
 
 Od szerokości 720 dp aplikacja pokazuje panel boczny, więcej kafelków w rzędzie i odtwarzacz w dwóch kolumnach.
 Na tablety z Androidem jest ten sam APK co na telefony, a IPA działa też na iPadzie. Kod jest w Tablet.kt.
