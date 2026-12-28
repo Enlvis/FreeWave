@@ -1,7 +1,7 @@
 name: Build
 on:
   push:
-    branches: [main, redesign]
+    branches: [main]
     tags: ["v*"]
   workflow_dispatch:
 permissions:
@@ -70,4 +70,9 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" out/* --prerelease --verify-tag --title "FreeWave 0.1 beta" --notes-file RELEASE.md
+        run: |
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --prerelease --verify-tag --title "FreeWave 0.1 beta" --notes-file RELEASE.md
+          fi
+          gh release upload "$GITHUB_REF_NAME" out/* --clobber
+          gh release edit "$GITHUB_REF_NAME" --prerelease --title "FreeWave 0.1 beta" --notes-file RELEASE.md
