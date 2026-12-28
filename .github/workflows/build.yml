@@ -60,7 +60,8 @@ jobs:
         with: { name: ipa, path: out/*.ipa, if-no-files-found: error }
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    # GitHubowi czasem brakuje Maców. Pliki na Androida wychodzą wtedy od razu, a IPA dojdzie po ponowieniu builda.
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.android.result == 'success' }}
     needs: [android, ios]
     runs-on: ubuntu-latest
     permissions:

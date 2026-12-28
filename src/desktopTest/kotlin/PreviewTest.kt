@@ -32,6 +32,8 @@ class PreviewTest {
 
     @OptIn(ExperimentalComposeUiApi::class)
     private fun shot(name:String,full:Boolean=true,glass:Boolean=true,tv:Boolean=false,outputs:Boolean=false,size:Pair<Int,Int> =if(tv) 1920 to 1080 else 824 to 1740,setup:(Player,Nav,FakeAudio)->Unit={_,_,_->}) {
+        // SHOTS ogranicza zrzuty do pasujących nazw, na przykład SHOTS=tv.
+        System.getenv("SHOTS")?.let { if(!Regex(it).containsMatchIn(name)) return }
         val audio=FakeAudio()
         if(outputs) audio.outputs=object:Outputs {
             override val devices=listOf(Output("1","Telewizor w salonie"),Output("2","Głośnik w kuchni"))
@@ -56,7 +58,7 @@ class PreviewTest {
             var frame=scene.render(0)
             for(i in 1..90) { Thread.sleep(9); queue.drain(); frame=scene.render(i*32_000_000L) }
             File(dir,"$name.png").writeBytes(frame.encodeToData()!!.bytes)
-        } finally { scene.close() }
+        } finally { scene.close(); System.gc() }
     }
     @Test fun screens() {
         shot("01-start")
