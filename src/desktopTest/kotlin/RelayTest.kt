@@ -27,14 +27,14 @@ class RelayTest {
         val code=newCode()
         runBlocking {
             val host=Player(hostAudio); val guest=Player(guestAudio)
-            host.play(listOf(song))
+            host.play(listOf(song)); hostAudio.time=42.0
             val first=Room(host,code,true,Nostr(host.now)); val second=Room(guest,code,false,Nostr(guest.now))
-            val jobs=listOf(launch { first.live() },launch { delay(1500); second.live() },launch { while(true) { host.poll(); guest.poll(); if(hostAudio.playing) hostAudio.time+=.1; if(guestAudio.playing) guestAudio.time+=.1; delay(100) } })
+            val jobs=listOf(launch { first.live() },launch { delay(1500); second.live() },launch { var last=System.nanoTime(); while(true) { host.poll(); guest.poll(); val now=System.nanoTime(); val step=(now-last)/1e9; last=now; if(hostAudio.playing) hostAudio.time+=step; if(guestAudio.playing) guestAudio.time+=step; delay(50) } })
             withTimeoutOrNull(25000) { while(guest.current?.url!=song.url || !guestAudio.playing) delay(100) }
             delay(6000)
             println("::notice::POKÓJ gość gra ${guest.current?.name}, różnica ${"%.2f".format(hostAudio.time-guestAudio.time)} s, osoby ${first.people.size}/${second.people.size}, łącza ${first.links}")
             jobs.forEach { it.cancelAndJoin() }
-            assertEquals(song.url,guest.current?.url); assertTrue(kotlin.math.abs(hostAudio.time-guestAudio.time)<1.5)
+            assertEquals(song.url,guest.current?.url); assertTrue(kotlin.math.abs(hostAudio.time-guestAudio.time)<1.0)
         }
     }
 }

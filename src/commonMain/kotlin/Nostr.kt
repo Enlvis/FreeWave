@@ -16,7 +16,7 @@ internal interface Wire {
 
 /** Rodzaj wiadomości Nostr, którego przekaźniki nie zapisują, tylko od razu podają dalej (20000-29999). */
 private const val kind=21717
-internal val relays=listOf("wss://relay.damus.io","wss://nos.lol","wss://relay.primal.net","wss://offchain.pub","wss://nostr.mom")
+internal val relays=listOf("wss://relay.damus.io","wss://relay.primal.net","wss://nos.lol","wss://relay.snort.social","wss://offchain.pub")
 
 /** Zdarzenie Nostr. Treść to Base64, więc nie wymaga znaków specjalnych w JSON. */
 internal fun nostrEvent(secret:ByteArray,public:String,room:String,text:String,seconds:Long):String {

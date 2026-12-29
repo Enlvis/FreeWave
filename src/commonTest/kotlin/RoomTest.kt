@@ -51,6 +51,26 @@ class RoomTest {
         host.player.toggle(); run(3.0); assertFalse(guest.audio.playing)
         host.player.toggle(); host.player.next(); run(6.0); assertEquals("Utwór 2",guest.player.current?.name); assertTrue(guest.audio.playing)
     }
+    /** Zgłoszone przez test na żywo: gość dołączał w środku utworu i wyprzedzał prowadzącego o ponad sekundę. */
+    @Test fun joiningMidSongIsExact() {
+        for(at in listOf(1.5,3.0,100.0)) {
+            seats.clear(); val bus=Bus(); val host=Seat(bus,"Ola",true); host.player.play(songs); run(1.0); host.audio.time=at
+            val guest=Seat(bus,"Jan",false,-7_000); run(12.0)
+            assertTrue(kotlin.math.abs(host.audio.time-guest.audio.time)<.7,"$at: ${host.audio.time} i ${guest.audio.time}")
+        }
+    }
+    /** Prawdziwy odtwarzacz po przewinięciu milknie na chwilę, więc pokój musi celować trochę dalej. */
+    @Test fun slowBufferingIsLearned() {
+        val bus=Bus(); val host=Seat(bus,"Ola",true); host.player.play(songs); run(1.0); host.audio.time=60.0
+        val guest=Seat(bus,"Jan",false); var before=0.0; var stuck=0.0
+        repeat(200) {
+            val old=guest.audio.time; run(.2)
+            if(kotlin.math.abs(guest.audio.time-old)>.5) stuck=1.1
+            if(stuck>0) { guest.audio.time-=.2; stuck-=.2 }
+            before=host.audio.time-guest.audio.time
+        }
+        assertTrue(kotlin.math.abs(before)<.75,"różnica $before")
+    }
     @Test fun guestButtonsReachTheHost() {
         val bus=Bus(); val host=Seat(bus,"Ola",true); val guest=Seat(bus,"Jan",false)
         host.player.play(songs); run(6.0)

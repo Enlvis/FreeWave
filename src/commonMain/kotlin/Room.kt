@@ -133,8 +133,9 @@ internal class Room(private val player:Player,val code:String,founder:Boolean,pr
     private var pingAt=0L
     private var fixAt=0L
     private var oddAt=0L
-    /** Poprawka na czas buforowania po przewinięciu. */
+    /** Poprawka na czas buforowania po przewinięciu. Uczy się tylko z błędu, który został po własnej korekcie. */
     private var boost=0.0
+    private var corrected=false
     internal fun target():Double? = state?.let { s -> if(s.on && !s.waiting) s.place+(now+(ahead ?: 0)-s.at).coerceAtLeast(0)/1000.0 else s.place }
 
     private fun follow() {
@@ -147,7 +148,7 @@ internal class Room(private val player:Player,val code:String,founder:Boolean,pr
             if(oddAt==0L) oddAt=now
             val early=here!=null && here==list.getOrNull(1)?.url && player.time<8
             if(now-oddAt<(if(early) 3500 else 0)) return
-            oddAt=0; boost=0.0; fixAt=now+2500
+            oddAt=0; boost=0.0; corrected=false; fixAt=now+1500
             player.direct { obey(list) }
             return
         }
@@ -158,10 +159,10 @@ internal class Room(private val player:Player,val code:String,founder:Boolean,pr
         if(s.on!=player.playing && now>fixAt) { fixAt=now+1200; player.direct { toggle() }; return }
         val late=place-player.time
         if(now>fixAt && abs(late)>(if(s.on) .7 else .4) && place<player.total-1) {
-            if(now-fixAt<6000 && s.on && abs(late)<4) boost=(boost+late*.7).coerceIn(-1.0,3.0)
-            fixAt=now+3500
+            if(corrected && s.on && abs(late)<4) boost=(boost+late*.8).coerceIn(0.0,3.0)
+            corrected=true; fixAt=now+3500
             player.direct { seek((place+if(s.on) boost else 0.0).coerceAtLeast(0.0)) }
-        }
+        } else if(now>fixAt+4000) corrected=false
     }
 
     /** Przechwytuje przyciski gościa. Oddaje prawdę, gdy polecenie pojechało do prowadzącego. */
