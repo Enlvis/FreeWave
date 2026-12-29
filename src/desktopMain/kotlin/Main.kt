@@ -141,7 +141,13 @@ class DesktopAudio : Audio {
 
 class FileStore(private val file:File) : Store {
     override fun read() = file.takeIf { it.exists() }?.readText()
-    override fun write(value:String) { runCatching { file.parentFile.mkdirs(); file.writeText(value) } }
+    /** Najpierw plik obok, potem podmiana, żeby przerwany zapis nie zepsuł biblioteki. */
+    override fun write(value:String) { runCatching {
+        file.parentFile.mkdirs()
+        val fresh=File(file.path+".nowy")
+        fresh.writeText(value)
+        java.nio.file.Files.move(fresh.toPath(),file.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+    } }
 }
 
 internal val sounds=listOf("mp3","m4a","wav","aif","aiff")
@@ -196,6 +202,8 @@ fun main(args:Array<String>) {
             if(own) Rounded(state.placement==WindowPlacement.Maximized,drops,body) else Box(drops,content=body)
         }
     }
+    // JavaFX potrafi zostawić proces bez okna. Mac uznaje wtedy aplikację za włączoną i kliknięcie ikony nic nie robi.
+    Runtime.getRuntime().halt(0)
 }
 
 private val opened=CountDownLatch(1)

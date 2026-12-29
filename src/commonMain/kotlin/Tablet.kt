@@ -38,7 +38,7 @@ internal fun Sidebar(player:Player,nav:Nav,modifier:Modifier) {
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             val page=nav.page
-            Tab.entries.forEach { tab -> Entry(tab.icon,t(tab.label),nav.tab==tab && page.kind==Kind.Root) { nav.choose(tab) } }
+            Tab.entries.forEach { tab -> Entry(tab.icon,t(tab.label),nav.tab==tab && page.kind==Kind.Root && !nav.rooming) { nav.choose(tab) } }
             Entry(Glyph.people,nav.room?.code ?: t("Słuchaj razem"),nav.rooming) { nav.rooming=true }
             Caption(t("Biblioteka"))
             fun shelf(kind:Kind) { nav.choose(Tab.Library); nav.open(kind) }

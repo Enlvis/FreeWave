@@ -29,7 +29,7 @@ internal fun BoxScope.GlassPopup(open:Boolean,close:()->Unit,rail:Dp,wide:Dp=430
     Box(Modifier.fillMaxSize().padding(start=rail).windowInsetsPadding(safeArea).padding(14.dp),contentAlignment=Alignment.Center) {
         val shape=RoundedCornerShape(34.dp)
         // Nad odtwarzaczem nie ma warstwy do załamania, więc tło musi być prawie pełne.
-        val tint=if(LocalBackdrop.current==null) Color(0xF01B1526) else Color(0x9015101F)
+        val tint=if(LocalBackdrop.current==null) Color(0xF01B1526) else Color(0x8A100D18)
         Column(Modifier.widthIn(max=wide).fillMaxWidth().then(if(tall>0.dp) Modifier.heightIn(max=tall).fillMaxHeight() else Modifier)
             .graphicsLayer { alpha=seen(); val s=.86f+.14f*show; scaleX=s; scaleY=s }.glass(shape,30.dp,tint).pointerInput(Unit) { detectTapGestures { } }.padding(20.dp),content=content)
     }

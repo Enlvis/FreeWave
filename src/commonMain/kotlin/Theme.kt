@@ -1,3 +1,10 @@
+import kotlinx.coroutines.launch
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -37,11 +44,11 @@ internal object Tone {
     val line=Color(0x1FFFFFFF)
     val text=Color(0xFFF6F4FA)
     val muted=Color(0xFFA5A1B2)
-    val glass=Color(0x80141220)
+    val glass=Color(0x52100E1A)
     /** Jaśniejsze szkło na kolorowe tła. */
-    val clear=Color(0x40000000)
+    val clear=Color(0x1F000000)
     /** Mleczne szkło w odtwarzaczu. */
-    val frost=Color(0x1FFFFFFF)
+    val frost=Color(0x14FFFFFF)
     val glassFlat=Color(0xF0211E2C)
 }
 
@@ -151,19 +158,32 @@ half4 main(float2 at) {
     float2 n = (q.x > 0.0 && q.y > 0.0) ? normalize(q) : (q.x > q.y ? float2(1.0, 0.0) : float2(0.0, 1.0));
     n = n * float2(p.x < 0.0 ? -1.0 : 1.0, p.y < 0.0 ? -1.0 : 1.0);
 
-    float band = min(r, 20.0 * px);
-    float t = clamp(1.0 - depth / band, 0.0, 1.0);
-    float bend = 1.0 - sqrt(max(1.0 - t * t, 0.0));
-    float2 shift = n * bend * min(30.0 * px, small * 0.78);
-    half3 c = half3(content.eval(at - shift * 0.86).r, content.eval(at - shift).g, content.eval(at - shift * 1.14).b);
+    // Brzeg ma przekrój wypukłego squircle, a promień światła ugina się w nim według prawa Snella (n = 1.5).
+    float band = min(r, clamp(small * 0.62, 9.0 * px, 30.0 * px));
+    float t = clamp(depth / band, 0.0, 1.0);
+    float u = 1.0 - t;
+    float u4 = u * u * u * u;
+    float high = pow(max(1.0 - u4, 0.0), 0.25);
+    float slope = u * u * u / pow(max(1.0 - u4, 0.002), 0.75);
+    float sinA = slope / sqrt(1.0 + slope * slope);
+    float cosA = 1.0 / sqrt(1.0 + slope * slope);
+    float sinB = sinA / 1.5;
+    float cosB = sqrt(1.0 - sinB * sinB);
+    float bend = (sinA * cosB - cosA * sinB) / (cosA * cosB + sinA * sinB) * (high + 1.0) * band * 0.95;
+    float2 shift = n * bend;
+    half3 c = half3(content.eval(at - shift * 0.90).r, content.eval(at - shift).g, content.eval(at - shift * 1.10).b);
 
+    // Kolory spod szkła są żywsze, a jasne miejsca przygaszone, żeby biały napis był zawsze czytelny.
     float grey = dot(float3(c), float3(0.299, 0.587, 0.114));
-    c = half3(mix(float3(grey), float3(c), 1.3));
+    c = half3(clamp(mix(float3(grey), float3(c), 1.45), 0.0, 1.0) * mix(1.05, 0.66, smoothstep(0.22, 0.95, grey)));
 
+    // Światło pada z lewej góry, a z przeciwnego rogu wraca odbite.
     float facing = dot(n, float2(-0.55, -0.835));
-    float rim = 1.0 - smoothstep(0.0, 1.7 * px, depth);
-    float light = rim * (0.10 + 0.62 * pow(abs(facing), 2.5)) + t * t * 0.12 * max(facing, 0.0);
-    return half4(clamp(c + half3(light), half3(0.0), half3(1.0)), 1.0);
+    float line = smoothstep(0.0, 0.6 * px, depth) * (1.0 - smoothstep(0.7 * px, 1.9 * px, depth));
+    float shine = pow(max(facing, 0.0), 1.6) * 0.72 + pow(max(-facing, 0.0), 2.4) * 0.46 + 0.10;
+    float glow = u * u * u * (max(facing, 0.0) * 0.16 + max(-facing, 0.0) * 0.07);
+    float3 light = float3(line * shine + glow) * mix(float3(1.0), float3(c) + 0.45, 0.35);
+    return half4(half3(clamp(float3(c) + light, 0.0, 1.0)), 1.0);
 }
 """
 
@@ -189,7 +209,7 @@ internal fun Layers(modifier:Modifier=Modifier,under:@Composable BoxScope.()->Un
 }
 
 @Composable
-internal fun Modifier.glass(shape:Shape,lift:Dp=14.dp,tint:Color=Tone.glass,base:Color=Tone.base):Modifier {
+internal fun Modifier.glass(shape:Shape,lift:Dp=14.dp,tint:Color=Tone.glass,base:Color=Tone.base,soft:Dp=Dp.Unspecified,extra:(DrawScope.()->Unit)?=null):Modifier {
     val under=LocalBackdrop.current
     val source=if(LocalBlur.current) under else null
     // Bez warstwy pod spodem wystarczy sam odcień, a bez rozmycia tło musi być prawie pełne.
@@ -198,12 +218,26 @@ internal fun Modifier.glass(shape:Shape,lift:Dp=14.dp,tint:Color=Tone.glass,base
     val pane=rememberGraphicsLayer()
     var self by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val rim=remember { Brush.verticalGradient(listOf(Color.White.copy(.22f),Color.White.copy(.06f))) }
+    // Szkło rozświetla się pod palcem.
+    val warm=remember { Animatable(0f) }
+    var spot by remember { mutableStateOf(Offset.Zero) }
+    val scope=rememberCoroutineScope()
     return this.shadow(lift,shape,ambientColor=Color.Black,spotColor=Color.Black)
         .onGloballyPositioned { self=it }
         .clip(shape)
+        .pointerInput(Unit) {
+            awaitEachGesture {
+                spot=awaitFirstDown(false,PointerEventPass.Initial).position
+                scope.launch { warm.animateTo(1f,tween(140)) }
+                do { val event=awaitPointerEvent(PointerEventPass.Initial); event.changes.firstOrNull()?.let { spot=it.position } } while(event.changes.any { it.pressed })
+                scope.launch { warm.animateTo(0f,tween(420)) }
+            }
+        }
         .drawWithCache {
             val radius=(shape.createOutline(size,layoutDirection,this) as? Outline.Rounded)?.roundRect?.topLeftCornerRadius?.x ?: 0f
-            val blur=(if(lens!=null) 8.dp else 20.dp).toPx()
+            // Małe szkło jest prawie przejrzyste, a duże mleczne, bo leży na nim więcej tekstu.
+            val side=size.minDimension.toDp()
+            val blur=(if(soft!=Dp.Unspecified) soft else if(lens==null) 20.dp else if(side<=50.dp) 2.5.dp else if(side<=80.dp) 5.dp else (5f+(side.value-80f)*.045f).coerceAtMost(15f).dp).toPx()
             val effect=if(source==null || size.minDimension<1f) null else lens?.invoke(Lens(size.width,size.height,radius,density,blur)) ?: BlurEffect(blur,blur,TileMode.Clamp)
             onDrawBehind {
                 val here=self
@@ -218,6 +252,10 @@ internal fun Modifier.glass(shape:Shape,lift:Dp=14.dp,tint:Color=Tone.glass,base
                     }
                     drawLayer(pane)
                     drawRect(tint)
+                    extra?.invoke(this)
+                    if(warm.value>0f) (size.minDimension.coerceIn(60.dp.toPx(),130.dp.toPx())*1.3f).let { reach ->
+                        drawRect(Brush.radialGradient(listOf(Color.White.copy(.26f*warm.value),Color.Transparent),spot,reach),blendMode=BlendMode.Plus)
+                    }
                 }
             }
         }

@@ -1,4 +1,12 @@
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.animation.*
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -35,44 +43,86 @@ internal fun enter(player:Player,nav:Nav,code:String,founder:Boolean) {
     nav.room=Room(player,code,founder,Nostr(player.now))
 }
 
-/** Okno pokoju: zakładanie, dołączanie, a w środku kod, ludzie i reakcje. */
+/** Strona pokoju: zakładanie, dołączanie, a w środku kod, ludzie i reakcje. */
 @Composable
-internal fun BoxScope.RoomPopup(player:Player,nav:Nav,rail:Dp) {
-    val close={ nav.rooming=false }
-    GlassPopup(nav.rooming,close,rail,460.dp) {
-        val room=nav.room
-        PopupTitle(null,Tone.accent,if(room==null) t("Słuchaj razem") else t("Pokój"),close)
-        if(room==null) Door(player,nav) else Inside(player,room,nav)
+internal fun BoxScope.RoomPage(player:Player,nav:Nav,rail:Dp)=GlassPage(player,nav,nav.rooming,rail,{ nav.rooming=false }) {
+    val room=nav.room
+    AnimatedContent(room!=null,transitionSpec={ (fadeIn(tween(260,80))+scaleIn(spring(.8f,300f),.93f)) togetherWith (fadeOut(tween(140))+scaleOut(tween(180),1.05f)) }) { inside ->
+        Column { if(!inside || room==null) Door(player,nav) else Inside(player,room,nav) }
     }
 }
 
+/** Cała strona ze szklanymi wierszami. Tłem jest rozmyta okładka tego, co gra. */
+@Composable
+internal fun BoxScope.GlassPage(player:Player,nav:Nav,open:Boolean,rail:Dp,close:()->Unit,content:@Composable ColumnScope.()->Unit) {
+    AnimatedVisibility(open,Modifier.fillMaxSize(),enter=slideInHorizontally(spring(.9f,320f)) { it/3 }+fadeIn(tween(200)),exit=slideOutHorizontally(tween(260)) { it/3 }+fadeOut(tween(160))) {
+        Layers(under={
+            Box(Modifier.fillMaxSize().background(Tone.base).pointerInput(Unit) { detectTapGestures { } })
+            val song=player.current
+            if(song!=null) Mood(player,song,Modifier.fillMaxSize())
+            else Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF5A1640),Color(0xFF1B1226),Tone.base))))
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.35f to Color.Transparent,1f to Tone.base.copy(.8f))))
+        }) {
+            Column(Modifier.fillMaxSize().padding(start=rail).verticalScroll(rememberScrollState()).windowInsetsPadding(safeArea),horizontalAlignment=Alignment.CenterHorizontally) {
+                Column(Modifier.widthIn(max=560.dp).fillMaxWidth().padding(horizontal=20.dp).padding(top=10.dp,bottom=if(nav.player) 24.dp else 165.dp)) {
+                    GlassTap(Glyph.back,t("Wróć"),close)
+                    content()
+                }
+            }
+        }
+    }
+}
+
+internal val card=RoundedCornerShape(26.dp)
+@Composable
+internal fun Head(title:String,under:String) {
+    Text(title,Modifier.arrive(0).padding(start=4.dp,top=18.dp).semantics { heading() },fontSize=34.sp,lineHeight=40.sp,fontWeight=FontWeight.Bold,letterSpacing=(-1).sp)
+    AnimatedContent(under,Modifier.arrive(1).padding(start=4.dp,top=8.dp),transitionSpec={ fadeIn(tween(220)) togetherWith fadeOut(tween(140)) }) { Text(it,color=Color.White.copy(.7f),fontSize=16.sp,lineHeight=21.sp) }
+}
+/** Szklany wiersz z ikoną, tytułem i opisem. */
+@Composable
+internal fun Strip(icon:ImageVector,title:String,under:String,end:ImageVector?,label:String?=null,turn:Int=3,name:(@Composable ()->Unit)?=null,busy:Boolean=false,action:()->Unit) {
+    Row(Modifier.arrive(turn).fillMaxWidth().press(label=label,action=action).glass(card,8.dp,Tone.clear).padding(horizontal=20.dp,vertical=15.dp),verticalAlignment=Alignment.CenterVertically) {
+        Icon(icon,null,Modifier.size(25.dp),tint=Color.White)
+        Column(Modifier.weight(1f).padding(horizontal=16.dp)) {
+            if(name!=null) name() else Text(title,fontSize=17.sp,lineHeight=22.sp,fontWeight=FontWeight.SemiBold)
+            if(under.isNotEmpty()) Text(under,fontSize=14.sp,lineHeight=19.sp,color=Color.White.copy(.68f))
+        }
+        if(busy) CircularProgressIndicator(Modifier.size(20.dp),color=Color.White,strokeWidth=2.dp) else if(end!=null) Morph(end,null,19.dp,Color.White.copy(.8f))
+    }
+}
 @Composable
 private fun Door(player:Player,nav:Nav) {
     var code by remember { mutableStateOf(TextFieldValue()) }
     val ready=validCode(code.text)
-    val wrong=code.text.length==9 && !ready
-    Text(t("Załóż pokój i podaj kod znajomym. Wszyscy usłyszą to samo w tej samej chwili."),color=Color.White.copy(.76f),fontSize=15.sp,lineHeight=21.sp)
-    Text(t("Twoje imię w pokoju"),Modifier.padding(top=18.dp,bottom=7.dp),color=Color.White.copy(.7f),fontSize=13.sp,fontWeight=FontWeight.SemiBold)
-    Entry(player.nick,player::rename,t("Słuchacz"))
-    Spacer(Modifier.height(16.dp))
-    PopupButton(t("Załóż pokój"),true,Modifier.fillMaxWidth()) { enter(player,nav,newCode(),true) }
-    Row(Modifier.fillMaxWidth().padding(vertical=14.dp),verticalAlignment=Alignment.CenterVertically) {
-        HorizontalDivider(Modifier.weight(1f),color=Color.White.copy(.16f)); Text(t("albo dołącz"),Modifier.padding(horizontal=12.dp),color=Color.White.copy(.6f),fontSize=13.sp); HorizontalDivider(Modifier.weight(1f),color=Color.White.copy(.16f))
-    }
     fun join() { if(ready) enter(player,nav,code.text,false) }
-    BasicTextField(code,{ value -> val clean=tidyCode(value.text); code=TextFieldValue(clean,TextRange(clean.length)) },Modifier.writing().fillMaxWidth().semantics { contentDescription=t("Kod pokoju") },singleLine=true,
-        textStyle=LocalTextStyle.current.copy(color=Color.White,fontSize=30.sp,fontWeight=FontWeight.Bold,letterSpacing=4.sp,textAlign=TextAlign.Center),cursorBrush=SolidColor(Tone.accent),
-        keyboardOptions=KeyboardOptions(capitalization=KeyboardCapitalization.Characters,autoCorrectEnabled=false,keyboardType=KeyboardType.Ascii,imeAction=ImeAction.Go),keyboardActions=KeyboardActions(onGo={ join() }),
-        decorationBox={ field ->
-            Box(Modifier.clip(RoundedCornerShape(18.dp)).background(Color.Black.copy(.26f)).border(1.4.dp,if(ready) Tone.accent else Color.White.copy(.14f),RoundedCornerShape(18.dp)).padding(vertical=15.dp),contentAlignment=Alignment.Center) {
-                if(code.text.isEmpty()) Text("4N3E-E5D9",fontSize=30.sp,fontWeight=FontWeight.Bold,letterSpacing=4.sp,color=Color.White.copy(.22f))
-                field()
-            }
-        })
-    if(wrong) Text(t("Kod nie ma liter I i O ani cyfr 0 i 1."),Modifier.fillMaxWidth().padding(top=8.dp),color=Tone.accentSoft,fontSize=13.sp,textAlign=TextAlign.Center)
+    Head(t("Słuchaj razem"),t("Ta sama piosenka u wszystkich, w tej samej chwili."))
+    Box(Modifier.arrive(2).fillMaxWidth().padding(top=6.dp),contentAlignment=Alignment.Center) { Waves(Glyph.people) }
+    Strip(Glyph.people,t("Załóż pokój"),t("Dostaniesz kod dla znajomych"),Glyph.next) { enter(player,nav,newCode(),true) }
     Spacer(Modifier.height(12.dp))
-    PopupButton(t("Dołącz"),ready,Modifier.fillMaxWidth(),ready,::join)
-    Text(t("Kod i to, czego słuchacie, są zaszyfrowane. Publiczne przekaźniki Nostr widzą tylko adresy IP."),Modifier.fillMaxWidth().padding(top=14.dp),color=Color.White.copy(.55f),fontSize=12.5.sp,lineHeight=17.sp,textAlign=TextAlign.Center)
+    Column(Modifier.arrive(4).fillMaxWidth().glass(card,8.dp,Tone.clear).padding(16.dp)) {
+        Text(t("Masz kod? Dołącz do pokoju"),Modifier.padding(start=4.dp,bottom=12.dp),fontSize=17.sp,fontWeight=FontWeight.SemiBold)
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+            BasicTextField(code,{ value -> val clean=tidyCode(value.text); code=TextFieldValue(clean,TextRange(clean.length)) },Modifier.writing().weight(1f).semantics { contentDescription=t("Kod pokoju") },singleLine=true,
+                keyboardOptions=KeyboardOptions(capitalization=KeyboardCapitalization.Characters,autoCorrectEnabled=false,keyboardType=KeyboardType.Ascii,imeAction=ImeAction.Go),keyboardActions=KeyboardActions(onGo={ join() }),
+                textStyle=LocalTextStyle.current.copy(color=Color.White,fontSize=20.sp,fontWeight=FontWeight.SemiBold,letterSpacing=2.sp),cursorBrush=SolidColor(Tone.accent),
+                decorationBox={ field -> Box(Modifier.height(50.dp).clip(CircleShape).background(Color.Black.copy(.24f)).padding(horizontal=18.dp),contentAlignment=Alignment.CenterStart) {
+                    if(code.text.isEmpty()) Text("4N3E-E5D9",color=Color.White.copy(.35f),fontSize=20.sp,fontWeight=FontWeight.SemiBold,letterSpacing=2.sp)
+                    field()
+                } })
+            Spacer(Modifier.width(10.dp))
+            PopupButton(t("Dołącz"),true,Modifier.height(50.dp),ready,::join)
+        }
+        if(code.text.length==9 && !ready) Text(t("Kod nie ma liter I i O ani cyfr 0 i 1."),Modifier.padding(top=10.dp,start=4.dp),color=Tone.accentSoft,fontSize=14.sp)
+    }
+    Spacer(Modifier.height(12.dp))
+    Row(Modifier.arrive(5).fillMaxWidth().glass(card,8.dp,Tone.clear).padding(horizontal=20.dp).heightIn(min=56.dp),verticalAlignment=Alignment.CenterVertically) {
+        Text(t("Twoje imię"),fontSize=17.sp,fontWeight=FontWeight.SemiBold)
+        BasicTextField(player.nick,player::rename,Modifier.writing().weight(1f).padding(start=16.dp).semantics { contentDescription=t("Twoje imię w pokoju") },singleLine=true,
+            textStyle=LocalTextStyle.current.copy(color=Color.White.copy(.8f),fontSize=17.sp,textAlign=TextAlign.End),cursorBrush=SolidColor(Tone.accent),
+            decorationBox={ field -> Box(contentAlignment=Alignment.CenterEnd) { if(player.nick.isEmpty()) Text(t("Słuchacz"),Modifier.fillMaxWidth(),color=Color.White.copy(.45f),fontSize=17.sp,textAlign=TextAlign.End); field() } })
+    }
+    Text(t("Kod i to, czego słuchacie, są zaszyfrowane. Publiczne przekaźniki Nostr widzą tylko adresy IP."),Modifier.fillMaxWidth().padding(top=16.dp,start=8.dp,end=8.dp),color=Color.White.copy(.55f),fontSize=13.sp,lineHeight=18.sp,textAlign=TextAlign.Center)
 }
 
 @Suppress("DEPRECATION")
@@ -82,13 +132,6 @@ private fun Inside(player:Player,room:Room,nav:Nav) {
     val scope=rememberCoroutineScope()
     var copied by remember { mutableStateOf(false) }
     LaunchedEffect(copied) { if(copied) { delay(1800); copied=false } }
-    Column(Modifier.fillMaxWidth().press(label=t("Skopiuj kod")) { clip.setText(AnnotatedString(room.code)); copied=true }.clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(listOf(Tone.accent.copy(.75f),Color(0xFF6B2BE0).copy(.65f)))).padding(vertical=18.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-        Text(room.code,fontSize=38.sp,lineHeight=44.sp,fontWeight=FontWeight.Bold,letterSpacing=3.sp,color=Color.White)
-        Row(verticalAlignment=Alignment.CenterVertically) {
-            Icon(if(copied) Glyph.check else Glyph.copy,null,Modifier.size(15.dp),tint=Color.White.copy(.85f))
-            Text(if(copied) t("Skopiowano") else t("Dotknij, aby skopiować"),Modifier.padding(start=6.dp),fontSize=13.sp,color=Color.White.copy(.85f))
-        }
-    }
     val born=remember(room) { player.now() }
     var late by remember(room) { mutableStateOf(false) }
     LaunchedEffect(room) { delay(12000-(player.now()-born)); late=true }
@@ -98,26 +141,44 @@ private fun Inside(player:Player,room:Room,nav:Nav) {
         room.foreign.isNotEmpty() -> t("Leci plik z urządzenia prowadzącego. Słyszy go tylko on.")
         else -> ""
     }
-    if(state.isNotEmpty()) Text(state,Modifier.fillMaxWidth().padding(top=12.dp),color=Color.White.copy(.8f),fontSize=14.sp,lineHeight=19.sp,textAlign=TextAlign.Center)
-    Text(personCount(room.people.size),Modifier.padding(top=16.dp,bottom=4.dp,start=4.dp).semantics { heading() },fontSize=14.sp,fontWeight=FontWeight.SemiBold,color=Color.White.copy(.7f))
-    Column(Modifier.heightIn(max=186.dp).verticalScroll(rememberScrollState())) {
-        room.people.forEachIndexed { i,who ->
-            Row(Modifier.fillMaxWidth().padding(vertical=5.dp),verticalAlignment=Alignment.CenterVertically) {
-                Box(Modifier.size(36.dp).clip(CircleShape).background(Brush.linearGradient(accents[(who.id.hashCode() and 0xffff)%accents.size].let { listOf(it,lerp(it,Color.Black,.35f)) })),contentAlignment=Alignment.Center) { Text(who.name.take(1).uppercase(),fontSize=16.sp,fontWeight=FontWeight.Bold,color=Color.White) }
-                Text(who.name,Modifier.weight(1f).padding(horizontal=12.dp),fontSize=16.sp,fontWeight=FontWeight.Medium,maxLines=1,overflow=TextOverflow.Ellipsis)
-                if(who.leads) Text(t("prowadzi"),Modifier.clip(CircleShape).background(Color.White.copy(.16f)).padding(horizontal=11.dp,vertical=4.dp),fontSize=12.sp,fontWeight=FontWeight.SemiBold)
+    val song=player.current
+    Head(t("Pokój"),state.ifEmpty { if(song==null) t("Włącz utwór, a usłyszą go wszyscy.") else personCount(room.people.size) })
+    Column(Modifier.arrive(2).fillMaxWidth().padding(top=22.dp,bottom=22.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+        if(song!=null) {
+            Cover(player,song,Modifier.size(168.dp).shadow(24.dp,RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)))
+            Text(song.name,Modifier.padding(top=16.dp),fontSize=20.sp,lineHeight=25.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
+            Text(song.artist.ifEmpty { t("Nieznany artysta") },fontSize=16.sp,lineHeight=21.sp,color=Color.White.copy(.7f),maxLines=1,overflow=TextOverflow.Ellipsis)
+        } else Waves(Glyph.note)
+    }
+    Strip(Glyph.link,room.code,if(copied) t("Skopiowano") else t("Dotknij, aby skopiować"),if(copied) Glyph.check else Glyph.copy,t("Skopiuj kod"),3,{ RevealCode(room.code,21.sp) }) { clip.setText(AnnotatedString(room.code)); copied=true }
+    Spacer(Modifier.height(12.dp))
+    Column(Modifier.arrive(4).fillMaxWidth().glass(card,8.dp,Tone.clear).padding(vertical=16.dp)) {
+        val row=rememberLazyListState()
+        LazyRow(Modifier.fillMaxWidth().grab(row),row,contentPadding=PaddingValues(horizontal=14.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            items(room.people,key={ it.id }) { who ->
+                Column(Modifier.animateItem(tween(260),spring(.7f,320f),tween(200)).arrive(0,0.dp).width(68.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                    Box(Modifier.size(54.dp).then(if(who.leads) Modifier.border(2.dp,Color.White,CircleShape).padding(4.dp) else Modifier).clip(CircleShape).background(Color.White.copy(.18f)),contentAlignment=Alignment.Center) { Text(who.name.trim().take(1).uppercase(),fontSize=19.sp,fontWeight=FontWeight.SemiBold) }
+                    Text(who.name,Modifier.padding(top=7.dp),fontSize=13.sp,lineHeight=17.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                    if(who.leads) Text(t("prowadzi"),fontSize=12.sp,lineHeight=15.sp,color=Color.White.copy(.62f),maxLines=1)
+                }
             }
         }
-    }
-    Row(Modifier.fillMaxWidth().padding(top=12.dp),horizontalArrangement=Arrangement.SpaceBetween) {
-        feelings.forEachIndexed { i,(icon,color) -> Box(Modifier.size(52.dp).press(label=t("Reakcja")) { room.react(i) }.clip(CircleShape).background(Color.White.copy(.12f)),contentAlignment=Alignment.Center) { Icon(icon,null,Modifier.size(24.dp),tint=color) } }
-    }
-    if(room.leading) Row(Modifier.fillMaxWidth().padding(top=10.dp).heightIn(min=48.dp).press { room.share(!room.shared) },verticalAlignment=Alignment.CenterVertically) {
-        Text(t("Wszyscy mogą sterować"),Modifier.weight(1f).padding(start=4.dp),fontSize=15.sp)
-        Toggle(room.shared)
+        HorizontalDivider(Modifier.padding(horizontal=18.dp,vertical=12.dp),color=Color.White.copy(.12f))
+        Row(Modifier.fillMaxWidth().padding(horizontal=14.dp),horizontalArrangement=Arrangement.SpaceBetween) {
+            feelings.forEachIndexed { i,(icon,color) -> Box(Modifier.size(48.dp).press(label=t("Reakcja")) { room.react(i) },contentAlignment=Alignment.Center) { Icon(icon,null,Modifier.size(26.dp),tint=color) } }
+        }
     }
     Spacer(Modifier.height(12.dp))
-    PopupButton(t("Wyjdź z pokoju"),false,Modifier.fillMaxWidth()) { val going=room; nav.leaving=true; nav.rooming=false; scope.launch { going.leave() }.invokeOnCompletion { nav.room=null; nav.leaving=false } }
+    if(room.leading) {
+        Row(Modifier.arrive(5).fillMaxWidth().press { room.share(!room.shared) }.glass(card,8.dp,Tone.clear).padding(horizontal=20.dp).heightIn(min=56.dp),verticalAlignment=Alignment.CenterVertically) {
+            Text(t("Wszyscy mogą sterować"),Modifier.weight(1f),fontSize=17.sp,fontWeight=FontWeight.SemiBold)
+            Toggle(room.shared)
+        }
+        Spacer(Modifier.height(12.dp))
+    }
+    Box(Modifier.arrive(6).fillMaxWidth().press { val going=room; nav.leaving=true; nav.rooming=false; scope.launch { going.leave() }.invokeOnCompletion { nav.room=null; nav.leaving=false } }.glass(card,8.dp,Tone.clear).heightIn(min=56.dp),contentAlignment=Alignment.Center) {
+        Text(t("Wyjdź z pokoju"),fontSize=17.sp,color=Tone.accentSoft,fontWeight=FontWeight.SemiBold)
+    }
 }
 
 /** Krótkie komunikaty pokoju i reakcje, które wznoszą się po lewej stronie ekranu. */

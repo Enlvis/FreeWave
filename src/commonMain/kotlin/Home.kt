@@ -1,3 +1,4 @@
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -117,6 +118,9 @@ private fun Hero(player:Player,spots:List<Spot>,top:Dp,scrolled:()->Float) {
     val density=LocalDensity.current.density
     var from by remember { mutableStateOf(0) }
     val rail=LocalRail.current
+    // Po wejściu na Start okładki rozkładają się jak wachlarz.
+    val fan=remember { Animatable(0f) }
+    LaunchedEffect(Unit) { fan.animateTo(1f,spring(.68f,130f)) }
     Box(Modifier.fillMaxWidth().height(top+if(rail>0.dp) 400.dp else 452.dp).clipToBounds()) {
         // Wszystkie strony są gotowe z góry, bo składanie ich w trakcie ruchu zacinało przewijanie.
         HorizontalPager(pager,Modifier.fillMaxSize().grab(pager,{ from=pager.currentPage }) { moved ->
@@ -142,9 +146,11 @@ private fun Hero(player:Player,spots:List<Spot>,top:Dp,scrolled:()->Float) {
                     Cover(player,song,Modifier.offset(x=left(deep),y=top+drop(deep)).size(card).graphicsLayer {
                         // Dalsze okładki wolniej jadą z palcem, więc stos ma głębię.
                         val away=(pager.currentPage-number)+pager.currentPageOffsetFraction
-                        translationX=-away*size.width*.28f*deep
-                        translationY=scrolled()*(.12f+.1f*deep)
-                        rotationZ=-1.2f*deep*deep*.5f-.4f*deep
+                        val shut=1f-fan.value
+                        translationX=-away*size.width*.28f*deep-shut*size.width*.3f*deep
+                        translationY=scrolled()*(.12f+.1f*deep)+shut*size.height*.22f*deep
+                        rotationZ=(-1.2f*deep*deep*.5f-.4f*deep)*fan.value
+                        val grow=1f-.12f*shut; scaleX=grow; scaleY=grow
                         shadowElevation=18.dp.toPx(); this.shape=shape; clip=true
                     })
                 }

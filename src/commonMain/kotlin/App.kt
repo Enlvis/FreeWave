@@ -1,3 +1,9 @@
+import kotlin.math.roundToInt
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -69,8 +75,8 @@ internal class Nav {
     val writing=mutableStateOf(false)
     /** Wybrana półka Biblioteki na telewizorze. */
     var shelf by mutableStateOf(Kind.Songs)
-    fun open(kind:Kind,key:String="") { stacks[tab]=stacks[tab].orEmpty()+Page(kind,key); compact=false }
-    fun choose(next:Tab) { if(tab==next) stacks[next]=emptyList(); tab=next; compact=false }
+    fun open(kind:Kind,key:String="") { rooming=false; stacks[tab]=stacks[tab].orEmpty()+Page(kind,key); compact=false }
+    fun choose(next:Tab) { rooming=false; if(tab==next) stacks[next]=emptyList(); tab=next; compact=false }
     val canGoBack get()=rooming || popup!=null || picking || casting || menu!=null || dressing!=null || player || depth>0 || tab!=Tab.Home
     fun back() {
         when {
@@ -156,6 +162,7 @@ internal fun Shell(player:Player,nav:Nav,embed:((String)->Unit)?=null) = FreeWav
                     }
                 }
             }
+            if(!nav.player) RoomPage(player,nav,rail)
             if(tablet) player.current?.let { song -> Mood(player,song,Modifier.width(rail).fillMaxHeight().graphicsLayer { alpha=if(nav.tab==Tab.Home && nav.page.kind==Kind.Root) 0f else .75f; compositingStrategy=CompositingStrategy.Offscreen }.drawWithContent {
                 drawContent()
                 drawRect(Brush.horizontalGradient(.55f to Color.Black,1f to Color.Transparent),blendMode=BlendMode.DstIn)
@@ -177,22 +184,18 @@ internal fun Shell(player:Player,nav:Nav,embed:((String)->Unit)?=null) = FreeWav
             }
             SettingsPopup(player,session,nav,rail)
             FilePicker(player,nav,rail)
-            // Nad odtwarzaczem okno pokoju rysuje się osobno.
-            if(!nav.player) RoomLayer(player,nav,rail)
+            if(!nav.player) nav.room?.let { RoomSky(it,rail) }
         }
         PlayerSheet(player,nav)
         SongMenu(player,nav)
         CoverMenu(player,nav)
-        OutputMenu(player,nav)
-        if(nav.player && (nav.rooming || nav.room!=null)) CompositionLocalProvider(LocalBlur provides false) { RoomLayer(player,nav,0.dp) }
+        OutputPage(player,nav)
+        if(nav.player) {
+            RoomPage(player,nav,0.dp)
+            CompositionLocalProvider(LocalBlur provides false) { nav.room?.let { RoomSky(it,0.dp,84.dp) } }
+        }
         TubeWindow(player,nav,rail)
     } } }
-}
-
-@Composable
-private fun BoxScope.RoomLayer(player:Player,nav:Nav,rail:Dp) {
-    RoomPopup(player,nav,rail)
-    nav.room?.let { RoomSky(it,rail,if(nav.player) 84.dp else 10.dp) }
 }
 
 private fun mix(a:Dp,b:Dp,t:Float)=a+(b-a)*t
@@ -219,16 +222,37 @@ private fun BottomBar(player:Player,nav:Nav,modifier:Modifier) {
     }
 }
 
-/** Zakładki z jedną kapsułą, która przelewa się pod wybraną i po drodze lekko się rozciąga. */
+/** Zakładki z kapsułą, która w ruchu zamienia się w szklaną soczewkę i powiększa ikony pod sobą. Można ją też przeciągnąć palcem. */
 @Composable
 private fun Tabs(nav:Nav,modifier:Modifier) {
     BoxWithConstraints(modifier.padding(4.dp)) {
         val cell=maxWidth/Tab.entries.size
-        val spot by animateFloatAsState(nav.tab.ordinal.toFloat(),spring(.72f,380f))
-        val stretch=1f+.22f*minOf(1f,abs(spot-nav.tab.ordinal))
-        Box(Modifier.offset(x=cell*spot).width(cell).fillMaxHeight().graphicsLayer { scaleX=stretch; scaleY=1f-(stretch-1f)*.35f }.clip(CircleShape)
-            .background(Color.White.copy(.17f)).border(.8.dp,Brush.verticalGradient(listOf(Color.White.copy(.34f),Color.White.copy(.05f),Color.White.copy(.16f))),CircleShape))
-        Row(Modifier.fillMaxSize()) {
+        val last=Tab.entries.size-1f
+        val scope=rememberCoroutineScope()
+        val spot=remember { Animatable(nav.tab.ordinal.toFloat()) }
+        var held by remember { mutableStateOf(false) }
+        LaunchedEffect(nav.tab,held) { if(!held) spot.animateTo(nav.tab.ordinal.toFloat(),spring(.72f,340f)) }
+        val busy by remember { derivedStateOf { held || abs(spot.value-spot.targetValue)>.03f } }
+        val lens by animateFloatAsState(if(busy) 1f else 0f,tween(if(busy) 90 else 260))
+        val stretch=1f+.16f*minOf(1f,abs(spot.value-spot.targetValue))
+        val icons=rememberGraphicsLayer()
+        val slide=with(LocalDensity.current) { cell.toPx() } // Wewnątrz nagrywanej warstwy nie wolno już przeliczać wymiarów.
+        Box(Modifier.matchParentSize().pointerInput(slide) {
+            detectHorizontalDragGestures({ held=true },{
+                held=false
+                val chosen=Tab.entries[spot.value.roundToInt().coerceIn(0,Tab.entries.size-1)]
+                if(chosen!=nav.tab) nav.choose(chosen)
+            },{ held=false }) { change,by -> change.consume(); scope.launch { spot.snapTo((spot.value+by/slide).coerceIn(0f,last)) } }
+        }) {
+        Box(Modifier.offset(x=cell*spot.value).width(cell).fillMaxHeight().graphicsLayer { alpha=1f-lens }.clip(CircleShape).background(Color.White.copy(.15f)))
+        if(lens>.01f) {
+            // Pod soczewką nie może być widać zwykłych ikon, dlatego kapsuła wycina swoje miejsce.
+            Box(Modifier.offset(x=cell*spot.value).width(cell).fillMaxHeight().graphicsLayer { scaleX=stretch; scaleY=1f-(stretch-1f)*.3f; alpha=lens }.zIndex(1f)
+                .glass(CircleShape,6.dp,Color.White.copy(.08f),soft=2.dp) {
+                    scale(1.1f) { translate(-slide*spot.value) { drawLayer(icons) } }
+                })
+        }
+        Row(Modifier.fillMaxSize().drawWithContent { icons.record { this@drawWithContent.drawContent() }; drawLayer(icons) }) {
             Tab.entries.forEach { tab ->
                 val active=nav.tab==tab
                 val tint by animateColorAsState(if(active) Tone.accentSoft else Tone.text)
@@ -238,6 +262,7 @@ private fun Tabs(nav:Nav,modifier:Modifier) {
                     Text(t(tab.label),Modifier.padding(top=2.dp),color=tint,fontSize=11.sp,lineHeight=13.sp,fontWeight=FontWeight.SemiBold,maxLines=1)
                 }
             }
+        }
         }
     }
 }
@@ -267,12 +292,14 @@ private fun MiniPlayer(player:Player,nav:Nav,song:Track,modifier:Modifier,open:(
     BoxWithConstraints(modifier.press(label=t("Otwórz odtwarzacz"),action=open).glass(CircleShape)) {
         val roomy=maxWidth>300.dp
         Row(Modifier.fillMaxSize().padding(start=if(roomy) 18.dp else 12.dp,end=if(roomy) 10.dp else 5.dp),verticalAlignment=Alignment.CenterVertically) {
-            Cover(player,song,Modifier.size(38.dp).clip(RoundedCornerShape(9.dp)))
-            Column(Modifier.weight(1f).padding(start=11.dp,end=4.dp)) {
+            // Nowy utwór wjeżdża od dołu, a stary ucieka w górę.
+            val change:AnimatedContentTransitionScope<Track>.()->ContentTransform={ (slideInVertically(spring(.8f,340f)) { it }+fadeIn(tween(200))) togetherWith (slideOutVertically(tween(220)) { -it }+fadeOut(tween(140))) }
+            AnimatedContent(song,transitionSpec=change,contentKey={ it.url }) { shown -> Cover(player,shown,Modifier.size(38.dp).clip(RoundedCornerShape(9.dp))) }
+            AnimatedContent(song,Modifier.weight(1f).padding(start=11.dp,end=4.dp),transitionSpec=change,contentKey={ it.url }) { song -> Column(Modifier.fillMaxWidth()) {
                 Text(song.name,maxLines=1,overflow=TextOverflow.Ellipsis,fontWeight=FontWeight.SemiBold,fontSize=15.sp,lineHeight=19.sp)
                 val under=player.problem.ifEmpty { nav.room?.let(::roomLine) ?: song.artist }
                 if(under.isNotEmpty()) Text(under,maxLines=1,overflow=TextOverflow.Ellipsis,fontSize=13.sp,lineHeight=17.sp,color=if(player.failed) Tone.accentSoft else Color.White.copy(.72f))
-            }
+            } }
             PlayTap(player,Modifier,25.dp)
             if(roomy) IconTap(Glyph.forward,t("Następny"),size=27.dp,action=player::next)
         }
@@ -284,7 +311,9 @@ private fun MiniPlayer(player:Player,nav:Nav,song:Track,modifier:Modifier,open:(
 internal fun PlayTap(player:Player,modifier:Modifier,size:Dp) {
     if(player.loading) Box(modifier.sizeIn(minWidth=44.dp,minHeight=44.dp),contentAlignment=Alignment.Center) {
         CircularProgressIndicator(Modifier.size(size*.72f).semantics { contentDescription=t("Wczytywanie") },color=Color.White,strokeWidth=size*.08f)
-    } else IconTap(if(player.playing) Glyph.pause else Glyph.play,if(player.playing) t("Pauza") else t("Odtwórz"),modifier,size,Color.White,player::toggle)
+    } else Box(modifier.sizeIn(minWidth=44.dp,minHeight=44.dp).press(action=player::toggle),contentAlignment=Alignment.Center) {
+        Morph(if(player.playing) Glyph.pause else Glyph.play,if(player.playing) t("Pauza") else t("Odtwórz"),size,Color.White)
+    }
 }
 
 /** Panel wysuwany od dołu. Podczas zamykania pokazuje ostatnią treść. */
@@ -367,21 +396,52 @@ private fun BoxScope.CoverMenu(player:Player,nav:Nav) = Sheet(nav.dressing,{nav.
     if(list.urls.isNotEmpty()) MenuRow(Glyph.album,t("Użyj okładki pierwszego utworu")) { choose("") }
 }
 
-/** Lista telewizorów i głośników w tej samej sieci Wi-Fi. */
+/** Wybór telewizora lub głośnika w tej samej sieci Wi-Fi. Strona zostaje otwarta, aż połączenie się uda. */
 @Composable
-private fun BoxScope.OutputMenu(player:Player,nav:Nav) {
+private fun BoxScope.OutputPage(player:Player,nav:Nav) {
     val outputs=player.audio.outputs ?: return
     if(nav.casting) DisposableEffect(outputs) { outputs.open(); onDispose { outputs.close() } }
-    Sheet(if(nav.casting) outputs else null,{nav.casting=false}) { found ->
-        Text(t("Gdzie ma grać?"),Modifier.padding(horizontal=22.dp,vertical=12.dp).semantics { heading() },fontWeight=FontWeight.Bold,fontSize=20.sp)
-        fun pick(device:Output?) { found.choose(device); nav.casting=false }
-        MenuRow(Glyph.phone,t("Ten telefon"),if(player.output.isEmpty()) Tone.accentSoft else Tone.text) { pick(null) }
-        found.devices.forEach { device -> MenuRow(Glyph.tv,device.name,if(player.output==device.name) Tone.accentSoft else Tone.text) { pick(device) } }
-        if(found.devices.isEmpty()) Row(Modifier.padding(horizontal=22.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically) {
-            CircularProgressIndicator(Modifier.size(20.dp),color=Tone.accentSoft,strokeWidth=2.dp)
-            Text(t("Szukam telewizorów w tej samej sieci Wi-Fi"),Modifier.padding(start=17.dp),color=Tone.muted,fontSize=15.sp,lineHeight=20.sp)
+    GlassPage(player,nav,nav.casting,0.dp,{ nav.casting=false }) {
+        var wanted by remember { mutableStateOf("") }
+        var missed by remember { mutableStateOf(false) }
+        var long by remember { mutableStateOf(false) }
+        val on=player.output
+        LaunchedEffect(Unit) { delay(12000); long=true }
+        LaunchedEffect(wanted,on) { if(wanted.isNotEmpty()) { if(on==wanted) wanted="" else { delay(20000); missed=true; wanted="" } } }
+        Head(t("Graj na telewizorze"),when {
+            wanted.isNotEmpty() -> t("Łączę z:")+" $wanted"
+            missed -> t("Nie udało się połączyć. Sprawdź, czy telewizor jest włączony.")
+            on.isNotEmpty() -> t("Gra na:")+" $on"
+            outputs.devices.isNotEmpty() -> t("Wybierz, gdzie ma grać.")
+            long -> t("Nic nie widać. Telefon i telewizor muszą być w tej samej sieci Wi-Fi.")
+            else -> t("Szukam telewizorów w tej samej sieci Wi-Fi")
+        })
+        val song=player.current
+        Box(Modifier.arrive(2).fillMaxWidth().padding(vertical=14.dp).heightIn(min=190.dp),contentAlignment=Alignment.Center) {
+            AnimatedContent(on.isNotEmpty() && song!=null,transitionSpec={ (scaleIn(spring(.62f,260f),.6f)+fadeIn(tween(240))) togetherWith (scaleOut(tween(180),.8f)+fadeOut(tween(160))) }) { linked ->
+                if(!linked || song==null) Waves(Glyph.tv)
+                else Column(horizontalAlignment=Alignment.CenterHorizontally) {
+                    // Okładka na narysowanym telewizorze pokazuje, dokąd poszła muzyka.
+                    Box(Modifier.size(252.dp,148.dp).glass(RoundedCornerShape(20.dp),20.dp,Tone.clear).padding(9.dp).clip(RoundedCornerShape(12.dp))) {
+                        Mood(player,song,Modifier.fillMaxSize())
+                        Row(Modifier.fillMaxSize().padding(14.dp),verticalAlignment=Alignment.CenterVertically) {
+                            Cover(player,song,Modifier.size(84.dp).clip(RoundedCornerShape(9.dp)))
+                            Column(Modifier.padding(start=12.dp)) {
+                                Text(song.name,fontSize=16.sp,lineHeight=20.sp,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
+                                Text(song.artist,Modifier.padding(top=3.dp),fontSize=13.sp,lineHeight=17.sp,color=Color.White.copy(.72f),maxLines=1,overflow=TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                    Box(Modifier.padding(top=5.dp).size(76.dp,5.dp).clip(CircleShape).background(Color.White.copy(.28f)))
+                }
+            }
         }
-        Text(t("Na telewizorze zagra muzyka z Audius, Internet Archive i Jamendo. Pliki z telefonu grają tylko tutaj."),Modifier.padding(horizontal=22.dp,vertical=12.dp),color=Tone.muted,fontSize=14.sp,lineHeight=19.sp)
+        Strip(Glyph.phone,t("Ten telefon"),"",if(on.isEmpty() && wanted.isEmpty()) Glyph.check else null) { missed=false; wanted=""; outputs.choose(null) }
+        outputs.devices.forEachIndexed { i,device -> key(device.id) {
+            Spacer(Modifier.height(12.dp))
+            Strip(Glyph.tv,device.name,"",if(on==device.name) Glyph.check else null,turn=4+i,busy=wanted==device.name) { if(on!=device.name) { missed=false; wanted=device.name; outputs.choose(device) } }
+        } }
+        Text(t("Na telewizorze zagra muzyka z Audius, Internet Archive i Jamendo. Pliki z telefonu grają tylko tutaj."),Modifier.fillMaxWidth().padding(top=16.dp,start=8.dp,end=8.dp),color=Color.White.copy(.55f),fontSize=13.sp,lineHeight=18.sp,textAlign=TextAlign.Center)
     }
 }
 

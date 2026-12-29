@@ -271,7 +271,11 @@ private fun Title(player:Player,nav:Nav,song:Track) {
             Text(player.problem.ifEmpty { song.artist.ifEmpty { t("Nieznany artysta") } },fontSize=20.sp,lineHeight=25.sp,color=Color.White.copy(.85f),maxLines=1,overflow=TextOverflow.Ellipsis)
         }
         val liked=player.liked(song)
-        val beat by animateFloatAsState(if(liked) 1f else .94f,spring(.35f,600f))
+        // Serce rośnie i sprężyście wraca.
+        val pulse=remember { Animatable(1f) }
+        var before by remember(song.url) { mutableStateOf(liked) }
+        LaunchedEffect(liked,song.url) { if(liked && !before) { pulse.animateTo(1.32f,tween(110)); pulse.animateTo(1f,spring(.32f,420f)) }; before=liked }
+        val beat=pulse.value
         Round(if(liked) Glyph.heartFull else Glyph.heart,if(liked) t("Usuń z ulubionych") else t("Dodaj do ulubionych"),Modifier.graphicsLayer { scaleX=beat; scaleY=beat },if(liked) Tone.accentSoft else Color.White) { player.like(song) }
         Spacer(Modifier.width(6.dp))
         Round(Glyph.more,t("Więcej opcji")) { nav.menu=Menu(song) }

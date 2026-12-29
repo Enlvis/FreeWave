@@ -68,7 +68,9 @@ class PreviewTest {
         } else Shell(player,nav) } }
         try {
             var frame=scene.render(0)
-            for(i in 1..90) { Thread.sleep(9); queue.drain(); frame=scene.render(i*32_000_000L) }
+            // Nazwa z „ruch” łapie klatkę w połowie przejścia na inną zakładkę.
+            if("ruch" in name) { for(i in 1..60) { Thread.sleep(9); queue.drain(); scene.render(i*32_000_000L) }; nav.choose(Tab.Library); for(i in 1..7) { queue.drain(); frame=scene.render(60*32_000_000L+i*16_000_000L); Thread.sleep(9) } }
+            else for(i in 1..90) { Thread.sleep(9); queue.drain(); frame=scene.render(i*32_000_000L) }
             File(dir,"$name.png").writeBytes(frame.encodeToData()!!.bytes)
         } finally { scene.close(); english=false; System.gc() }
     }
@@ -166,6 +168,10 @@ class PreviewTest {
         shot("ss-3-tekst") { p,n,_ -> n.player=true; n.view=View.Lyrics; sunset(p) }
         shot("ss-4-przegladaj") { p,n,_ -> n.tab=Tab.Search; sunset(p) }
         shot("ss-5-pokoj") { p,n,_ -> sunset(p); calm(p,n); n.rooming=true }
+        shot("ss-7-pokoj-zakladanie") { p,n,_ -> sunset(p); p.rename("Ola"); n.rooming=true }
+        shot("ss-8-pokoj-odtwarzacz") { p,n,_ -> sunset(p); calm(p,n); n.player=true }
+        shot("ss-9-pokoj-komputer",size=window) { p,n,_ -> sunset(p); calm(p,n); n.rooming=true }
+        shot("szklo-ruch") { p,_,_ -> sunset(p) }
         shot("ss-6-playlista") { p,n,_ -> n.tab=Tab.Library; n.open(Kind.List,"Na wieczór"); sunset(p) }
         val learned:(Player,Nav,FakeAudio)->Unit={ p,_,_ -> parseAudius(AudiusSample).take(3).forEach(p::like) }
         shot("pol-1-telefon",setup=learned)
@@ -190,6 +196,7 @@ class PreviewTest {
         shot("tv-6-playlista",tv=true) { _,n,_ -> n.tab=Tab.Library; n.open(Kind.List,"Na wieczór") }
         shot("tv-7-nowy",full=false,tv=true)
         shot("tv-8-o-aplikacji",tv=true) { _,n,_ -> n.open(Kind.Settings) }
+        shot("tv-1-polaczony",outputs=true) { p,n,a -> val near=a.outputs!!.devices; a.outputs=object:Outputs { override val devices=near; override val active="Telewizor w salonie"; override fun open() {} }; p.poll(); sunset(p); n.player=true; n.casting=true }
         shot("30-telewizory",outputs=true) { _,n,_ -> n.player=true; n.casting=true }
         shot("25-gatunek") { _,n,_ -> n.tab=Tab.Search; n.open(Kind.Genre,"Jazz") }
         shot("26-archive") { _,n,_ -> n.tab=Tab.Search; n.open(Kind.Online,"ia:rainbow") }
