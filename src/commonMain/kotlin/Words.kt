@@ -243,7 +243,7 @@ internal val words=mapOf(
     "Dokumenty" to "Documents",
     "Mój folder" to "Home",
     "Odtwarzanie" to "Playback",
-    "Właściciel nie pozwala grać tego filmu poza YouTube" to "The owner doesn't allow this video outside YouTube",
+    "YouTube nie pozwala zagrać tego filmu w aplikacji" to "YouTube does not allow this video to play in the app",
     "Nie można odtworzyć filmu" to "Can't play this video",
     "Do kolejki" to "Add to queue",
     "Film gra w oficjalnym odtwarzaczu YouTube, który musi być widoczny. Po wyjściu z aplikacji muzyka się zatrzyma." to "The video plays in YouTube's official player, which has to stay visible. Music stops when you leave the app.",

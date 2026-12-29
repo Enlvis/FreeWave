@@ -31,7 +31,7 @@ class TubeTest {
         val audio=FakeAudio(); audio.tube=tube()
         val player=Player(audio); player.play(listOf(film))
         answer="1|-1|0|0|150"; player.poll()
-        assertTrue(player.failed); assertEquals("Właściciel nie pozwala grać tego filmu poza YouTube",player.problem)
+        assertTrue(player.failed); assertEquals("YouTube nie pozwala zagrać tego filmu w aplikacji",player.problem)
     }
     @Test fun silentPageFails() {
         val tube=tube(); tube.start("aaaaaaaaaaa")
