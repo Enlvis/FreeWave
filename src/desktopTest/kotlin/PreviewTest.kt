@@ -63,7 +63,7 @@ class PreviewTest {
             override suspend fun text(url:String)="""{"build":2,"version":"0.3 beta","files":{"windows":{"url":"https://github.com/Enlvis/FreeWave/releases/x"}}}"""
             override suspend fun bytes(url:String)=ByteArray(0)
         }).also { kotlinx.coroutines.runBlocking { it.check() } }
-        val scene=ImageComposeScene(size.first,size.second,Density(2f),queue) { CompositionLocalProvider(LocalGlass provides if(glass) ::skiaGlass else null,LocalBlur provides glass,LocalWeb provides FakeWeb,LocalUpdates provides fresh,LocalPresence provides if(size==2480 to 1580) object:Presence { override fun show(song:Track?,time:Double,total:Double) {} } else null) { if(view!=null) view(player) else if(tv) TvShell(player,nav) else if(size==2480 to 1580) CompositionLocalProvider(LocalBar provides barHeight) {
+        val scene=ImageComposeScene(size.first,size.second,Density(2f),queue) { CompositionLocalProvider(LocalGlass provides if(glass) ::skiaGlass else null,LocalBlur provides glass,LocalWeb provides FakeWeb,LocalUpdates provides fresh,LocalPresence provides if(size==2480 to 1580) object:Presence { override fun show(status:Status?) {} } else null) { if(view!=null) view(player) else if(tv) TvShell(player,nav) else if(size==2480 to 1580) CompositionLocalProvider(LocalBar provides barHeight) {
             Rounded(false) { Shell(player,nav); Box(Modifier.align(Alignment.TopEnd).padding(end=14.dp)) { Controls(false,{},{},{}) } }
         } else Shell(player,nav) } }
         try {
@@ -149,6 +149,23 @@ class PreviewTest {
         }
         shot("pliki-1-telefon") { _,n,a -> a.files=disk; n.picking=true }
         shot("pliki-2-pc",size=window) { _,n,a -> a.files=disk; n.picking=true }
+        val quiet=object:Wire { override val links=4; override suspend fun listen(room:String,hear:(String)->Unit) {}; override fun send(room:String,text:String) {} }
+        fun party(p:Player,n:Nav) {
+            p.rename("Ola"); val room=Room(p,"4N3E-E5D9",true,quiet); n.room=room
+            for((i,name) in listOf("Kuba","Zosia","Marek").withIndex()) room.hear(Keys("4N3E-E5D9").lock("""{"k":"here","m":"m$i","n":${p.now()+i},"d":${p.now()},"a":"$name","s":${p.now()+i*1000+5},"l":false}"""))
+        }
+        shot("pokoj-1-drzwi") { _,n,_ -> n.rooming=true }
+        shot("pokoj-2-wnetrze") { p,n,_ -> party(p,n); n.rooming=true }
+        shot("pokoj-3-pc",size=window) { p,n,_ -> party(p,n); n.rooming=true }
+        shot("pokoj-4-odtwarzacz") { p,n,_ -> party(p,n); n.player=true }
+        shot("pokoj-5-nad-odtwarzaczem") { p,n,_ -> party(p,n); n.player=true; n.rooming=true }
+        val calm:(Player,Nav)->Unit={ p,n -> party(p,n); n.room!!.let { room -> room.react(0); room.react(1); room.react(2) } }
+        shot("ss-1-start",setup={ p,n,a -> parseAudius(AudiusSample).take(3).forEach(p::like); sunset(p) })
+        shot("ss-2-odtwarzacz",outputs=true) { p,n,_ -> n.player=true; sunset(p); p.like(library[2]) }
+        shot("ss-3-tekst") { p,n,_ -> n.player=true; n.view=View.Lyrics; sunset(p) }
+        shot("ss-4-przegladaj") { p,n,_ -> n.tab=Tab.Search; sunset(p) }
+        shot("ss-5-pokoj") { p,n,_ -> sunset(p); calm(p,n); n.rooming=true }
+        shot("ss-6-playlista") { p,n,_ -> n.tab=Tab.Library; n.open(Kind.List,"Na wieczór"); sunset(p) }
         val learned:(Player,Nav,FakeAudio)->Unit={ p,_,_ -> parseAudius(AudiusSample).take(3).forEach(p::like) }
         shot("pol-1-telefon",setup=learned)
         shot("pol-2-pc",size=window,setup=learned)

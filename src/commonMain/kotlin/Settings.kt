@@ -105,7 +105,7 @@ private fun Line(icon:ImageVector,color:Color,title:String,arrow:Boolean,value:S
 }
 
 @Composable
-private fun Toggle(on:Boolean) {
+internal fun Toggle(on:Boolean) {
     val at by animateDpAsState(if(on) 22.dp else 2.dp)
     val fill by animateColorAsState(if(on) Tone.accent else Color.White.copy(.18f))
     Box(Modifier.size(50.dp,30.dp).semantics { toggleableState=if(on) ToggleableState.On else ToggleableState.Off }.clip(CircleShape).background(fill),contentAlignment=Alignment.CenterStart) {

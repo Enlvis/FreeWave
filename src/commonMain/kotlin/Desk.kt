@@ -35,23 +35,26 @@ internal fun shortcut(player:Player,nav:Nav,press:KeyEvent):Boolean {
 }
 
 /** Pokazuje znajomym, czego słuchasz. Na razie robi to Discord na komputerze. */
+/** Co widać w Discordzie. [people] to liczba osób w pokoju, a zero znaczy, że słuchasz bez innych. */
+class Status(val song:Track?,val playing:Boolean,val time:Double,val total:Double,val people:Int=0)
 interface Presence {
     /** Brak utworu czyści status. */
-    fun show(song:Track?,time:Double,total:Double)
+    fun show(status:Status?)
     fun close() {}
 }
 internal val LocalPresence=staticCompositionLocalOf<Presence?> { null }
 
-/** Wysyła zmianę utworu, pauzę i przewinięcie, a zwykły upływ czasu liczy już sam Discord. */
+/** Wysyła zmianę utworu, pauzę i przewinięcie, a zwykły upływ czasu liczy już sam Discord. Bez muzyki też widać, że aplikacja jest włączona. */
 @Composable
-internal fun Share(player:Player,presence:Presence) {
-    val song=player.current?.takeIf { player.sharing && player.playing }
+internal fun Share(player:Player,nav:Nav,presence:Presence) {
+    val song=player.current?.takeIf { player.active }
+    val people=nav.room?.people?.size ?: 0
     // Początek utworu na osi czasu. Zmienia się tylko przy przewijaniu, a zaokrąglenie gubi drgania zegara.
     var origin by remember { mutableStateOf(0L) }
     val clock=remember { kotlin.time.TimeSource.Monotonic.markNow() }
     val now=clock.elapsedNow().inWholeMilliseconds-(player.time*1000).toLong()
-    if(abs(now-origin)>2500) SideEffect { origin=now }
-    LaunchedEffect(song?.url,player.total>0,origin) { presence.show(song,player.time,player.total) }
+    if(player.playing && abs(now-origin)>2500) SideEffect { origin=now }
+    LaunchedEffect(player.sharing,song?.url,player.playing,player.total>0,origin,people,english) { presence.show(if(player.sharing) Status(song,player.playing,player.time,player.total,people) else null) }
 }
 
 internal val LocalWriting=staticCompositionLocalOf { mutableStateOf(false) }

@@ -102,6 +102,7 @@ internal fun LibraryScreen(player:Player,nav:Nav) {
         // Na tablecie te same skróty stoją już w panelu bocznym.
         if(!wide) item {
             Column {
+                Line(Glyph.people,if(nav.room==null) t("Słuchaj razem") else t("Pokój")+" ${nav.room?.code}",nav.room?.people?.size ?: 0) { nav.rooming=true }
                 Line(Glyph.playlist,t("Playlisty"),player.playlists.size) { nav.open(Kind.Playlists) }
                 Line(Glyph.artist,t("Artyści"),player.songs.mapNotNull { it.artist.ifEmpty { null } }.distinct().size) { nav.open(Kind.Artists) }
                 Line(Glyph.album,t("Albumy"),player.songs.mapNotNull { it.album.ifEmpty { null } }.distinct().size) { nav.open(Kind.Albums) }

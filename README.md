@@ -50,6 +50,13 @@ FreeWave liczy polecane na urządzeniu, bez konta i bez wysyłania historii. Kod
 3. **Szuka:** bierze popularne utwory tylko z ulubionych gatunków i od ulubionych artystów. Muzyka klasyczna to nagrania [Musopen](https://archive.org/details/musopen-chopin) z domeny publicznej i utwory znanych kompozytorów z Audius.
 4. **Układa:** ocenia każdy utwór, odejmuje punkty za niedawno słuchane i pominięte, a potem dba o różnorodność: najwyżej dwa utwory jednego artysty i co piąte miejsce na nieznanego jeszcze artystę.
 
+## Słuchanie razem
+
+Załóż pokój, podaj kod w stylu `4N3E-E5D9` i słuchajcie tego samego w tej samej chwili. FreeWave nie ma do tego serwera ani bazy:
+wiadomości idą przez publiczne przekaźniki [Nostr](https://github.com/nostr-protocol/nips), zaszyfrowane kluczem wyliczonym z kodu.
+Pokojem nie płynie muzyka, tylko informacja, co gra i w której sekundzie, a każdy pobiera utwór sam. Gdy prowadzący wyjdzie, prowadzenie
+przejmuje osoba, która jest w pokoju najdłużej. Pliki z urządzenia słyszy tylko ich właściciel. Kod jest w Room.kt i Nostr.kt.
+
 ## Ekrany
 
 <p align="center"><img src="assets/screens/telefon-poziom.webp" width="100%" alt="Odtwarzacz na telefonie w poziomie: okładka rozpływa się w tło, a słowa tekstu zapalają się w rytm piosenki"></p>

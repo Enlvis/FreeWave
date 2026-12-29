@@ -12,17 +12,25 @@ class DiscordTest {
     private val song=Track("Neon Coast","audius:1","Vela","Sól","https://example.com/a.jpg")
 
     @Test fun describesSong() {
-        val told=Discord.activity(song,10.0,200.0,1_000_000)
+        val told=Discord.activity(Status(song,true,10.0,200.0),1_000_000,0)
         assertEquals("Neon Coast",told["details"]!!.jsonPrimitive.content)
         assertEquals("Vela",told["state"]!!.jsonPrimitive.content)
         assertEquals("https://example.com/a.jpg",told["assets"]!!.jsonObject["large_image"]!!.jsonPrimitive.content)
         assertEquals(990_000,told["timestamps"]!!.jsonObject["start"]!!.jsonPrimitive.long)
         assertEquals(1_190_000,told["timestamps"]!!.jsonObject["end"]!!.jsonPrimitive.long)
         // Plik z komputera nie ma adresu okładki, a bardzo krótki tytuł trzeba dopełnić.
-        val plain=Discord.activity(Track("A","file:/a.mp3"),0.0,0.0,0)
+        val plain=Discord.activity(Status(Track("A","file:/a.mp3"),true,0.0,0.0),0,0)
         assertEquals("logo",plain["assets"]!!.jsonObject["large_image"]!!.jsonPrimitive.content)
         assertEquals(2,plain["details"]!!.jsonPrimitive.content.length)
         assertNull(plain["state"]); assertNull(plain["timestamps"])
+    }
+    @Test fun showsAppWithoutMusic() {
+        val idle=Discord.activity(Status(null,false,0.0,0.0),9_000,5_000)
+        assertEquals("Wybiera muzykę",idle["details"]!!.jsonPrimitive.content); assertEquals(5_000,idle["timestamps"]!!.jsonObject["start"]!!.jsonPrimitive.long)
+        assertEquals("logo",idle["assets"]!!.jsonObject["large_image"]!!.jsonPrimitive.content)
+        val button=idle["buttons"]!!.jsonArray.single().jsonObject
+        assertEquals("Pobierz FreeWave",button["label"]!!.jsonPrimitive.content); assertEquals("https://github.com/Enlvis/FreeWave/releases",button["url"]!!.jsonPrimitive.content)
+        assertEquals("Wstrzymano, Słucha razem (3)",Discord.activity(Status(song,false,10.0,200.0,3),0,0)["state"]!!.jsonPrimitive.content)
     }
 
     /** Udawany Discord po drugiej stronie gniazda. Windows używa potoku, więc tam ten test się pomija. */
@@ -43,13 +51,13 @@ class DiscordTest {
             } }
         }.apply { isDaemon=true }.start()
         val discord=Discord { listOf(place) }
-        discord.show(song,1.0,200.0)
+        discord.show(Status(song,true,1.0,200.0))
         val hello=heard.poll(10,TimeUnit.SECONDS)!!
         assertEquals(0,hello.first); assertEquals("1587203090443145322",hello.second["client_id"]!!.jsonPrimitive.content)
         val first=heard.poll(10,TimeUnit.SECONDS)!!.second
         assertEquals("SET_ACTIVITY",first["cmd"]!!.jsonPrimitive.content)
         assertEquals("Neon Coast",first["args"]!!.jsonObject["activity"]!!.jsonObject["details"]!!.jsonPrimitive.content)
-        discord.show(null,0.0,0.0)
+        discord.show(null)
         assertNull(heard.poll(10,TimeUnit.SECONDS)!!.second["args"]!!.jsonObject["activity"])
         discord.close(); server.close(); place.delete()
     }

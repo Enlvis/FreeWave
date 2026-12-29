@@ -121,6 +121,22 @@ class Player(val audio:Audio,private val store:Store=NoStore,internal val now:()
     var volume by mutableStateOf(1f); private set
 
     internal val active get()=loaded
+    /** Imię widoczne w pokojach. */
+    var nick by mutableStateOf(""); private set
+    fun rename(value:String) { nick=value.take(20); save() }
+    /** W cudzym pokoju polecenia jadą do prowadzącego. Prawda znaczy, że ktoś się nimi zajął. */
+    internal var guide:((Order)->Boolean)?=null
+    /** Gość nie dobiera sam podobnych utworów, robi to prowadzący. */
+    internal var leads by mutableStateOf(true)
+    private fun guided(name:String,songs:List<Track> = emptyList(),value:Double=0.0)=guide?.invoke(Order(name,songs,value))==true
+    /** Wykonuje polecenie pokoju na tym urządzeniu, z pominięciem [guide]. */
+    internal fun direct(action:Player.()->Unit) { val keep=guide; guide=null; try { action() } finally { guide=keep } }
+    /** Ustawia kolejkę pokoju. Gdy bieżący utwór się zgadza, gra dalej bez przerwy. */
+    internal fun obey(list:List<Track>) {
+        val same=loaded && current?.url==list.first().url
+        queue=list; ordered=list; shuffled=false; loop=Loop.Off; source=""
+        if(same) index=0 else begin(0)
+    }
     /** Czy bieżący utwór gra w odtwarzaczu YouTube, a nie w zwykłym. */
     internal var video by mutableStateOf(false); private set
     private val tube get()=audio.tube?.takeIf { video }
@@ -205,6 +221,7 @@ class Player(val audio:Audio,private val store:Store=NoStore,internal val now:()
     /** Gra listę w tej kolejności, w jakiej widać ją na ekranie. */
     fun play(list:List<Track>,song:Track?=null,shuffle:Boolean=false,from:String="") {
         if(list.isEmpty()) return
+        if(guide!=null) { val first=song ?: if(shuffle) list.random() else list.first(); if(guided("play",listOf(first)+(if(shuffle) (list-first).shuffled() else list.dropWhile { it!=first }.drop(1)))) return }
         source=from
         ordered=list
         shuffled=shuffle
@@ -212,21 +229,23 @@ class Player(val audio:Audio,private val store:Store=NoStore,internal val now:()
         queue=if(shuffle) listOf(first)+(list-first).shuffled() else list
         begin(queue.indexOf(first).coerceAtLeast(0))
     }
-    fun jump(at:Int)=begin(at)
-    fun toggle() { if(current==null) return; if(!loaded || failed || (if(video) tube?.ended==true else audio.failed || audio.ended)) begin(index) else tube?.toggle() ?: audio.toggle() }
+    fun jump(at:Int) { if(!guided("jump",value=(at-index).toDouble())) begin(at) }
+    fun toggle() { if(guided("toggle") || current==null) return; if(!loaded || failed || (if(video) tube?.ended==true else audio.failed || audio.ended)) begin(index) else tube?.toggle() ?: audio.toggle() }
     fun next() {
-        if(queue.isEmpty()) return
+        if(guided("next") || queue.isEmpty()) return
         (after(index+1) ?: if(loop!=Loop.Off) after(0) else null)?.let(::begin)
     }
     fun previous() {
-        if(queue.isEmpty()) return
+        if(guided("previous") || queue.isEmpty()) return
         if(time>3 || index==0) { if(loaded) seek(0.0) else begin(index) } else (index-1 downTo 0).firstOrNull(::fits)?.let(::begin)
     }
-    fun seek(seconds:Double) { if(loaded) { time=seconds; tube?.seek(seconds) ?: audio.seek(seconds) } }
+    fun seek(seconds:Double) { if(loaded && !guided("seek",value=seconds)) { time=seconds; tube?.seek(seconds) ?: audio.seek(seconds) } }
     fun gain(level:Float) { volume=level; audio.volume(level); audio.tube?.volume(level) }
 
     fun shuffle(random:Random=Random) {
         val song=current ?: return
+        // Wspólnej kolejki gość nie miesza.
+        if(guide?.invoke(Order("shuffle"))==true) return
         shuffled=!shuffled
         if(shuffled) {
             ordered=queue
@@ -237,14 +256,15 @@ class Player(val audio:Audio,private val store:Store=NoStore,internal val now:()
             index=queue.indexOf(song)
         }
     }
-    internal fun cycle() { loop=Loop.entries[(loop.ordinal+1)%Loop.entries.size] }
+    internal fun cycle() { if(guided("loop")) return; loop=Loop.entries[(loop.ordinal+1)%Loop.entries.size] }
     fun playNext(song:Track) {
+        if(guided("after",listOf(song))) return
         if(current==null) return play(listOf(song))
         queue=queue.toMutableList().apply { add(index+1,song) }
     }
-    fun enqueue(song:Track) { if(current==null) play(listOf(song)) else queue=queue+song }
+    fun enqueue(song:Track) { if(guided("add",listOf(song))) return; if(current==null) play(listOf(song)) else queue=queue+song }
     fun dequeue(at:Int) {
-        if(at==index || at !in queue.indices) return
+        if(at==index || at !in queue.indices || guided("drop",value=(at-index).toDouble())) return
         queue=queue.toMutableList().apply { removeAt(at) }
         if(at<index) index--
     }
@@ -315,6 +335,7 @@ class Player(val audio:Audio,private val store:Store=NoStore,internal val now:()
         put("jamendo",jamendo)
         put("language",language)
         put("sharing",sharing)
+        put("nick",nick)
         put("flowing",flowing)
         put("taste",taste.save())
     }.toString())
@@ -336,6 +357,7 @@ class Player(val audio:Audio,private val store:Store=NoStore,internal val now:()
         lyrics=(root["lyrics"] as? JsonObject).orEmpty().mapNotNull { (url,text) -> (text as? JsonPrimitive)?.contentOrNull?.let { url to it } }.toMap()
         host=(root["host"] as? JsonPrimitive)?.contentOrNull.orEmpty()
         jamendo=(root["jamendo"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+        nick=(root["nick"] as? JsonPrimitive)?.contentOrNull.orEmpty()
         flowing=(root["flowing"] as? JsonPrimitive)?.contentOrNull!="false"
         taste=Taste.load(root["taste"])
         sharing=(root["sharing"] as? JsonPrimitive)?.contentOrNull!="false"

@@ -27,7 +27,8 @@ class Discord(private val places:()->List<File> = ::standardPlaces):Presence {
     // Discord przyjmuje około pięciu zmian na 20 sekund, więc kilka szybkich zmian łączymy w jedną.
     init { worker.scheduleWithFixedDelay({ runCatching(::sync) },1,4,TimeUnit.SECONDS) }
 
-    override fun show(song:Track?,time:Double,total:Double) { wanted=song?.let { activity(it,time,total,System.currentTimeMillis()) } }
+    private val born=System.currentTimeMillis()
+    override fun show(status:Status?) { wanted=status?.let { activity(it,System.currentTimeMillis(),born) } }
     override fun close() { wanted=null; runCatching { worker.submit { runCatching(::sync) }.get(1,TimeUnit.SECONDS) }; worker.shutdownNow() }
 
     private fun sync() {
@@ -107,19 +108,23 @@ class Discord(private val places:()->List<File> = ::standardPlaces):Presence {
             return roots.distinct().flatMap { root -> listOf("","app/com.discordapp.Discord/","snap.discord/").flatMap { sub -> (0..9).map { File(root,"${sub}discord-ipc-$it") } } }.filter { it.exists() }
         }
 
-        internal fun activity(song:Track,time:Double,total:Double,now:Long)=buildJsonObject {
+        internal fun activity(status:Status,now:Long,born:Long)=buildJsonObject {
+            val song=status.song
             // Discord wymaga od 2 do 128 znaków.
             fun fit(text:String)=text.trim().take(128).padEnd(2,'\u2800')
             put("type",2)
-            // Na liście znajomych widać tytuł utworu zamiast nazwy aplikacji.
-            put("status_display_type",2)
-            put("details",fit(song.name))
-            if(song.artist.isNotBlank()) put("state",fit(song.artist))
-            if(total>0) putJsonObject("timestamps") { val start=now-(time*1000).toLong(); put("start",start); put("end",start+(total*1000).toLong()) }
+            // Na liście znajomych widać tytuł utworu, a bez muzyki nazwę aplikacji.
+            put("status_display_type",if(song!=null && status.playing) 2 else 0)
+            put("details",fit(song?.name ?: t("Wybiera muzykę")))
+            // Kod pokoju zostaje tajemnicą, widać tylko liczbę osób.
+            val together=if(status.people>1) t("Słucha razem")+" (${status.people})" else ""
+            listOf(if(song==null) "" else if(status.playing) song.artist else t("Wstrzymano"),together).filter { it.isNotBlank() }.joinToString(", ").let { if(it.isNotEmpty()) put("state",fit(it)) }
+            if(song==null || !status.playing) putJsonObject("timestamps") { put("start",born) }
+            else if(status.total>0) putJsonObject("timestamps") { val start=now-(status.time*1000).toLong(); put("start",start); put("end",start+(status.total*1000).toLong()) }
             putJsonObject("assets") {
-                val cover=song.art.startsWith("https://") && song.art.length<=256
-                put("large_image",if(cover) song.art else "logo")
-                put("large_text",fit(song.album.ifBlank { "FreeWave" }))
+                val cover=song!=null && song.art.startsWith("https://") && song.art.length<=256
+                put("large_image",if(cover) song!!.art else "logo")
+                put("large_text",fit(song?.album.orEmpty().ifBlank { "FreeWave" }))
                 if(cover) { put("small_image","logo"); put("small_text","FreeWave") }
             }
             putJsonArray("buttons") { addJsonObject { put("label",t("Pobierz FreeWave")); put("url","https://github.com/Enlvis/FreeWave/releases") } }

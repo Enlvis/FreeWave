@@ -20,6 +20,10 @@ Aplikacja uczy się na urządzeniu, które gatunki i artystów lubisz. Nigdzie n
 
 Wklejony oauth_token trafia wyłącznie do SoundCloud, żeby sprawdzić konto. Aplikacja trzyma go w pamięci i zapomina po wylogowaniu lub zamknięciu.
 
+## Pokoje
+
+Pokój łączy urządzenia przez publiczne przekaźniki Nostr, które nie należą do FreeWave. Imię, tytuły i polecenia są zaszyfrowane kodem pokoju, więc przekaźnik ich nie odczyta. Widzi Twój adres IP i to, że łączysz się z jakimś pokojem. Osoby z kodem widzą Twoje imię i to, co gra. Wiadomości nie są zapisywane.
+
 ## Teksty utworów
 
 Gdy otworzysz widok tekstu, a na telewizorze odtwarzacz, aplikacja wysyła tytuł i artystę do lrclib.net. Serwis widzi też Twój adres IP.
@@ -34,7 +38,7 @@ Lista telewizorów Chromecast pochodzi z Usług Google Play, które szukają ich
 
 ## Discord
 
-Na komputerze aplikacja przekazuje uruchomionemu Discordowi tytuł, artystę, album i okładkę granego utworu, a Discord pokazuje je w Twoim statusie. Wyłączysz to w Ustawieniach. Bez Discorda nic nie jest wysyłane.
+Na komputerze aplikacja przekazuje uruchomionemu Discordowi tytuł, artystę, album i okładkę utworu oraz liczbę osób w pokoju, a bez muzyki samą informację, że FreeWave jest włączony. Discord pokazuje to w Twoim statusie. Wyłączysz to w Ustawieniach. Bez Discorda nic nie jest wysyłane.
 
 ## Aktualizacje
 
@@ -42,8 +46,8 @@ Po uruchomieniu aplikacja sprawdza na GitHubie, czy jest nowa wersja, i stamtąd
 
 ## Uprawnienia
 
-Aplikacja otwiera tylko te pliki i zdjęcia, które sam wybierzesz, oraz korzysta z internetu.
+Aplikacja korzysta z internetu. Na Androidzie prosi o dostęp do muzyki, gdy otwierasz okno dodawania, i trzyma usługę odtwarzania, żeby grać w tle. Zdjęcia otwiera tylko te, które sam wybierzesz.
 
 ## Kontakt
 
-Pytania i zgłoszenia: github.com/Enlvis/FreeWave/issues. Nie wklejaj tam tokenów. Stan na 28 grudnia 2026.
+Pytania i zgłoszenia: github.com/Enlvis/FreeWave/issues. Nie wklejaj tam tokenów. Stan na 29 grudnia 2026.

@@ -154,7 +154,7 @@ internal fun KeepPlaying(player:Player,catalog:Catalog) {
     // Stan jest śledzony poza rysowaniem ekranu, dlatego działa też przy zgaszonym telefonie.
     LaunchedEffect(player,catalog) {
         snapshotFlow {
-            player.current?.takeIf { player.flowing && player.loop==Loop.Off && player.playing && player.index==player.queue.lastIndex && sourceOf(it.url)!=null }
+            player.current?.takeIf { player.flowing && player.leads && player.loop==Loop.Off && player.playing && player.index==player.queue.lastIndex && sourceOf(it.url)!=null }
         }.collectLatest { song ->
             if(song==null) return@collectLatest
             val more=catalog.similar(song,player.taste,player.now(),player.queue.map { it.url }.toSet())

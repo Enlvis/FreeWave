@@ -30,7 +30,10 @@ class Tube(val view:@Composable (Modifier)->Unit,private val run:(String,(String
     val failed get()=error!=0
     val loading get()=want.isNotEmpty() && error==0 && (!heard || state==3)
 
-    fun start(id:String) { want=id; turn++; heard=false; asks=0; state=-1; error=0; time=0.0; duration=0.0; paused=false; send("go('$id',$turn)") }
+    fun start(id:String) {
+        require(Regex("[a-zA-Z0-9_-]{11}").matches(id))
+        want=id; turn++; heard=false; asks=0; state=-1; error=0; time=0.0; duration=0.0; paused=false; send("go('$id',$turn)")
+    }
     fun stop() { if(want.isEmpty()) return; want=""; turn++; state=-1; error=0; time=0.0; duration=0.0; send("go('',$turn)") }
     fun toggle() { paused=playing; send(if(paused) "p.pauseVideo()" else "p.playVideo()") }
     fun seek(seconds:Double) { if(state==0) state=3; send("p.seekTo(${seconds.coerceAtLeast(0.0)},true)") }
@@ -115,7 +118,7 @@ internal fun TubeWindow(player:Player,nav:Nav,rail:Dp) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val top=edges.calculateTopPadding()
         val stage=stage(maxWidth,maxHeight,top,edges.calculateLeftPadding(side))
-        val sheet=nav.menu!=null || nav.popup!=null || nav.picking || nav.casting || nav.dressing!=null
+        val sheet=nav.menu!=null || nav.popup!=null || nav.rooming || nav.picking || nav.casting || nav.dressing!=null
         val full=nav.player && !sheet
         val corner=maxWidth-edges.calculateRightPadding(side)-tubeSmall-12.dp
         // Panele wysuwają się od dołu, więc okienko ucieka wtedy do góry.

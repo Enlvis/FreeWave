@@ -57,6 +57,10 @@ internal class Nav {
     var casting by mutableStateOf(false)
     /** Szklane okno w Ustawieniach: jamendo, youtube, soundcloud albo reset. */
     var popup by mutableStateOf<String?>(null)
+    /** Pokój, w którym jesteś, i otwarte okno pokoju. */
+    var room by mutableStateOf<Room?>(null)
+    var rooming by mutableStateOf(false)
+    var leaving by mutableStateOf(false)
     /** Otwarte okno wyboru muzyki. */
     var picking by mutableStateOf(false)
     /** Otwarte pytanie o ulubione gatunki. */
@@ -67,9 +71,10 @@ internal class Nav {
     var shelf by mutableStateOf(Kind.Songs)
     fun open(kind:Kind,key:String="") { stacks[tab]=stacks[tab].orEmpty()+Page(kind,key); compact=false }
     fun choose(next:Tab) { if(tab==next) stacks[next]=emptyList(); tab=next; compact=false }
-    val canGoBack get()=popup!=null || picking || casting || menu!=null || dressing!=null || player || depth>0 || tab!=Tab.Home
+    val canGoBack get()=rooming || popup!=null || picking || casting || menu!=null || dressing!=null || player || depth>0 || tab!=Tab.Home
     fun back() {
         when {
+            rooming -> rooming=false
             popup!=null -> popup=null
             picking -> picking=false
             casting -> casting=false
@@ -94,6 +99,8 @@ fun App(audio:Audio,store:Store,embed:((String)->Unit)?=null,blur:Boolean=true,t
         remote?.press={ obey(player,it) }
         while(true) { player.poll(); remote?.show(card(player)); delay(200) }
     }
+    // Pokój działa ponad ekranami, więc nie rozłącza się przy ich zmianie ani w tle.
+    LaunchedEffect(nav.room) { nav.room?.live() }
     val web=LocalWeb.current
     // Okładka na ekran blokady wczytuje się także wtedy, gdy aplikacji nie widać.
     if(remote!=null) LaunchedEffect(player) { snapshotFlow { player.current }.collectLatest { if(it!=null) loadCover(player,web,it) } }
@@ -102,7 +109,7 @@ fun App(audio:Audio,store:Store,embed:((String)->Unit)?=null,blur:Boolean=true,t
     val fresh=player.language.isEmpty()
     if(!fresh && !nav.asking) back(nav.canGoBack,nav::back)
     if(desk!=null) SideEffect { desk.key={ shortcut(player,nav,it) }; desk.drop=player::add }
-    if(presence!=null) Share(player,presence)
+    if(presence!=null) Share(player,nav,presence)
     CompositionLocalProvider(LocalPresence provides presence,LocalUpdates provides updates,LocalBar provides bar,LocalLights provides lights,LocalBlur provides blur,LocalGlass provides glass) {
         Crossfade(if(fresh) 0 else if(nav.asking) 1 else 2,animationSpec=tween(500)) { part -> if(part==0) Welcome(player,tv=tv,back=back,done=player::speak) else if(part==1) Welcome(player,2,tv,true,back) { nav.asking=false } else if(tv) TvShell(player,nav) else Shell(player,nav,embed) }
     }
@@ -159,7 +166,7 @@ internal fun Shell(player:Player,nav:Nav,embed:((String)->Unit)?=null) = FreeWav
                 Sidebar(player,nav,Modifier.align(Alignment.CenterStart))
                 player.current?.let { song ->
                     Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start=rail).navigationBarsPadding().padding(horizontal=24.dp).padding(bottom=14.dp),contentAlignment=Alignment.Center) {
-                        MiniPlayer(player,song,Modifier.widthIn(max=540.dp).fillMaxWidth().height(62.dp)) { nav.view=View.Cover; nav.player=true }
+                        MiniPlayer(player,nav,song,Modifier.widthIn(max=540.dp).fillMaxWidth().height(62.dp)) { nav.view=View.Cover; nav.player=true }
                     }
                 }
             } else BottomBar(player,nav,Modifier.align(Alignment.BottomCenter))
@@ -170,13 +177,22 @@ internal fun Shell(player:Player,nav:Nav,embed:((String)->Unit)?=null) = FreeWav
             }
             SettingsPopup(player,session,nav,rail)
             FilePicker(player,nav,rail)
+            // Nad odtwarzaczem okno pokoju rysuje się osobno.
+            if(!nav.player) RoomLayer(player,nav,rail)
         }
         PlayerSheet(player,nav)
         SongMenu(player,nav)
         CoverMenu(player,nav)
         OutputMenu(player,nav)
+        if(nav.player && (nav.rooming || nav.room!=null)) CompositionLocalProvider(LocalBlur provides false) { RoomLayer(player,nav,0.dp) }
         TubeWindow(player,nav,rail)
     } } }
+}
+
+@Composable
+private fun BoxScope.RoomLayer(player:Player,nav:Nav,rail:Dp) {
+    RoomPopup(player,nav,rail)
+    nav.room?.let { RoomSky(it,rail,if(nav.player) 84.dp else 10.dp) }
 }
 
 private fun mix(a:Dp,b:Dp,t:Float)=a+(b-a)*t
@@ -192,7 +208,7 @@ private fun BottomBar(player:Player,nav:Nav,modifier:Modifier) {
         val gap=9.dp
         val full=maxWidth
         Box(Modifier.fillMaxWidth().height(if(song!=null) h+gap+mini else h)) {
-            if(song!=null) MiniPlayer(player,song,Modifier.offset(x=(h+gap)*c,y=(h+gap-(h-mini)/2)*c).width(full-(h+gap)*c).height(mini)) { nav.view=View.Cover; nav.player=true }
+            if(song!=null) MiniPlayer(player,nav,song,Modifier.offset(x=(h+gap)*c,y=(h+gap-(h-mini)/2)*c).width(full-(h+gap)*c).height(mini)) { nav.view=View.Cover; nav.player=true }
             Box(Modifier.align(Alignment.BottomStart).size(mix(full,h,c).coerceAtLeast(h),h).glass(CircleShape)) {
                 if(c<.6f) Tabs(nav,Modifier.requiredWidth(full).fillMaxHeight().graphicsLayer { alpha=(1f-c*1.8f).coerceIn(0f,1f) })
                 if(c>.4f) Box(Modifier.fillMaxSize().graphicsLayer { alpha=((c-.4f)*2f).coerceIn(0f,1f) }.press(label=t("Pokaż zakładki")) { nav.compact=false },contentAlignment=Alignment.Center) {
@@ -247,14 +263,14 @@ internal fun SearchField(nav:Nav,modifier:Modifier,hint:String=t("Utwór, artyst
 }
 
 @Composable
-private fun MiniPlayer(player:Player,song:Track,modifier:Modifier,open:()->Unit) {
+private fun MiniPlayer(player:Player,nav:Nav,song:Track,modifier:Modifier,open:()->Unit) {
     BoxWithConstraints(modifier.press(label=t("Otwórz odtwarzacz"),action=open).glass(CircleShape)) {
         val roomy=maxWidth>300.dp
         Row(Modifier.fillMaxSize().padding(start=if(roomy) 18.dp else 12.dp,end=if(roomy) 10.dp else 5.dp),verticalAlignment=Alignment.CenterVertically) {
             Cover(player,song,Modifier.size(38.dp).clip(RoundedCornerShape(9.dp)))
             Column(Modifier.weight(1f).padding(start=11.dp,end=4.dp)) {
                 Text(song.name,maxLines=1,overflow=TextOverflow.Ellipsis,fontWeight=FontWeight.SemiBold,fontSize=15.sp,lineHeight=19.sp)
-                val under=player.problem.ifEmpty { song.artist }
+                val under=player.problem.ifEmpty { nav.room?.let(::roomLine) ?: song.artist }
                 if(under.isNotEmpty()) Text(under,maxLines=1,overflow=TextOverflow.Ellipsis,fontSize=13.sp,lineHeight=17.sp,color=if(player.failed) Tone.accentSoft else Color.White.copy(.72f))
             }
             PlayTap(player,Modifier,25.dp)

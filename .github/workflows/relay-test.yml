@@ -1,0 +1,19 @@
+name: Relay test
+# Uruchamiany ręcznie: sprawdza pokoje przez prawdziwe przekaźniki Nostr.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  relays:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      RELAYS: "1"
+      SHOTS: none
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21", cache: gradle }
+      - run: sh gradlew -PskipAndroid desktopTest --tests RelayTest -i -Dorg.gradle.jvmargs=-Xmx4g 2>&1 | grep -E 'notice|FAILED|error:|Assertion|BUILD|e: ' | sed 's/^ *//'
+        shell: bash
