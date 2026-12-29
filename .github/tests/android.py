@@ -1,5 +1,5 @@
 """Przechodzi aplikację na emulatorze jak człowiek i sprawdza granie w tle oraz YouTube."""
-import re, subprocess, sys, time, xml.etree.ElementTree as X
+import os, re, subprocess, sys, time, xml.etree.ElementTree as X
 
 PKG = "app.freewave.music"
 failed = []
@@ -48,6 +48,29 @@ def sounding():
     """Czy system faktycznie odtwarza dźwięk aplikacji."""
     uid = re.search(r"uid:(\d+)", adb("shell", "cmd", "package", "list", "packages", "-U", PKG)).group(1)
     return any(f"u/pid:{uid}/" in l and "state:started" in l for l in adb("shell", "dumpsys", "audio").splitlines())
+
+def shot(name):
+    os.makedirs("shots", exist_ok=True)
+    with open(f"shots/{name}.png", "wb") as f:
+        f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=60).stdout)
+
+def browser(film):
+    """Ta sama strona w zwykłym Chrome na tej maszynie. Pokazuje, czy odmowa YouTube zależy od aplikacji, czy od adresu serwerowni."""
+    text = open("src/commonMain/kotlin/Tube.kt", encoding="utf-8").read()
+    page = re.search(r'fun page\(site:String\)="""(.*?)"""', text, re.S).group(1).replace("$site", "http://localhost:8099")
+    os.makedirs("site", exist_ok=True)
+    with open("site/index.html", "w", encoding="utf-8") as f:
+        f.write(page.replace("</body>", f"<script>go('{film}',1);p2=setInterval(()=>document.title=look(),500)</script></body>"))
+    server = subprocess.Popen([sys.executable, "-m", "http.server", "8099", "--directory", "site"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(2)
+    try:
+        out = subprocess.run(["google-chrome", "--headless=new", "--no-sandbox", "--autoplay-policy=no-user-gesture-required", "--timeout=15000",
+            "--virtual-time-budget=20000", "--dump-dom", "http://localhost:8099/"], capture_output=True, text=True, timeout=90).stdout
+        return re.findall(r"<title>(.*?)</title>", out)[:1]
+    except Exception as e:
+        return repr(e)[:200]
+    finally:
+        server.terminate()
 
 def check(name, ok, more=""):
     note("notice" if ok else "error", f"{'OK' if ok else 'BŁĄD'}: {name} {more}")
@@ -103,6 +126,7 @@ adb("shell", "am", "start", "-W", "-n", f"{PKG}/freewave.app.MainActivity")
 time.sleep(3)
 tap("Przeglądaj")
 tap("Utwór, artysta lub link YouTube")
+note("notice", f"Ten sam film w Chrome na serwerze: {browser('M7lc1UVf-VE')}")
 good = False
 for film in ("jNQXAc9IVRw", "M7lc1UVf-VE", "aqz-KE-bpKQ"):
     adb("shell", "input", "text", "https://youtu.be/" + film)
@@ -114,6 +138,7 @@ for film in ("jNQXAc9IVRw", "M7lc1UVf-VE", "aqz-KE-bpKQ"):
     seen = words(nodes())
     good = sounding()
     note("notice", f"YouTube {film}: dźwięk {good}, widać {seen[4:22]}")
+    shot("youtube-" + film)
     if good: break
     tap("Wyczyść")
     tap("Utwór, artysta lub link YouTube", "Szukaj muzyki")
@@ -124,18 +149,23 @@ check("YouTube milknie w tle", not sounding())
 
 adb("shell", "am", "start", "-W", "-n", f"{PKG}/freewave.app.MainActivity")
 time.sleep(3)
+if "mInputShown=true" in adb("shell", "dumpsys", "input_method"): adb("shell", "input", "keyevent", "KEYCODE_BACK")
+time.sleep(1)
 tap("Biblioteka", last=True)
+shot("biblioteka")
 tap("Słuchaj razem")
 tap("Załóż pokój")
 time.sleep(12)
 seen = words(nodes())
 code = next((w for w in seen if re.fullmatch(r"[A-Z2-9]{4}-[A-Z2-9]{4}", w)), "")
+shot("pokoj")
 check("pokój łączy się z przekaźnikami", bool(code) and not any("Łączę" in w or "Brak połączenia" in w for w in seen), f"{code} {seen[:12]}")
 tap("Zamknij")
 tap("Dodaj muzykę")
 tap("Allow", "Zezwól", wait=8)
 time.sleep(3)
 seen = words(nodes())
+shot("pliki")
 check("własne okno plików", "Z systemu" in seen, str(seen[:14]))
 
 crash = [l for l in adb("logcat", "-d", "-b", "crash").splitlines() if l.strip()]

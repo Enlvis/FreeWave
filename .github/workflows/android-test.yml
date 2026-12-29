@@ -36,3 +36,6 @@ jobs:
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: python3 .github/tests/android.py app.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: ekrany, path: shots, retention-days: 3 }
