@@ -15,5 +15,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "21", cache: gradle }
-      - run: sh gradlew -PskipAndroid desktopTest --tests RelayTest -i -Dorg.gradle.jvmargs=-Xmx4g 2>&1 | grep -E 'notice|FAILED|error:|Assertion|BUILD|e: ' | sed 's/^ *//'
-        shell: bash
+      - shell: bash
+        run: |
+          sh gradlew -PskipAndroid desktopTest --tests RelayTest -i -Dorg.gradle.jvmargs=-Xmx4g 2>&1 | grep -E '::notice|FAILED|error:|Assertion|BUILD|^e: ' | sed 's/^ *//'

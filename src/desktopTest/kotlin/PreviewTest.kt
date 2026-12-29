@@ -153,6 +153,7 @@ class PreviewTest {
         fun party(p:Player,n:Nav) {
             p.rename("Ola"); val room=Room(p,"4N3E-E5D9",true,quiet); n.room=room
             for((i,name) in listOf("Kuba","Zosia","Marek").withIndex()) room.hear(Keys("4N3E-E5D9").lock("""{"k":"here","m":"m$i","n":${p.now()+i},"d":${p.now()},"a":"$name","s":${p.now()+i*1000+5},"l":false}"""))
+            room.tick()
         }
         shot("pokoj-1-drzwi") { _,n,_ -> n.rooming=true }
         shot("pokoj-2-wnetrze") { p,n,_ -> party(p,n); n.rooming=true }
