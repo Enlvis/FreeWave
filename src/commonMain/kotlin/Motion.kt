@@ -9,6 +9,7 @@ import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.delay
@@ -31,7 +32,7 @@ internal fun Morph(icon:ImageVector,label:String?,size:Dp,tint:Color,modifier:Mo
 
 /** Kod odkrywa się litera po literze. */
 @Composable
-internal fun RevealCode(code:String,size:TextUnit) = Row {
+internal fun RevealCode(code:String,size:TextUnit) = Row(Modifier.clearAndSetSemantics { contentDescription=code }) {
     code.forEachIndexed { i,letter ->
         val at=remember(code) { Animatable(0f) }
         LaunchedEffect(code) { delay(160L+60L*i); at.animateTo(1f,spring(.55f,420f)) }
