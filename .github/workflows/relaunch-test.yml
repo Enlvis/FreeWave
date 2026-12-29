@@ -1,0 +1,55 @@
+name: Relaunch test
+# Uruchamiany ręcznie: czy aplikacja otwiera się za drugim i kolejnym razem.
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Numer przebiegu Build (dla najnowszego APK)
+        required: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  android:
+    strategy:
+      fail-fast: false
+      matrix:
+        from: [release, latest]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pobierz APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.run }}
+        run: |
+          if [ "${{ matrix.from }}" = release ]; then gh release download v0.2-beta -p '*telefon*.apk' -D apk; else gh run download "$RUN" --dir apk; fi
+          mv "$(find apk -name '*telefon*.apk' | head -1)" app.apk
+      - name: Włącz przyspieszenie emulatora
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: python3 .github/tests/relaunch.py app.apk
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pobierz instalator z wydania
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download v0.2-beta -p '*windows.exe'
+      - run: ./.github/tests/relaunch.ps1
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: windows-ekrany, path: shots, retention-days: 3 }
