@@ -3,6 +3,15 @@ import androidx.compose.ui.window.ComposeUIViewController
 import kotlinx.cinterop.*
 import platform.Foundation.*
 import platform.posix.memcpy
+import androidx.compose.ui.viewinterop.UIKitView
+import platform.CoreGraphics.CGRectMake
+import platform.UIKit.UIApplication
+import platform.WebKit.*
+import platform.MediaPlayer.*
+import platform.UIKit.UIApplicationState
+import platform.UIKit.UIImage
+import androidx.compose.ui.graphics.asSkiaBitmap
+import platform.darwin.NSObject
 
 interface AppleAudio {
     fun volume(level:Float)
@@ -44,6 +53,66 @@ private fun NSData.toBytes():ByteArray {
 
 private fun decode(data:NSData):ImageBitmap=skiaImage(data.toBytes())
 
+/** Logo YouTube i linki w filmie otwierają się poza aplikacją. */
+private object TubeLinks:NSObject(),WKUIDelegateProtocol {
+    override fun webView(webView:WKWebView,createWebViewWithConfiguration:WKWebViewConfiguration,forNavigationAction:WKNavigationAction,windowFeatures:WKWindowFeatures):WKWebView? {
+        forNavigationAction.request.URL?.takeIf { it.scheme=="https" }?.let { UIApplication.sharedApplication.openURL(it,emptyMap<Any?,Any>(),null) }
+        return null
+    }
+}
+/** Jeden widok YouTube na całe życie aplikacji, żeby film nie zaczynał się od nowa przy zmianie ekranu. */
+@OptIn(ExperimentalForeignApi::class)
+private val film by lazy {
+    val rules=WKWebViewConfiguration()
+    rules.allowsInlineMediaPlayback=true
+    rules.mediaTypesRequiringUserActionForPlayback=WKAudiovisualMediaTypeNone
+    val site="https://"+(NSBundle.mainBundle.bundleIdentifier ?: "app.freewave.music").lowercase()
+    WKWebView(CGRectMake(0.0,0.0,200.0,200.0),rules).apply {
+        scrollView.scrollEnabled=false
+        UIDelegate=TubeLinks
+        loadHTMLString(Tube.page(site),NSURL.URLWithString("$site/"))
+    }
+}
+
+/** Ekran blokady, Centrum sterowania i słuchawki. */
+@OptIn(ExperimentalForeignApi::class)
+private object AppleRemote:Remote {
+    override var press:(Press)->Unit={}
+    private var shown:Card?=null
+    private var picture:MPMediaItemArtwork?=null
+    private var ready=false
+    private fun connect() {
+        ready=true
+        val center=MPRemoteCommandCenter.sharedCommandCenter()
+        fun on(command:MPRemoteCommand,action:Press) { command.addTargetWithHandler { press(action); MPRemoteCommandHandlerStatusSuccess } }
+        on(center.playCommand,Press.Play); on(center.pauseCommand,Press.Pause); on(center.togglePlayPauseCommand,Press.Toggle)
+        on(center.nextTrackCommand,Press.Next); on(center.previousTrackCommand,Press.Previous)
+        center.changePlaybackPositionCommand.addTargetWithHandler { event ->
+            (event as? MPChangePlaybackPositionCommandEvent)?.let { press(Press.Seek(it.positionTime)) }
+            MPRemoteCommandHandlerStatusSuccess
+        }
+    }
+    override fun show(card:Card?) {
+        val center=MPNowPlayingInfoCenter.defaultCenter()
+        if(card==null) { if(shown!=null) { shown=null; picture=null; center.nowPlayingInfo=null }; return }
+        if(!ready) connect()
+        val old=shown
+        if(old!=null && old.title==card.title && old.artist==card.artist && old.art===card.art && old.total==card.total && old.playing==card.playing && kotlin.math.abs(old.time-card.time)<5) return
+        if(old?.art!==card.art) picture=card.art?.let(::artwork)
+        shown=card
+        val info=mutableMapOf<Any?,Any?>(MPMediaItemPropertyTitle to card.title,MPMediaItemPropertyArtist to card.artist,MPMediaItemPropertyAlbumTitle to card.album,
+            MPMediaItemPropertyPlaybackDuration to card.total,MPNowPlayingInfoPropertyElapsedPlaybackTime to card.time,MPNowPlayingInfoPropertyPlaybackRate to if(card.playing) 1.0 else 0.0)
+        picture?.let { info[MPMediaItemPropertyArtwork]=it }
+        center.nowPlayingInfo=info
+    }
+    private fun artwork(image:ImageBitmap):MPMediaItemArtwork? {
+        val bytes=org.jetbrains.skia.Image.makeFromBitmap(image.asSkiaBitmap()).encodeToData()?.bytes ?: return null
+        val data=bytes.usePinned { NSData.create(bytes=it.addressOf(0),length=bytes.size.toULong()) }
+        val picture=UIImage.imageWithData(data) ?: return null
+        return MPMediaItemArtwork(boundsSize=picture.size) { _ -> picture }
+    }
+}
+
 class AppleBridge(private val native:AppleAudio):Audio {
     override val outputs=object:Outputs {
         override val devices=emptyList<Output>()
@@ -66,13 +135,15 @@ class AppleBridge(private val native:AppleAudio):Audio {
     override fun stop()=native.stop()
     override fun seek(seconds:Double)=native.seek(seconds)
     override fun decode(data:ByteArray):ImageBitmap?=skiaImage(data)
+    override val away get()=UIApplication.sharedApplication.applicationState==UIApplicationState.UIApplicationStateBackground
+    override val tube:Tube? by lazy { Tube({ modifier -> UIKitView(factory={ film },modifier=modifier) }) { code,done -> film.evaluateJavaScript(code) { answer,_ -> done(answer as? String ?: "") } } }
     override val loading get()=native.loading
     override val playing get()=native.playing
     override val ended get()=native.ended
     override val failed get()=native.failed
     override val time get()=native.time
     override val duration get()=native.duration
-    fun controller()=ComposeUIViewController { App(this@AppleBridge,AppleStore,embed=native::showPage,glass=::skiaGlass,updater=AppleUpdater) }
+    fun controller()=ComposeUIViewController { App(this@AppleBridge,AppleStore,embed=native::showPage,glass=::skiaGlass,updater=AppleUpdater,remote=AppleRemote) }
 }
 
 /** iPhone nie pozwala aplikacji zainstalować samej siebie, więc otwieramy stronę wydania. */

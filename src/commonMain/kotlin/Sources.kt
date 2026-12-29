@@ -9,7 +9,9 @@ import kotlinx.serialization.json.*
 
 /** Serwisy, których utwory grają w zwykłym odtwarzaczu. Przedrostek zapisuje się w adresie utworu. */
 internal enum class Source(val label:String,val prefix:String) {
-    Audius("Audius","audius:"),Archive("Internet Archive","ia:"),Jamendo("Jamendo","jamendo:")
+    Audius("Audius","audius:"),Archive("Internet Archive","ia:"),Jamendo("Jamendo","jamendo:"),
+    /** Gra tylko w oficjalnym odtwarzaczu z Tube.kt. */
+    YouTube("YouTube","yt:")
 }
 internal fun albumsFrom(source:Source)=(if(english) "Albums from " else "Albumy z ")+source.label
 internal fun sourceOf(url:String)=Source.entries.firstOrNull { url.startsWith(it.prefix) }
@@ -22,6 +24,7 @@ internal fun streamUrl(url:String,jamendoKey:String):String? {
         Source.Audius -> "https://api.audius.co/v1/tracks/$id/stream?app_name=FreeWave"
         Source.Archive -> "https://archive.org/download/$id"
         Source.Jamendo -> if(validKey(jamendoKey)) "https://api.jamendo.com/v3.0/tracks/file/?client_id=$jamendoKey&id=$id&action=stream&audioformat=mp32" else null
+        Source.YouTube -> null
     }
 }
 internal fun validKey(key:String)=Regex("[a-zA-Z0-9]{6,64}").matches(key)
@@ -158,6 +161,7 @@ internal class Catalog(private val web:Web) {
         val ask="mediatype:audio AND collection:(netlabels OR etree) AND (title:($words) OR creator:($words))".encodeURLParameter()
         return once("https://archive.org/advancedsearch.php?q=$ask&fl=identifier,title,creator&sort%5B%5D=downloads+desc&rows=15&output=json",::parseArchive)
     }
+    suspend fun tube(id:String):Track=once(tubeInfo(id)) { parseTube(id,it) }
     /** Albumy z wyników. Audius podaje potem same utwory, więc tytuł i okładkę trzeba zapamiętać. */
     private val discs=HashMap<String,Disc>()
     private fun keep(found:List<Disc>)=found.also { list -> list.forEach { discs[it.key]=it } }
@@ -179,6 +183,7 @@ internal class Catalog(private val web:Web) {
                 disc to songs.map { it.copy(album=disc.title) }
             }
             Source.Jamendo -> once("https://api.jamendo.com/v3.0/albums/tracks/?client_id=$jamendo&format=json&imagesize=400&id=$id") { parseJamendoAlbum(it) ?: error("Jamendo") }
+            Source.YouTube -> error("YouTube")
             Source.Archive -> once("https://archive.org/metadata/$id") { parseArchiveAlbum(id,it) }
         }
     }

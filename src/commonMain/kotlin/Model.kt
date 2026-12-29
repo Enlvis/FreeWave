@@ -26,6 +26,10 @@ interface Outputs {
 interface Audio {
     /** Granie na telewizorze. Brak, gdy urządzenie tego nie potrafi. */
     val outputs:Outputs? get()=null
+    /** Oficjalny odtwarzacz YouTube. Brak, gdy system nie ma widoku przeglądarki, który go uniesie. */
+    val tube:Tube? get()=null
+    /** Czy aplikacja jest w tle. Filmy z YouTube są wtedy pomijane. */
+    val away:Boolean get()=false
     /** Opis utworu dla ekranu telewizora, podawany tuż przed [start]. */
     fun describe(song:Track) {}
     fun volume(level:Float)
@@ -114,6 +118,11 @@ class Player(val audio:Audio,private val store:Store=NoStore,internal val now:()
     var total by mutableStateOf(0.0); private set
     var volume by mutableStateOf(1f); private set
 
+    internal val active get()=loaded
+    /** Czy bieżący utwór gra w odtwarzaczu YouTube, a nie w zwykłym. */
+    internal var video by mutableStateOf(false); private set
+    private val tube get()=audio.tube?.takeIf { video }
+
     internal val covers=mutableStateMapOf<String,ImageBitmap?>()
     val current get()=queue.getOrNull(index)
     val newest get()=songs.asReversed()
@@ -121,6 +130,8 @@ class Player(val audio:Audio,private val store:Store=NoStore,internal val now:()
     /** Komunikat pod tytułem, gdy utwór nie chce grać. */
     val problem get()=when {
         !failed -> ""
+        video && audio.tube?.error in listOf(101,150) -> t("Właściciel nie pozwala grać tego filmu poza YouTube")
+        video -> t("Nie można odtworzyć filmu")
         blocked -> t("Podaj klucz Jamendo w Ustawieniach")
         output.isNotEmpty() && current?.let { sourceOf(it.url) }==null && audio.outputs?.system==false -> t("Na telewizorze zagra tylko muzyka z sieci")
         current?.let { sourceOf(it.url) }!=null -> t("Nie można odtworzyć. Sprawdź internet")
@@ -130,6 +141,18 @@ class Player(val audio:Audio,private val store:Store=NoStore,internal val now:()
     init { restore() }
 
     fun poll() {
+        val film=tube
+        if(film!=null) {
+            film.poll()
+            playing=film.playing
+            loading=loaded && film.loading
+            output=""
+            time=if(loaded) film.time else 0.0
+            total=if(loaded) film.duration else 0.0
+            failed=loaded && film.failed
+            if(loaded && film.ended) finished()
+            return
+        }
         playing=audio.playing
         loading=loaded && audio.loading
         output=audio.outputs?.active.orEmpty()
@@ -140,18 +163,21 @@ class Player(val audio:Audio,private val store:Store=NoStore,internal val now:()
     }
     private fun finished() {
         when {
-            loop==Loop.One -> begin(index)
-            index<queue.lastIndex -> begin(index+1)
-            loop==Loop.All && queue.isNotEmpty() -> begin(0)
+            loop==Loop.One && fits(index) -> begin(index)
+            after(index+1)!=null -> begin(after(index+1)!!)
+            loop==Loop.All -> after(0)?.let(::begin)
         }
     }
+    private fun fits(at:Int)=!(audio.away && queue[at].url.startsWith(Source.YouTube.prefix))
+    /** Najbliższy utwór od [from], który może teraz zagrać. */
+    private fun after(from:Int)=(from..queue.lastIndex).firstOrNull(::fits)
     /** Ocenia kończący się odsłuch: dosłuchany uczy, że się podobał, a szybko pominięty, że nie. */
     private fun judge() {
         val song=hearing ?: return
         hearing=null
-        if(failed || audio.failed || total<=0) return
+        if(failed || total<=0 || (if(video) tube?.failed==true else audio.failed)) return
         val part=time/total
-        val signal=when { audio.ended || part>.8 || time>240 -> 1.0; part>.4 || time>90 -> .4; time in 2.0..30.0 && part<.25 -> -.8; else -> return }
+        val signal=when { (if(video) tube?.ended==true else audio.ended) || part>.8 || time>240 -> 1.0; part>.4 || time>90 -> .4; time in 2.0..30.0 && part<.25 -> -.8; else -> return }
         taste=taste.learn(song,signal,now(),true)
     }
     private fun begin(at:Int) {
@@ -161,8 +187,12 @@ class Player(val audio:Audio,private val store:Store=NoStore,internal val now:()
         index=at
         loaded=true
         time=0.0; total=0.0
-        val address=streamUrl(song.url,jamendo)
-        blocked=address==null
+        val film=song.url.takeIf { it.startsWith(Source.YouTube.prefix) }?.removePrefix(Source.YouTube.prefix)
+        if(video && film==null) audio.tube?.stop()
+        video=film!=null && audio.tube!=null
+        val address=if(video) null else streamUrl(song.url,jamendo)
+        blocked=address==null && !video
+        if(video) { audio.tube?.start(film!!); audio.tube?.volume(volume) }
         audio.describe(song)
         if(address!=null) audio.start(address) else audio.stop()
         recent=(listOf(song.url)+recent).distinct().take(24)
@@ -181,17 +211,17 @@ class Player(val audio:Audio,private val store:Store=NoStore,internal val now:()
         begin(queue.indexOf(first).coerceAtLeast(0))
     }
     fun jump(at:Int)=begin(at)
-    fun toggle() { if(current==null) return; if(!loaded || failed || audio.failed || audio.ended) begin(index) else audio.toggle() }
+    fun toggle() { if(current==null) return; if(!loaded || failed || (if(video) tube?.ended==true else audio.failed || audio.ended)) begin(index) else tube?.toggle() ?: audio.toggle() }
     fun next() {
         if(queue.isEmpty()) return
-        if(index<queue.lastIndex) begin(index+1) else if(loop!=Loop.Off) begin(0)
+        (after(index+1) ?: if(loop!=Loop.Off) after(0) else null)?.let(::begin)
     }
     fun previous() {
         if(queue.isEmpty()) return
-        if(time>3 || index==0) { if(loaded) seek(0.0) else begin(index) } else begin(index-1)
+        if(time>3 || index==0) { if(loaded) seek(0.0) else begin(index) } else (index-1 downTo 0).firstOrNull(::fits)?.let(::begin)
     }
-    fun seek(seconds:Double) { if(loaded) { time=seconds; audio.seek(seconds) } }
-    fun gain(level:Float) { volume=level; audio.volume(level) }
+    fun seek(seconds:Double) { if(loaded) { time=seconds; tube?.seek(seconds) ?: audio.seek(seconds) } }
+    fun gain(level:Float) { volume=level; audio.volume(level); audio.tube?.volume(level) }
 
     fun shuffle(random:Random=Random) {
         val song=current ?: return
@@ -231,7 +261,7 @@ class Player(val audio:Audio,private val store:Store=NoStore,internal val now:()
         index-=before
         if(active) {
             val go=playing
-            audio.stop(); loaded=false; playing=false; time=0.0; total=0.0
+            audio.stop(); audio.tube?.stop(); video=false; loaded=false; playing=false; time=0.0; total=0.0
             if(queue.isEmpty()) index=-1 else { index=index.coerceIn(0,queue.lastIndex); if(go) begin(index) }
         }
         save()

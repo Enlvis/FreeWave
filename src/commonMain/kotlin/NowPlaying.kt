@@ -63,7 +63,7 @@ internal fun PlayerSheet(player:Player,nav:Nav) {
 
 @Composable
 private fun NowPlaying(player:Player,nav:Nav,song:Track) = BoxWithConstraints(Modifier.fillMaxSize()) {
-    if(maxWidth>maxHeight*1.15f) Wide(player,nav,song,maxWidth,maxHeight) else Stacked(player,nav,song)
+    if(maxWidth>maxHeight*1.15f) Wide(player,nav,song,maxWidth,maxHeight) else Stacked(player,nav,song,maxWidth)
 }
 
 /**
@@ -77,7 +77,7 @@ private fun Wide(player:Player,nav:Nav,song:Track,width:Dp,height:Dp) {
     val pale by animateColorAsState(rememberHaze(player,song).pale,tween(700))
     val edges=safeArea
     Box(Modifier.fillMaxSize()) {
-        Spill(player,song,art,Modifier.fillMaxSize())
+        Spill(player,song,art,Modifier.fillMaxSize(),!player.video)
         Row(Modifier.fillMaxSize()) {
             // Przyciski paneli leżą na okładce.
             Box(Modifier.width(art*.95f).fillMaxHeight().windowInsetsPadding(edges.only(WindowInsetsSides.Start+WindowInsetsSides.Bottom)),contentAlignment=Alignment.BottomCenter) {
@@ -130,11 +130,13 @@ private fun Tab(icon:ImageVector,label:String,on:Boolean,pale:Color,action:()->U
 }
 
 @Composable
-private fun Stacked(player:Player,nav:Nav,song:Track) {
+private fun Stacked(player:Player,nav:Nav,song:Track,width:Dp) {
+    // Film zajmuje swoje miejsce także nad tekstem i kolejką, bo YouTube nie pozwala go zasłaniać.
+    val tall=stage(width,width*2,0.dp,0.dp).height
     val full by animateFloatAsState(if(nav.view==View.Cover) 1f else 0f,tween(320))
     Layers(under={
         Mood(player,song,Modifier.fillMaxSize())
-        if(full>0f) BoxWithConstraints(Modifier.fillMaxSize().graphicsLayer { alpha=full }) {
+        if(full>0f && !player.video) BoxWithConstraints(Modifier.fillMaxSize().graphicsLayer { alpha=full }) {
             // Okładka od krawędzi do krawędzi, która u dołu rozpływa się w tło.
             val tall=minOf(maxWidth*1.12f,maxHeight*.58f)
             LivingCover(player,song,Modifier.fillMaxWidth().height(tall).graphicsLayer { compositingStrategy=CompositingStrategy.Offscreen }.drawWithContent {
@@ -144,7 +146,7 @@ private fun Stacked(player:Player,nav:Nav,song:Track) {
             })
         }
         AnimatedContent(nav.view,Modifier.fillMaxSize(),transitionSpec={ fadeIn(tween(260)) togetherWith fadeOut(tween(160)) }) { view ->
-            if(view!=View.Cover) Box(Modifier.fillMaxSize().windowInsetsPadding(safeArea.only(WindowInsetsSides.Horizontal+WindowInsetsSides.Top)).padding(top=34.dp),contentAlignment=Alignment.TopCenter) {
+            if(view!=View.Cover) Box(Modifier.fillMaxSize().windowInsetsPadding(safeArea.only(WindowInsetsSides.Horizontal+WindowInsetsSides.Top)).padding(top=if(player.video) 54.dp+tall+10.dp else 34.dp),contentAlignment=Alignment.TopCenter) {
                 Column(Modifier.widthIn(max=560.dp).fillMaxSize().padding(horizontal=28.dp)) { if(view==View.Lyrics) Lyrics(player,song) else Queue(player) }
             }
         }
@@ -197,7 +199,8 @@ private fun Volume(player:Player) {
 private fun Transport(player:Player,nav:Nav) {
     Column {
         Buttons(player,84.dp,18.dp)
-        Volume(player)
+        // Przy filmie na małym telefonie ważniejsze jest miejsce, a głośność mają przyciski z boku.
+        if(!player.video) Volume(player)
         Row(Modifier.fillMaxWidth().padding(top=10.dp,bottom=22.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
             IconTap(Glyph.lyrics,t("Tekst utworu"),Modifier.size(50.dp),27.dp,Color.White) { nav.view=View.Lyrics }
             Row(Modifier.glass(CircleShape,4.dp,Tone.frost),verticalAlignment=Alignment.CenterVertically) {

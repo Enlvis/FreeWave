@@ -25,8 +25,8 @@ Dane zostają na urządzeniu. Zobacz [politykę prywatności](PRIVACY.md) i [reg
 | Spotify (4) | ❌ | ❌ | ❌ |
 
 1. Po wklejeniu darmowego Client ID w Ustawieniach. Bezpłatny plan jest dla aplikacji niekomercyjnych.
-2. Szuka przez podany serwer Invidious. Gra w oficjalnym odtwarzaczu, a na komputerze w przeglądarce, poza kolejką i czasem z reklamami.
-3. Gra z wklejonego linku, tak samo jak YouTube.
+2. Szuka przez podany serwer Invidious. Na telefonie i tablecie gra w oficjalnym odtwarzaczu, razem z kolejką i playlistami, czasem z reklamami. Film musi być widoczny, więc nie gra w tle. Na komputerze otwiera przeglądarkę.
+3. Gra z wklejonego linku w oficjalnym odtwarzaczu, poza kolejką.
 4. Tylko otwiera wyszukiwarkę Spotify.
 
 Utwory z sieci zapisują się w bibliotece jako adresy w stylu `audius:x5dg3`, a kod jest w Sources.kt.
@@ -127,7 +127,7 @@ Nie przesyłaj tokenów w zgłoszeniach ani wiadomościach.
 
 W zakładce Przeglądaj podaj frazę. W Ustawieniach wpisz adres HTTPS zaufanej instancji
 [Invidious](https://docs.invidious.io/api/) z aktywnym API. Serwer otrzyma wyszukiwaną frazę.
-Publiczne serwery mogą odrzucać żądania. Na Androidzie i iOS wyniki otwierają osadzony odtwarzacz YouTube. Link YouTube wklejony w zakładce Przeglądaj działa bez serwera Invidious. Naciśnij przycisk odtwarzania w widocznym filmie. Podgląd Windows otwiera przeglądarkę.
+Publiczne serwery mogą odrzucać żądania. Na Androidzie i iOS wyniki otwierają osadzony odtwarzacz YouTube. Link YouTube wklejony w zakładce Przeglądaj działa bez serwera Invidious. Na komputerze otwiera przeglądarkę.
 [Serwer Invidious](https://github.com/iv-org/invidious) jest na AGPL-3.0.
 FreeWave używa HTTP i nie zawiera kodu tego serwera. Licencja oprogramowania
 nie zapewnia praw do muzyki. Uwzględnij [warunki YouTube](https://www.youtube.com/static?template=terms).

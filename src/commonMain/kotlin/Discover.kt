@@ -21,12 +21,12 @@ import io.ktor.http.*
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
 
-internal data class Video(val id:String,val title:String)
+internal data class Video(val id:String,val title:String,val channel:String="")
 internal fun parseVideos(body:String) = Json.parseToJsonElement(body).jsonArray.take(30).mapNotNull {
     val obj=it.jsonObject
     val id=obj["videoId"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
     if(!Regex("[a-zA-Z0-9_-]{11}").matches(id)) return@mapNotNull null
-    Video(id,obj["title"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null)
+    Video(id,obj["title"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null,(obj["author"] as? JsonPrimitive)?.contentOrNull.orEmpty())
 }
 
 internal fun youtubeId(input:String):String? {
@@ -71,6 +71,7 @@ internal fun SearchScreen(player:Player,nav:Nav,embed:((String)->Unit)?) {
     val columns=if(wide) LocalColumns.current.coerceAtMost(4) else 2
     var note by remember(query) { mutableStateOf("") }
     fun open(url:String) { try { handler.openUri(url) } catch(_:Exception) { note=t("Nie można otworzyć linku.") } }
+    val tube=player.audio.tube!=null
     fun watch(id:String) { if(embed!=null) embed(youtubePlayer(id)) else open("https://www.youtube.com/watch?v=$id") }
     val video=remember(query) { youtubeId(query).takeIf { "youtu" in query } }
     val sound=remember(query) { soundCloudPlayer(query) }
@@ -91,6 +92,24 @@ internal fun SearchScreen(player:Player,nav:Nav,embed:((String)->Unit)?) {
                         }
                     }
                     repeat(columns-pair.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+            return@Screen
+        }
+        if(video!=null && tube) {
+            item(key="film") {
+                val found=rememberFetch(video) { catalog.tube(video) }
+                // Bez opisu film i tak zagra, tylko nie znamy jego nazwy.
+                val song=found.value ?: if(found.failed) tubeTrack(video,"YouTube","") else null
+                Column(Modifier.padding(top=12.dp)) {
+                    if(song==null) Waiting(found,"") else {
+                        SongRow(player,nav,song) { player.play(listOf(song),song,from="YouTube") }
+                        Row(Modifier.padding(horizontal=20.dp,vertical=16.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                            Pill(t("Odtwórz"),Glyph.play,true,Modifier.weight(1f)) { player.play(listOf(song),song,from="YouTube") }
+                            Pill(t("Do kolejki"),Glyph.queue,false,Modifier.weight(1f)) { player.enqueue(song) }
+                        }
+                        Text(t("Film gra w oficjalnym odtwarzaczu YouTube, który musi być widoczny. Po wyjściu z aplikacji muzyka się zatrzyma."),Modifier.padding(horizontal=20.dp),color=Tone.muted,fontSize=14.sp,lineHeight=19.sp)
+                    }
                 }
             }
             return@Screen
@@ -209,7 +228,10 @@ private fun Videos(player:Player,nav:Nav,query:String,watch:(String)->Unit,site:
     }
     Column {
         Heading(t("YouTube i Spotify"))
-        results.forEach { video -> LinkRow(Glyph.play,video.title,null) { watch(video.id) } }
+        if(player.audio.tube!=null) {
+            val songs=remember(results) { results.map { tubeTrack(it.id,it.title,it.channel) } }
+            songs.forEach { song -> SongRow(player,nav,song) { player.play(songs,song,from="YouTube") } }
+        } else results.forEach { video -> LinkRow(Glyph.play,video.title,null) { watch(video.id) } }
         if(message.isNotEmpty()) Text(message,Modifier.padding(horizontal=20.dp,vertical=10.dp),color=Tone.muted,lineHeight=22.sp)
         LinkRow(Brand.youtube.icon,t("Szukaj w YouTube"),t("Otwiera YouTube. Skopiowany link zagra tutaj"),site)
     }

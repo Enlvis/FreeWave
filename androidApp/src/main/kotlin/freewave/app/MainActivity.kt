@@ -5,6 +5,7 @@ import App
 import Audio
 import Store
 import Track
+import Tube
 import trackOf
 import android.content.Intent
 import android.graphics.Bitmap
@@ -13,6 +14,10 @@ import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
+import android.content.pm.PackageManager
+import android.view.ViewGroup
+import android.webkit.*
+import androidx.compose.ui.viewinterop.AndroidView
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.widget.Toast
@@ -100,7 +105,11 @@ class MainActivity : ComponentActivity(), Audio {
         val glass=if(Build.VERSION.SDK_INT>=33) LiquidGlass()::effect else null
         val tv=BuildConfig.FLAVOR=="tv"
         findTelevisions(::moveToTelevision,::moveToPhone) { cast=it }
-        setContent { App(this@MainActivity,store,embed={ page ->
+        val lock=LockScreen(this).also { screen=it }
+        setContent {
+            // Starszy Android zamyka aplikację przyciskiem Wstecz, a muzyka ma grać dalej.
+            BackHandler(Build.VERSION.SDK_INT<31) { moveTaskToBack(true) }
+            App(this@MainActivity,store,remote=lock,embed={ page ->
             if(playing) toggle()
             startActivity(Intent(this@MainActivity,WebPlayerActivity::class.java).putExtra("page",page))
         },blur=Build.VERSION.SDK_INT>=31,tv=tv,glass=glass,updater=updater) { active,back -> BackHandler(active,back) } }
@@ -155,6 +164,39 @@ class MainActivity : ComponentActivity(), Audio {
     override fun seek(seconds:Double) { far?.seek(seconds) ?: run { if(ready) { over=false; player?.seekTo((seconds*1000).toInt()) } } }
     override fun stop() { far?.stop(); address=null; release() }
 
+    // Jeden widok YouTube na całe życie aplikacji, żeby film nie zaczynał się od nowa przy zmianie ekranu.
+    private var film:WebView?=null
+    private fun film():WebView=film ?: WebView(this).also { web ->
+        film=web
+        web.setBackgroundColor(android.graphics.Color.BLACK)
+        web.settings.javaScriptEnabled=true
+        web.settings.domStorageEnabled=true
+        web.settings.allowFileAccess=false
+        web.settings.allowContentAccess=false
+        web.settings.mediaPlaybackRequiresUserGesture=false
+        web.webChromeClient=WebChromeClient()
+        web.webViewClient=object:WebViewClient() {
+            // Logo YouTube i linki w filmie otwierają się poza aplikacją.
+            override fun shouldOverrideUrlLoading(view:WebView,request:WebResourceRequest):Boolean {
+                if(!request.isForMainFrame) return false
+                if(request.url.scheme=="https") runCatching { startActivity(Intent(Intent.ACTION_VIEW,request.url)) }
+                return true
+            }
+        }
+        val site="https://$packageName"
+        web.loadDataWithBaseURL("$site/",Tube.page(site),"text/html","utf-8",null)
+    }
+    override val tube:Tube? by lazy {
+        if(BuildConfig.FLAVOR=="tv" || !packageManager.hasSystemFeature(PackageManager.FEATURE_WEBVIEW)) null
+        else Tube({ modifier -> AndroidView(factory={ film().also { (it.parent as? ViewGroup)?.removeView(it) } },modifier=modifier) }) { code,done -> film().evaluateJavascript(code) { done(it.orEmpty()) } }
+    }
+    // YouTube nie może grać w tle.
+    private var screen:LockScreen?=null
+    private var hidden=false
+    override val away get()=hidden
+    override fun onStop() { hidden=true; if(film!=null) { tube?.let { if(it.playing) it.toggle() }; film?.onPause() }; super.onStop() }
+    override fun onStart() { super.onStart(); hidden=false; film?.onResume() }
+
     private fun moveToTelevision() {
         val url=address ?: return
         val at=if(ready) player!!.currentPosition/1000.0 else 0.0
@@ -163,5 +205,5 @@ class MainActivity : ComponentActivity(), Audio {
         cast?.load(url,song,at,play)
     }
     private fun moveToPhone(at:Double) { address?.let { begin(it,at,false) } }
-    override fun onDestroy() { cast?.release(); release(); super.onDestroy() }
+    override fun onDestroy() { screen?.close(); cast?.release(); release(); film?.destroy(); film=null; super.onDestroy() }
 }

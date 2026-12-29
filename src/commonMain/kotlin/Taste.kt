@@ -7,6 +7,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.serialization.json.*
 
 private const val day=24*60*60*1000L
@@ -139,11 +140,14 @@ internal suspend fun Catalog.similar(song:Track,taste:Taste,now:Long,known:Set<S
 /** Dokłada podobne utwory, gdy kolejka z muzyką z sieci dochodzi do końca. */
 @Composable
 internal fun KeepPlaying(player:Player,catalog:Catalog) {
-    val song=player.current
-    val last=player.flowing && player.loop==Loop.Off && player.playing && player.index==player.queue.lastIndex && song!=null && sourceOf(song.url)!=null
-    LaunchedEffect(last,song?.url) {
-        if(!last || song==null) return@LaunchedEffect
-        val more=catalog.similar(song,player.taste,player.now(),player.queue.map { it.url }.toSet())
-        if(player.current?.url==song.url && player.index==player.queue.lastIndex) more.forEach(player::enqueue)
+    // Stan jest śledzony poza rysowaniem ekranu, dlatego działa też przy zgaszonym telefonie.
+    LaunchedEffect(player,catalog) {
+        snapshotFlow {
+            player.current?.takeIf { player.flowing && player.loop==Loop.Off && player.playing && player.index==player.queue.lastIndex && sourceOf(it.url)!=null }
+        }.collectLatest { song ->
+            if(song==null) return@collectLatest
+            val more=catalog.similar(song,player.taste,player.now(),player.queue.map { it.url }.toSet())
+            if(player.current?.url==song.url && player.index==player.queue.lastIndex) more.forEach(player::enqueue)
+        }
     }
 }

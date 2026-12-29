@@ -4,6 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.unit.Density
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -123,6 +124,18 @@ class PreviewTest {
         shot("alb-2-album") { _,n,_ -> n.tab=Tab.Search; n.open(Kind.Online,"audius:kpgMNk3") }
         shot("alb-3-pc",size=window) { p,n,_ -> p.key("0123abcd"); n.tab=Tab.Search; n.query="night" }
         shot("alb-4-tv",tv=true) { _,n,_ -> n.tab=Tab.Search; n.query="night" }
+        val film:(Player,Nav,FakeAudio)->Unit={ p,_,a ->
+            a.tube=Tube({ m -> androidx.compose.foundation.layout.Box(m.background(androidx.compose.ui.graphics.Color(0xFF203040))) { androidx.compose.material3.Text("film YouTube",androidx.compose.ui.Modifier.align(Alignment.Center),color=androidx.compose.ui.graphics.Color.White) } }) { code,done -> if("look" in code) done("1|1|74|199|0") }
+            val song=tubeTrack("abcdEFG-123","Vela - Neon Coast (Official Video)","Vela"); p.play(listOf(song)+library,song,from="YouTube"); p.poll(); p.poll()
+        }
+        shot("yt-1-rog",setup=film)
+        shot("yt-2-odtwarzacz") { p,n,a -> film(p,n,a); n.player=true }
+        shot("yt-3-kolejka") { p,n,a -> film(p,n,a); n.player=true; n.view=View.Queue }
+        shot("yt-4-menu") { p,n,a -> film(p,n,a); n.player=true; n.menu=Menu(p.current!!) }
+        shot("yt-5-poziom",size=side) { p,n,a -> film(p,n,a); n.player=true }
+        shot("yt-6-maly",size=720 to 1280) { p,n,a -> film(p,n,a); n.player=true }
+        shot("yt-7-link") { p,n,a -> film(p,n,a); n.tab=Tab.Search; n.query="https://youtu.be/abcdEFG-123" }
+        shot("yt-8-tablet",size=flat) { p,n,a -> film(p,n,a); n.player=true; n.view=View.Queue }
         val learned:(Player,Nav,FakeAudio)->Unit={ p,_,_ -> parseAudius(AudiusSample).take(3).forEach(p::like) }
         shot("pol-1-telefon",setup=learned)
         shot("pol-2-pc",size=window,setup=learned)

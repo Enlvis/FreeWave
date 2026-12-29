@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -80,10 +81,16 @@ internal enum class View { Cover,Lyrics,Queue }
 internal data class Menu(val song:Track,val list:String?=null,val choosing:Boolean=false)
 
 @Composable
-fun App(audio:Audio,store:Store,embed:((String)->Unit)?=null,blur:Boolean=true,tv:Boolean=false,glass:((Lens)->RenderEffect)?=null,desk:Desk?=null,updater:Updater?=null,presence:Presence?=null,bar:Dp=0.dp,lights:Boolean=false,back:@Composable (Boolean,()->Unit)->Unit={ _,_ -> }) {
+fun App(audio:Audio,store:Store,embed:((String)->Unit)?=null,blur:Boolean=true,tv:Boolean=false,glass:((Lens)->RenderEffect)?=null,desk:Desk?=null,updater:Updater?=null,presence:Presence?=null,remote:Remote?=null,bar:Dp=0.dp,lights:Boolean=false,back:@Composable (Boolean,()->Unit)->Unit={ _,_ -> }) {
     val player=remember { Player(audio,store).also { english=(it.language.ifEmpty { Locale.current.language })!="pl" } }
     val nav=remember { Nav() }
-    LaunchedEffect(player) { while(true) { player.poll(); delay(200) } }
+    LaunchedEffect(player) {
+        remote?.press={ obey(player,it) }
+        while(true) { player.poll(); remote?.show(card(player)); delay(200) }
+    }
+    val web=LocalWeb.current
+    // Okładka na ekran blokady wczytuje się także wtedy, gdy aplikacji nie widać.
+    if(remote!=null) LaunchedEffect(player) { snapshotFlow { player.current }.collectLatest { if(it!=null) loadCover(player,web,it) } }
     val updates=remember(updater) { updater?.let { Updates(it,Internet) } }
     LaunchedEffect(updates) { while(updates!=null) { updates.check(); delay(6*60*60*1000L) } }
     val fresh=player.language.isEmpty()
@@ -160,6 +167,7 @@ internal fun Shell(player:Player,nav:Nav,embed:((String)->Unit)?=null) = FreeWav
         SongMenu(player,nav)
         CoverMenu(player,nav)
         OutputMenu(player,nav)
+        TubeWindow(player,nav,rail)
     } } }
 }
 

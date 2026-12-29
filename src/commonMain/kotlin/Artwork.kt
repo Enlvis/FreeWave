@@ -116,20 +116,21 @@ private fun DrawScope.paintArtwork(index:Int) {
     }
 }
 
+internal suspend fun loadCover(player:Player,web:Web,song:Track) {
+    if(song.url in player.covers) return
+    val image=withContext(Dispatchers.Default) {
+        try { if(song.art.isEmpty()) player.audio.cover(song.url) else player.audio.decode(web.bytes(song.art)) }
+        catch(e:CancellationException) { throw e } catch(_:Exception) { null }
+    }
+    if(player.covers.size>=80) player.covers.keys.toList().take(20).forEach { player.covers.remove(it) }
+    player.covers[song.url]=image
+}
+
 /** Okładka z pliku, a gdy jej nie ma, grafika wygenerowana z nazwy albumu lub utworu. */
 @Composable
 internal fun Cover(player:Player,song:Track,modifier:Modifier) {
     val web=LocalWeb.current
-    LaunchedEffect(song.url) {
-        if(song.url !in player.covers) {
-            val image=withContext(Dispatchers.Default) {
-                try { if(song.art.isEmpty()) player.audio.cover(song.url) else player.audio.decode(web.bytes(song.art)) }
-                catch(e:CancellationException) { throw e } catch(_:Exception) { null }
-            }
-            if(player.covers.size>=80) player.covers.keys.toList().take(20).forEach { player.covers.remove(it) }
-            player.covers[song.url]=image
-        }
-    }
+    LaunchedEffect(song.url) { loadCover(player,web,song) }
     val image=player.covers[song.url]
     if(image!=null) Image(image,null,modifier,contentScale=ContentScale.Crop)
     else Artwork(seed(song.album.ifEmpty { song.name }),modifier)
@@ -194,7 +195,7 @@ internal fun LivingCover(player:Player,song:Track,modifier:Modifier) {
 
 /** Okładka przy lewej krawędzi, szeroka na [wide], która rozlewa się w swój kolor na resztę ekranu. */
 @Composable
-internal fun Spill(player:Player,song:Track,wide:Dp,modifier:Modifier) {
+internal fun Spill(player:Player,song:Track,wide:Dp,modifier:Modifier,sharp:Boolean=true) {
     val haze=rememberHaze(player,song)
     val tone by animateColorAsState(haze.tone,tween(700))
     Box(modifier.background(tone)) {
@@ -205,7 +206,7 @@ internal fun Spill(player:Player,song:Track,wide:Dp,modifier:Modifier) {
                 drawRect(Brush.horizontalGradient(.5f to Color.Black,.8f to Color.Black.copy(.35f),1f to Color.Transparent),blendMode=BlendMode.DstIn)
             }
         }
-        LivingCover(player,song,Modifier.width(wide).fillMaxHeight().graphicsLayer { compositingStrategy=CompositingStrategy.Offscreen }.drawWithContent {
+        if(sharp) LivingCover(player,song,Modifier.width(wide).fillMaxHeight().graphicsLayer { compositingStrategy=CompositingStrategy.Offscreen }.drawWithContent {
             drawContent()
             drawRect(Brush.verticalGradient(.7f to Color.Transparent,1f to Color.Black.copy(.45f)))
             drawRect(Brush.horizontalGradient(.56f to Color.Black,.78f to Color.Black.copy(.40f),.97f to Color.Transparent),blendMode=BlendMode.DstIn)

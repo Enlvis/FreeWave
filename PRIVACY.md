@@ -26,7 +26,7 @@ Gdy otworzysz widok tekstu, a na telewizorze odtwarzacz, aplikacja wysyła tytu�
 
 ## YouTube, Spotify i Invidious
 
-Linki YouTube i SoundCloud grają w odtwarzaczach tych serwisów, które mogą pokazywać reklamy i używać plików cookie. Linki do Spotify i YouTube otwierają te serwisy. Jeśli podasz serwer Invidious, dostanie on wyszukiwane frazy i Twój adres IP.
+Linki YouTube i SoundCloud grają w odtwarzaczach tych serwisów, które mogą pokazywać reklamy i używać plików cookie. Odtwarzacz YouTube działa na YouTube API Services, według warunków youtube.com/t/terms i polityki policies.google.com/privacy. Linki do Spotify i YouTube otwierają te serwisy. Jeśli podasz serwer Invidious, dostanie on wyszukiwane frazy i Twój adres IP.
 
 ## Telewizory
 
