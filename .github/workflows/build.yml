@@ -15,6 +15,29 @@ env:
   VERSION: 0.3-beta
 
 jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21", cache: gradle }
+      - name: Run tests
+        # Wszystkie ekrany rysują się bez karty graficznej prawie pół godziny, więc tu są tylko najważniejsze.
+        env: { SHOTS: "^(01|03|12|14|16)-" }
+        run: |
+          set -o pipefail
+          for try in 1 2 3; do
+            code=0; sh gradlew "$JVM" -PskipAndroid desktopTest --console=plain 2>&1 | tee build.log || code=$?
+            test $code != 0 && grep -q 'Could not resolve\|Could not GET' build.log || break
+            sleep 20
+          done
+          test $code = 0
+      - name: Show errors
+        if: failure()
+        run: |
+          grep -E '^e: |error:| FAILED$|What went wrong' -A3 build.log | head -40 | while IFS= read -r line; do echo "::error::$line"; done
+
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -45,6 +68,30 @@ jobs:
           grep -E '^e: |error:|What went wrong' -A3 build.log | head -40 | while IFS= read -r line; do echo "::error::$line"; done
       - uses: actions/upload-artifact@v4
         with: { name: apk, path: out/*.apk, if-no-files-found: error }
+
+  # Gotowy APK na emulatorze: czy aplikacja otwiera się za każdym razem.
+  android-test:
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apk, path: apk }
+      - name: Włącz przyspieszenie emulatora
+        run: |
+          mv apk/*telefon*.apk app.apk
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: python3 .github/tests/relaunch.py app.apk
 
   ios:
     runs-on: macos-26
