@@ -1,15 +1,21 @@
-FreeWave 0.2 beta: Twoje pliki i muzyka z otwartych serwisów, na telefonie, tablecie, telewizorze i komputerze.
+FreeWave 0.3 beta: Twoje pliki i muzyka z otwartych serwisów, na telefonie, tablecie, telewizorze i komputerze.
+
+## Nowa licencja
+
+Od tej wersji FreeWave jest na licencji [GNU GPL 3.0 z wyjątkiem dla Google Cast](https://github.com/Enlvis/FreeWave#licencja) zamiast MIT.
+Możesz dalej używać aplikacji za darmo, a także zmieniać i rozpowszechniać jej kod. Kto rozpowszechnia zmienioną wersję, musi udostępnić jej kod na tej samej licencji.
+Regulamin w aplikacji jest zaktualizowany. Wersja 0.2 beta zostaje na MIT.
 
 ## Który plik pobrać
 
-- **Telefon lub tablet z Androidem:** `FreeWave-0.2-beta-telefon-tablet.apk`
-- **Telewizor z Android TV lub Google TV:** `FreeWave-0.2-beta-telewizor.apk`
-- **iPhone lub iPad:** `FreeWave-0.2-beta-unsigned.ipa`
-- **Windows 10 lub 11:** `FreeWave-0.2-beta-windows.exe`
-- **Mac z procesorem Apple:** `FreeWave-0.2-beta-mac-apple-silicon.dmg`
-- **Mac z procesorem Intel:** `FreeWave-0.2-beta-mac-intel.dmg`
-- **Ubuntu i Debian:** `FreeWave-0.2-beta-linux.deb`
-- **Inny Linux:** `FreeWave-0.2-beta-linux.tar.gz`
+- **Telefon lub tablet z Androidem:** `FreeWave-0.3-beta-telefon-tablet.apk`
+- **Telewizor z Android TV lub Google TV:** `FreeWave-0.3-beta-telewizor.apk`
+- **iPhone lub iPad:** `FreeWave-0.3-beta-unsigned.ipa`
+- **Windows 10 lub 11:** `FreeWave-0.3-beta-windows.exe`
+- **Mac z procesorem Apple:** `FreeWave-0.3-beta-mac-apple-silicon.dmg`
+- **Mac z procesorem Intel:** `FreeWave-0.3-beta-mac-intel.dmg`
+- **Ubuntu i Debian:** `FreeWave-0.3-beta-linux.deb`
+- **Inny Linux:** `FreeWave-0.3-beta-linux.tar.gz`
 
 ## Co jest w środku
 
@@ -45,12 +51,10 @@ FreeWave 0.2 beta: Twoje pliki i muzyka z otwartych serwisów, na telefonie, tab
 - **Telewizor:** wgraj APK z pendrive albo przez aplikację typu Send files to TV.
 - **Windows:** instalator nie ma płatnego podpisu, więc Windows może pokazać niebieskie okno SmartScreen. Kliknij „Więcej informacji”, a potem „Uruchom mimo to”.
 - **Mac:** przeciągnij FreeWave do folderu Programy. Aplikacja nie jest zatwierdzona przez Apple, więc po pierwszej próbie otwarcia zezwól na nią w Ustawieniach, w sekcji Prywatność i ochrona.
-- **Linux:** `sudo apt install ./FreeWave-0.2-beta-linux.deb`. Do dźwięku potrzebne są biblioteki FFmpeg.
+- **Linux:** `sudo apt install ./FreeWave-0.3-beta-linux.deb`. Do dźwięku potrzebne są biblioteki FFmpeg.
 - **iPhone i iPad, iOS 16 lub nowszy:** plik `.ipa` jest niepodpisany. Podpisz go własnym Apple ID, na przykład w AltStore lub Sideloadly.
 
 ## Ograniczenia
 
-- Brak sterowania z ekranu blokady
 - Przez Chromecast nie zagrają pliki z telefonu, tylko muzyka z sieci
-- Na Androidzie system może zatrzymać muzykę, gdy aplikacja jest w tle
-- SoundCloud i YouTube grają tylko z linków, poza kolejką i playlistami. Logowanie do SoundCloud tylko sprawdza konto
+- SoundCloud gra tylko z linków, poza kolejką i playlistami. Logowanie do SoundCloud tylko sprawdza konto
