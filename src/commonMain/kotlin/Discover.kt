@@ -21,6 +21,8 @@ import io.ktor.http.*
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
 
+/** Kanały "Artysta - Topic" mają zamiast teledysku nieruchomą okładkę płyty, więc idą na początek. */
+internal fun coversFirst(found:List<Video>)=found.sortedByDescending { it.channel.endsWith(" - Topic") }
 internal data class Video(val id:String,val title:String,val channel:String="")
 internal fun parseVideos(body:String) = Json.parseToJsonElement(body).jsonArray.take(30).mapNotNull {
     val obj=it.jsonObject
@@ -56,7 +58,7 @@ private suspend fun findVideos(host:String,query:String):Pair<List<Video>,String
     return try {
         val response=client.get("${host.trim().trimEnd('/')}/api/v1/search") { parameter("q",query); parameter("type","video") }
         if(response.status.value!=200) error("HTTP")
-        parseVideos(response.bodyAsText()).let { it to if(it.isEmpty()) t("Brak wyników w YouTube.") else "" }
+        coversFirst(parseVideos(response.bodyAsText())).let { it to if(it.isEmpty()) t("Brak wyników w YouTube.") else "" }
     } catch(e:CancellationException) { throw e }
     catch(_:Exception) { emptyList<Video>() to t("Serwer Invidious nie odpowiedział. Sprawdź adres w Ustawieniach.") }
     finally { client.close() }

@@ -42,6 +42,7 @@ class TubeTest {
         val player=Player(FakeAudio()); player.play(listOf(film)); player.poll()
         assertFalse(player.video); assertTrue(player.failed)
     }
+    @Test fun albumCoversComeFirst() = assertEquals(listOf("c","a","b"),coversFirst(listOf(Video("a","A","OlaVEVO"),Video("b","B","Ola"),Video("c","C","Ola - Topic"))).map { it.id })
     @Test fun titles() {
         assertEquals("Noc" to "Ola",tubeNames("Ola - Noc (Official Video)","Wytwórnia"))
         assertEquals("Noc" to "Ola",tubeNames("Noc","Ola - Topic"))
