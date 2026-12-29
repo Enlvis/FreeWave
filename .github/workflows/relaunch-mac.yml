@@ -1,0 +1,32 @@
+name: Relaunch test Mac
+# Uruchamiany ręcznie: czy aplikacja na Macu zamyka się do końca i otwiera ponownie.
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Numer przebiegu Build albo słowo release
+        required: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        how: [krzyzyk, quit]
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.run }}
+        run: |
+          if [ "$RUN" = release ]; then gh release download v0.2-beta -p '*mac-intel.dmg' -D d; else gh run download "$RUN" --dir d; fi
+          hdiutil attach "$(find d -name '*intel*.dmg' | head -1)" -nobrowse -mountpoint /tmp/dmg
+          cp -R /tmp/dmg/FreeWave.app /Applications/
+          xattr -cr /Applications/FreeWave.app
+      - run: bash .github/tests/relaunch-mac.sh /Applications/FreeWave.app ${{ matrix.how }}
