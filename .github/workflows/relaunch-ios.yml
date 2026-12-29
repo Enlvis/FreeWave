@@ -6,8 +6,9 @@ permissions:
   contents: read
 jobs:
   iphone:
-    runs-on: macos-26
-    timeout-minutes: 60
+    # Maki z Intelem mają krótszą kolejkę, a symulator działa na nich tak samo.
+    runs-on: macos-15-intel
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -28,10 +29,11 @@ jobs:
               build: { targets: { FreeWave: all, UITests: [test] } }
               test: { targets: [UITests] }
           X
+          ls -d /Applications/Xcode*.app; sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app /Applications/Xcode.app 2>/dev/null | head -1)"; xcodebuild -version
           cd iosApp && xcodegen generate
           id=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if 'iPhone' in x['name']][-1])")
           xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b
-          ok=0; xcodebuild test -project FreeWave.xcodeproj -scheme Tests -destination "id=$id" ARCHS=arm64 > ../log.txt 2>&1 || ok=1
+          ok=0; xcodebuild test -project FreeWave.xcodeproj -scheme Tests -destination "id=$id" ARCHS=x86_64 > ../log.txt 2>&1 || ok=1
           grep -E '::notice|error:|^e: |Assertion|BUILD|TEST|crash' ../log.txt | sort -u | head -5; grep '::notice' ../log.txt
           test $ok = 0 || { grep -E 'error:|^e: ' ../log.txt | head -20; tail -80 ../log.txt; ls ~/Library/Logs/DiagnosticReports | head; cat ~/Library/Logs/DiagnosticReports/FreeWave* 2>/dev/null | head -c 9000; }
           exit $ok
