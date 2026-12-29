@@ -42,7 +42,9 @@ foreach ($i in 1..4) {
         Start-Sleep 3
     }
     $log = "$PWD\setup-$i.log"
-    Start-Process $new -ArgumentList '/SILENT','/SUPPRESSMSGBOXES','/NORESTART','/RELAUNCH=yes',"/LOG=$log" -Wait
+    $setup = Start-Process $new -PassThru -ArgumentList '/SILENT','/SUPPRESSMSGBOXES','/NORESTART','/RELAUNCH=yes',"/LOG=$log"
+    # -Wait czekałoby też na otwartą przez instalator aplikację.
+    if (-not $setup.WaitForExit(120000)) { Say $false "instalator $i wisi"; Stop-Process $setup -Force }
     if ($busy) { $null = Wait-Job $busy -Timeout 100 }
     Start-Sleep 22
     Say ((Files) -ge ($full - 3)) "aktualizacja $i, plikow $(Files) z $full"
