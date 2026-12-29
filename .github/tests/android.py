@@ -46,7 +46,7 @@ def session():
 
 def sounding():
     """Czy system faktycznie odtwarza dźwięk aplikacji."""
-    uid = re.search(r"userId=(\d+)", adb("shell", "dumpsys", "package", PKG)).group(1)
+    uid = re.search(r"uid:(\d+)", adb("shell", "cmd", "package", "list", "packages", "-U", PKG)).group(1)
     return any(f"u/pid:{uid}/" in l and "state:started" in l for l in adb("shell", "dumpsys", "audio").splitlines())
 
 def check(name, ok, more=""):

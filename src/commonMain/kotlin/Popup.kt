@@ -33,12 +33,12 @@ internal fun BoxScope.GlassPopup(open:Boolean,close:()->Unit,rail:Dp,wide:Dp=430
     }
 }
 
-/** Nagłówek okna: ikona, tytuł i zamknięcie. */
+/** Nagłówek okna: tytuł, zamknięcie i ikona, jeśli okno dotyczy konkretnego serwisu. */
 @Composable
-internal fun PopupTitle(icon:ImageVector,color:Color,title:String,close:()->Unit) {
+internal fun PopupTitle(icon:ImageVector?,color:Color,title:String,close:()->Unit) {
     Row(Modifier.fillMaxWidth().padding(bottom=14.dp),verticalAlignment=Alignment.CenterVertically) {
-        Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(color),contentAlignment=Alignment.Center) { Icon(icon,null,Modifier.size(24.dp),tint=Color.White) }
-        Text(title,Modifier.weight(1f).padding(horizontal=14.dp).semantics { heading() },fontSize=22.sp,lineHeight=27.sp,letterSpacing=(-.5).sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
+        if(icon!=null) Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(color),contentAlignment=Alignment.Center) { Icon(icon,null,Modifier.size(24.dp),tint=Color.White) }
+        Text(title,Modifier.weight(1f).padding(start=if(icon!=null) 14.dp else 4.dp,end=14.dp).semantics { heading() },fontSize=22.sp,lineHeight=27.sp,letterSpacing=(-.5).sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
         Box(Modifier.size(44.dp).press(action=close).padding(5.dp).clip(CircleShape).background(Color.White.copy(.14f)),contentAlignment=Alignment.Center) { Icon(Glyph.close,t("Zamknij"),Modifier.size(16.dp),tint=Color.White) }
     }
 }
@@ -85,7 +85,7 @@ internal fun BoxScope.FilePicker(player:Player,nav:Nav,rail:Dp) {
             items=found.orEmpty()
         }
         LaunchedEffect(closed) { if(closed) files.ask { if(it) attempt++ } }
-        PopupTitle(Glyph.plus,Tone.accent,t("Dodaj muzykę"),close)
+        PopupTitle(null,Tone.accent,t("Dodaj muzykę"),close)
         if(files.places.size>1) {
             val row=rememberLazyListState()
             LazyRow(Modifier.fillMaxWidth().grab(row),row,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
