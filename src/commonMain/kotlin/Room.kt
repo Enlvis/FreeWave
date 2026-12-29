@@ -131,11 +131,15 @@ internal class Room(private val player:Player,val code:String,founder:Boolean,pr
     private var ahead:Long?=null
     private var bestTrip=Long.MAX_VALUE
     private var pingAt=0L
+    private var pings=0
+    private var joinedAt=0L
     private var fixAt=0L
     private var oddAt=0L
     /** Poprawka na czas buforowania po przewinięciu. Uczy się tylko z błędu, który został po własnej korekcie. */
     private var boost=0.0
     private var corrected=false
+    /** Wynik pomiaru zegara, do testu na żywo. */
+    internal val clock get()="przesunięcie $ahead ms, droga $bestTrip ms"
     internal fun target():Double? = state?.let { s -> if(s.on && !s.waiting) s.place+(now+(ahead ?: 0)-s.at).coerceAtLeast(0)/1000.0 else s.place }
 
     private fun follow() {
@@ -158,7 +162,7 @@ internal class Room(private val player:Player,val code:String,founder:Boolean,pr
         val place=target() ?: return
         if(s.on!=player.playing && now>fixAt) { fixAt=now+1200; player.direct { toggle() }; return }
         val late=place-player.time
-        if(now>fixAt && abs(late)>(if(s.on) .7 else .4) && place<player.total-1) {
+        if(now>fixAt && abs(late)>(if(s.on && now-joinedAt>20000) .7 else .35) && place<player.total-1) {
             if(corrected && s.on && abs(late)<4) boost=(boost+late*.8).coerceIn(0.0,3.0)
             corrected=true; fixAt=now+3500
             player.direct { seek((place+if(s.on) boost else 0.0).coerceAtLeast(0.0)) }
@@ -209,7 +213,8 @@ internal class Room(private val player:Player,val code:String,founder:Boolean,pr
             val heir=people.filter { it.id!=leader }.minWithOrNull(compareBy({ it.since },{ it.id }))
             if(heir?.id==me) { leading=true; foreign=""; sentList=emptyList(); revision=listRevision+1; tell(t("Teraz prowadzisz ten pokój")); return }
         }
-        if(now-pingAt>(if(ahead==null) 1500 else 20000) && found) { pingAt=now; say("ping") { put("t",now) } }
+        // Pierwszy pomiar potrafi czekać na połączenie, dlatego na początku jest ich kilka.
+        if(found && now-pingAt>(if(pings<6) 700 else 15000)) { pingAt=now; pings++; say("ping") { put("t",now) } }
         follow()
     }
 
@@ -239,14 +244,14 @@ internal class Room(private val player:Player,val code:String,founder:Boolean,pr
             "ping" -> if(leading) say("pong") { put("to",from); put("t",long("t")); put("h",now) }
             "pong" -> if(from==leader && word("to")==me) {
                 val trip=now-long("t")
-                if(trip in 0..8000 && (trip<=bestTrip || ahead==null)) { bestTrip=trip+30; ahead=long("h")-(long("t")+now)/2 }
+                if(trip in 0..8000 && trip<=bestTrip) { bestTrip=trip+30; ahead=long("h")-(long("t")+now)/2 }
             }
             "wow" -> spark(number("w").toInt(),name)
             "do" -> if(leading && (shared || word("o") in listOf("add","after"))) apply(Order(word("o").take(10),songs(),number("v")),name)
             "state" -> {
                 // Dwóch prowadzących naraz zdarza się po zerwaniu sieci. Zostaje ten, kto jest dłużej.
                 if(leading) { if(compareValuesBy(long("s") to from,since to me,{ it.first },{ it.second })<0) { leading=false; found=true } else return }
-                if(from!=leader) { leader=from; listRevision=-1; ahead=null; bestTrip=Long.MAX_VALUE }
+                if(from!=leader) { leader=from; listRevision=-1; ahead=null; bestTrip=Long.MAX_VALUE; pings=0; joinedAt=now }
                 found=true; stateSeen=now
                 shared=word("all")=="true"
                 foreign=word("x").take(120)

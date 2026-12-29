@@ -59,6 +59,15 @@ class RoomTest {
             assertTrue(kotlin.math.abs(host.audio.time-guest.audio.time)<.7,"$at: ${host.audio.time} i ${guest.audio.time}")
         }
     }
+    /** Wiadomości wysłane przed połączeniem docierają późno i nie mogą zepsuć pomiaru zegara. */
+    @Test fun slowStartDoesNotSpoilTheClock() {
+        val bus=Bus(); val host=Seat(bus,"Ola",true); host.player.play(songs); run(1.0); host.audio.time=50.0
+        val guest=Seat(bus,"Jan",false,90_000); run(1.0)
+        repeat(13) { val held=bus.post.filter { it.first===guest.tap }; bus.post.removeAll(held.toSet()); run(.2); late+=held }
+        bus.post+=late; run(15.0)
+        assertTrue(kotlin.math.abs(host.audio.time-guest.audio.time)<.5,"${host.audio.time} i ${guest.audio.time}, ${guest.room.clock}")
+    }
+    private val late=ArrayList<Pair<Bus.Tap,String>>()
     /** Prawdziwy odtwarzacz po przewinięciu milknie na chwilę, więc pokój musi celować trochę dalej. */
     @Test fun slowBufferingIsLearned() {
         val bus=Bus(); val host=Seat(bus,"Ola",true); host.player.play(songs); run(1.0); host.audio.time=60.0
