@@ -183,8 +183,12 @@ fun main(args:Array<String>) {
         val state=rememberWindowState(size=if(tv) DpSize(960.dp,580.dp) else fit,position=WindowPosition(Alignment.Center))
         val discord=remember { Discord() }
         val close={ discord.close(); Platform.exit(); exitApplication() }
-        // Bez tego Mac odrzuca Cmd+Q i Zakończ z Docka.
-        if(mac) remember { runCatching { java.awt.Desktop.getDesktop().setQuitHandler { _,_ -> discord.close(); Runtime.getRuntime().halt(0) } } }
+        // Na Macu polecenie Zakończ (Cmd+Q, Dock) trafia do JavaFX, które bez własnych okien je odrzuca.
+        if(mac) remember { Platform.runLater { runCatching {
+            com.sun.glass.ui.Application.GetApplication().setEventHandler(object:com.sun.glass.ui.Application.EventHandler() {
+                override fun handleQuitAction(app:com.sun.glass.ui.Application?,time:Long) { discord.close(); Runtime.getRuntime().halt(0) }
+            })
+        } } }
         // Mac zostawia swoje trzy kropki na tle aplikacji, a Windows i Linux dostają pasek z WindowBar.kt.
         val own=!tv && !mac
         Window(close,state,title="FreeWave",icon=BitmapPainter(icon),undecorated=own,transparent=own,onPreviewKeyEvent={ if(tv) false else desk.key(it) }) {
