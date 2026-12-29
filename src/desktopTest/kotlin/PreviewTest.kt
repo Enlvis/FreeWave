@@ -4,8 +4,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import java.io.File
@@ -62,7 +64,7 @@ class PreviewTest {
             override suspend fun bytes(url:String)=ByteArray(0)
         }).also { kotlinx.coroutines.runBlocking { it.check() } }
         val scene=ImageComposeScene(size.first,size.second,Density(2f),queue) { CompositionLocalProvider(LocalGlass provides if(glass) ::skiaGlass else null,LocalBlur provides glass,LocalWeb provides FakeWeb,LocalUpdates provides fresh,LocalPresence provides if(size==2480 to 1580) object:Presence { override fun show(song:Track?,time:Double,total:Double) {} } else null) { if(view!=null) view(player) else if(tv) TvShell(player,nav) else if(size==2480 to 1580) CompositionLocalProvider(LocalBar provides barHeight) {
-            Box { Shell(player,nav); Box(Modifier.align(Alignment.TopEnd)) { Controls(false,{},{},{}) } }
+            Rounded(false) { Shell(player,nav); Box(Modifier.align(Alignment.TopEnd).padding(end=14.dp)) { Controls(false,{},{},{}) } }
         } else Shell(player,nav) } }
         try {
             var frame=scene.render(0)
@@ -136,6 +138,17 @@ class PreviewTest {
         shot("yt-6-maly",size=720 to 1280) { p,n,a -> film(p,n,a); n.player=true }
         shot("yt-7-link") { p,n,a -> film(p,n,a); n.tab=Tab.Search; n.query="https://youtu.be/abcdEFG-123" }
         shot("yt-8-tablet",size=flat) { p,n,a -> film(p,n,a); n.player=true; n.view=View.Queue }
+        shot("okno-1-telefon") { _,n,_ -> n.open(Kind.Settings); n.popup="jamendo" }
+        shot("okno-2-pc",size=window) { _,n,_ -> n.open(Kind.Settings); n.popup="youtube" }
+        shot("okno-3-reset",size=window) { _,n,_ -> n.popup="reset" }
+        val disk=object:Files {
+            override val places=listOf(FilePlace("Muzyka","/m"),FilePlace("Pobrane","/p"),FilePlace("Pulpit","/d"),FilePlace("Dokumenty","/x"))
+            override suspend fun open(path:String)=listOf(FileItem("Albumy","/m/a",true),FileItem("Koncerty","/m/k",true))+library.map { FileItem(it.name+".mp3","/m/"+it.name,false,"MP3, 7,4 MB") }
+            override fun above(path:String)=FilePlace("Dom","/")
+            override suspend fun read(paths:List<String>)=emptyList<Track>()
+        }
+        shot("pliki-1-telefon") { _,n,a -> a.files=disk; n.picking=true }
+        shot("pliki-2-pc",size=window) { _,n,a -> a.files=disk; n.picking=true }
         val learned:(Player,Nav,FakeAudio)->Unit={ p,_,_ -> parseAudius(AudiusSample).take(3).forEach(p::like) }
         shot("pol-1-telefon",setup=learned)
         shot("pol-2-pc",size=window,setup=learned)

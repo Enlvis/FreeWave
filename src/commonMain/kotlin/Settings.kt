@@ -19,9 +19,7 @@ import androidx.compose.ui.unit.*
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun Settings(player:Player,session:SoundCloudSession,genres:()->Unit,open:(Kind)->Unit) {
-    var shown by remember { mutableStateOf("") }
-    fun flip(name:String) { shown=if(shown==name) "" else name }
+internal fun Settings(player:Player,session:SoundCloudSession,popup:(String)->Unit,genres:()->Unit,open:(Kind)->Unit) {
     val links=LocalUriHandler.current
     Column(Modifier.widthIn(max=720.dp).fillMaxWidth().padding(horizontal=20.dp)) {
         Group(null) {
@@ -37,28 +35,19 @@ internal fun Settings(player:Player,session:SoundCloudSession,genres:()->Unit,op
             }
         }
         Group(t("Źródła muzyki")) {
-            Fold(Glyph.note,Color(0xFFFF5A3C),"Jamendo",if(validKey(player.jamendo)) t("Podłączone") else t("Wyłączone"),shown=="jamendo",{ flip("jamendo") }) {
-                Note(t("Muzyka na wolnych licencjach. Załóż darmową aplikację na devportal.jamendo.com i wklej jej Client ID."))
-                Entry(player.jamendo,player::key,"Client ID")
-                if(player.jamendo.isNotEmpty()) Note(if(validKey(player.jamendo)) t("Zapisany. Wyniki pojawią się w wyszukiwarce.") else t("Client ID to same litery i cyfry."),!validKey(player.jamendo))
-            }
+            Line(Glyph.note,jamendoColor,"Jamendo",true,if(validKey(player.jamendo)) t("Podłączone") else t("Wyłączone"),{ popup("jamendo") })
             Split()
-            Fold(Brand.youtube.icon,Brand.youtube.color,"YouTube",if(validHost(player.host)) t("Wyszukiwanie włączone") else t("Tylko linki"),shown=="youtube",{ flip("youtube") }) {
-                Note(t("Adres serwera Invidious włącza wyniki w zakładce Przeglądaj. Linki z YouTube działają bez niego."))
-                Entry(player.host,player::server,t("https://adres-serwera"))
-                if(player.host.isNotBlank() && !validHost(player.host)) Note(t("Adres musi zaczynać się od https:// i nie może mieć ścieżki."),true)
-            }
+            Line(Brand.youtube.icon,Brand.youtube.color,"YouTube",true,if(validHost(player.host)) t("Wyszukiwanie włączone") else t("Tylko linki"),{ popup("youtube") })
             Split()
-            Fold(Brand.soundCloud.icon,Brand.soundCloud.color,"SoundCloud",session.name ?: t("Tylko linki"),shown=="soundcloud",{ flip("soundcloud") }) { SoundCloudLogin(session) }
+            Line(Brand.soundCloud.icon,Brand.soundCloud.color,"SoundCloud",true,session.name ?: t("Tylko linki"),{ popup("soundcloud") })
         }
         Text(t("Audius i Internet Archive grają od razu, bez konta i klucza."),Modifier.padding(start=16.dp,top=9.dp,end=16.dp),color=Tone.muted,fontSize=13.sp,lineHeight=18.sp)
         Group(t("Polecane")) {
             Line(Glyph.playNext,Tone.accent,t("Graj dalej podobne"),false,action={ player.flow(!player.flowing) }) { Toggle(player.flowing) }
             Split()
-            var sure by remember { mutableStateOf(false) }
             Line(Glyph.note,Color(0xFF7B4DFF),t("Ulubione gatunki"),true,action=genres)
             Split()
-            Line(Glyph.trash,Color(0xFF5B6B8C),t("Zacznij od nowa"),false,when { sure -> t("Na pewno?"); player.taste.events==0 -> t("Jeszcze się uczę"); else -> "" },{ if(sure) player.forget(); sure=!sure && player.taste.events>0 })
+            Line(Glyph.trash,Color(0xFF5B6B8C),t("Zacznij od nowa"),true,if(player.taste.events==0) t("Jeszcze się uczę") else "",{ if(player.taste.events>0) popup("reset") })
         }
         Text(t("FreeWave uczy się z tego, co kończysz, pomijasz i lubisz. Wszystko zostaje na tym urządzeniu."),Modifier.padding(start=16.dp,top=9.dp,end=16.dp),color=Tone.muted,fontSize=13.sp,lineHeight=18.sp)
         Group(t("Aplikacja")) {
@@ -101,7 +90,7 @@ private fun Group(title:String?,content:@Composable ColumnScope.()->Unit) {
 @Composable
 private fun Split()=HorizontalDivider(Modifier.padding(start=62.dp),thickness=.7.dp,color=Tone.line)
 @Composable
-private fun Note(text:String,wrong:Boolean=false)=Text(text,color=if(wrong) Tone.accentSoft else Tone.muted,fontSize=14.sp,lineHeight=20.sp)
+private fun Note(text:String,wrong:Boolean=false)=Text(text,color=if(wrong) Tone.accentSoft else Color.White.copy(.76f),fontSize=14.sp,lineHeight=20.sp)
 
 /** Wiersz z kolorową ikoną. [value] stoi po prawej, a [arrow] mówi, że wiersz coś otwiera. */
 @Composable
@@ -124,10 +113,44 @@ private fun Toggle(on:Boolean) {
     }
 }
 
-/** Wiersz, który po dotknięciu rozwija swoje ustawienia. */
+private val jamendoColor=Color(0xFFFF5A3C)
+
+/** Okna otwierane z wierszy Ustawień. */
 @Composable
-private fun Fold(icon:ImageVector,color:Color,title:String,value:String,open:Boolean,flip:()->Unit,content:@Composable ColumnScope.()->Unit) {
-    val turn by animateFloatAsState(if(open) 90f else 0f)
-    Line(icon,color,title,true,value,flip,turn)
-    AnimatedVisibility(open) { Column(Modifier.fillMaxWidth().padding(start=16.dp,end=16.dp,bottom=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp),content=content) }
+internal fun BoxScope.SettingsPopup(player:Player,session:SoundCloudSession,nav:Nav,rail:Dp) {
+    // Zamykane okno do końca animacji pokazuje swoją treść.
+    var last by remember { mutableStateOf("") }
+    LaunchedEffect(nav.popup) { nav.popup?.let { last=it } }
+    val close={ nav.popup=null }
+    GlassPopup(nav.popup!=null,close,rail) {
+        val gap=Modifier.height(12.dp)
+        when(nav.popup ?: last) {
+            "jamendo" -> {
+                PopupTitle(Glyph.note,jamendoColor,"Jamendo",close)
+                Note(t("Muzyka na wolnych licencjach. Załóż darmową aplikację na devportal.jamendo.com i wklej jej Client ID."))
+                Spacer(gap); Entry(player.jamendo,player::key,"Client ID")
+                if(player.jamendo.isNotEmpty()) { Spacer(gap); Note(if(validKey(player.jamendo)) t("Zapisany. Wyniki pojawią się w wyszukiwarce.") else t("Client ID to same litery i cyfry."),!validKey(player.jamendo)) }
+                Spacer(Modifier.height(18.dp)); PopupButton(t("Gotowe"),true,Modifier.fillMaxWidth(),action=close)
+            }
+            "youtube" -> {
+                PopupTitle(Brand.youtube.icon,Brand.youtube.color,"YouTube",close)
+                Note(t("Adres serwera Invidious włącza wyniki w zakładce Przeglądaj. Linki z YouTube działają bez niego."))
+                Spacer(gap); Entry(player.host,player::server,t("https://adres-serwera"))
+                if(player.host.isNotBlank() && !validHost(player.host)) { Spacer(gap); Note(t("Adres musi zaczynać się od https:// i nie może mieć ścieżki."),true) }
+                Spacer(Modifier.height(18.dp)); PopupButton(t("Gotowe"),true,Modifier.fillMaxWidth(),action=close)
+            }
+            "soundcloud" -> {
+                PopupTitle(Brand.soundCloud.icon,Brand.soundCloud.color,"SoundCloud",close)
+                Column(verticalArrangement=Arrangement.spacedBy(12.dp)) { SoundCloudLogin(session) }
+            }
+            "reset" -> {
+                PopupTitle(Glyph.trash,Color(0xFF5B6B8C),t("Zacząć od nowa?"),close)
+                Note(t("Polecane zapomną, co lubisz. Biblioteka, ulubione i playlisty zostaną."))
+                Row(Modifier.fillMaxWidth().padding(top=18.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                    PopupButton(t("Anuluj"),false,Modifier.weight(1f),action=close)
+                    PopupButton(t("Zapomnij"),true,Modifier.weight(1f)) { player.forget(); close() }
+                }
+            }
+        }
+    }
 }

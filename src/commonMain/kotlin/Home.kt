@@ -1,5 +1,6 @@
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -11,10 +12,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
+import kotlinx.coroutines.launch
 
 /** Jedna plansza dużego baneru na Starcie. */
 internal class Spot(val title:String,val button:String,val songs:List<Track>,val open:()->Unit)
@@ -32,7 +35,7 @@ internal fun HomeScreen(player:Player,nav:Nav) {
     val popular=rememberFetch { catalog.trending() }.value.orEmpty()
     // Polecane odświeżają się codziennie i co kilka nowych sygnałów, a nie przy każdym powrocie na ekran.
     val taste=player.taste
-    val mine=rememberFetch(taste.events/6,taste.known) { catalog.forYou(player) }.value.orEmpty()
+    val mine=rememberFetch(taste.events/6,taste.genres(player.now()).toSet()) { catalog.forYou(player) }.value.orEmpty()
     Layers(under={
         LazyColumn(Modifier.fillMaxSize(),state,contentPadding=PaddingValues(bottom=inset.calculateBottomPadding()+170.dp)) {
             val forYou={
@@ -48,7 +51,7 @@ internal fun HomeScreen(player:Player,nav:Nav) {
                     beside(rail) { Heading(t("Popularne na Audius")) { nav.open(Kind.Genre) } }
                     beside(rail) { Shelf(player,popular.take(15),156.dp) { player.play(popular,it,from=t("Popularne, Audius")) } }
                 }
-                beside(rail) { Box(Modifier.padding(top=if(popular.isEmpty()) inset.calculateTopPadding()+80.dp else 0.dp)) { Welcome(player) } }
+                beside(rail) { Box(Modifier.padding(top=if(popular.isEmpty()) inset.calculateTopPadding()+80.dp else 0.dp)) { Welcome(player,nav) } }
                 return@LazyColumn
             }
             item(key="hero") {
@@ -110,12 +113,20 @@ internal fun spots(player:Player,nav:Nav,recent:List<Track>,liked:List<Track>,po
 @Composable
 private fun Hero(player:Player,spots:List<Spot>,top:Dp,scrolled:()->Float) {
     val pager=rememberPagerState { spots.size }
+    val scope=rememberCoroutineScope()
+    val density=LocalDensity.current.density
+    var from by remember { mutableStateOf(0) }
     val rail=LocalRail.current
     Box(Modifier.fillMaxWidth().height(top+if(rail>0.dp) 400.dp else 452.dp).clipToBounds()) {
-        HorizontalPager(pager,Modifier.fillMaxSize().grab(pager) { pager.animateScrollToPage(pager.currentPage) }) { number ->
+        // Wszystkie strony są gotowe z góry, bo składanie ich w trakcie ruchu zacinało przewijanie.
+        HorizontalPager(pager,Modifier.fillMaxSize().grab(pager,{ from=pager.currentPage }) { moved ->
+            val step=if(moved<-40*density) 1 else if(moved>40*density) -1 else 0
+            pager.animateScrollToPage((from+step).coerceIn(0,spots.lastIndex),animationSpec=spring(.9f,320f))
+        },beyondViewportPageCount=spots.size) { number ->
             val spot=spots[number]
             val covers=spot.songs.distinctBy { it.album.ifEmpty { it.url } }.let { (it+spot.songs+player.newest).distinct() }.take(4)
-            BoxWithConstraints(Modifier.fillMaxSize()) {
+            // Tło strony jest szersze od niej, więc bez przycięcia wchodziłoby na sąsiednią.
+            BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
                 // Na tablecie w poziomie okładki stoją obok tytułu, a w pionie za nim, jak na telefonie.
                 val room=maxWidth-rail
                 val apart=rail>0.dp && room>700.dp
@@ -146,10 +157,10 @@ private fun Hero(player:Player,spots:List<Spot>,top:Dp,scrolled:()->Float) {
                 }
             }
         }
-        if(spots.size>1) Row(Modifier.align(Alignment.BottomEnd).padding(end=22.dp,bottom=40.dp).clearAndSetSemantics { },horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+        if(spots.size>1) Row(Modifier.align(Alignment.BottomEnd).padding(end=18.dp,bottom=28.dp).clearAndSetSemantics { }) {
             spots.indices.forEach { i ->
                 val wide by animateDpAsState(if(pager.currentPage==i) 20.dp else 7.dp)
-                Box(Modifier.size(wide,7.dp).clip(CircleShape).background(Color.White.copy(if(pager.currentPage==i) .95f else .4f)))
+                Box(Modifier.height(32.dp).press { scope.launch { pager.animateScrollToPage(i,animationSpec=spring(.9f,320f)) } }.padding(horizontal=3.dp),contentAlignment=Alignment.Center) { Box(Modifier.size(wide,7.dp).clip(CircleShape).background(Color.White.copy(if(pager.currentPage==i) .95f else .4f))) }
             }
         }
     }

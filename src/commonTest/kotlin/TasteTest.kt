@@ -40,6 +40,31 @@ class TasteTest {
         assertFalse(Taste().choose(emptySet(),asked,0).known)
         assertFalse(taste.choose(setOf("Rock"),asked,0).likes("Techno",0))
     }
+    /** Zgłoszenie: po wyborze klasyki w polecanych było disco polo. */
+    @Test fun classicalMeansClassical()=kotlinx.coroutines.runBlocking {
+        val web=object:Web {
+            private fun row(id:String,title:String,genre:String)="""{"id":"$id","title":"$title","genre":"$genre","user":{"name":"Autor $id"},"is_streamable":true}"""
+            override suspend fun text(url:String)=when {
+                "metadata/musopen-chopin" in url -> """{"metadata":{"title":"Chopin"},"files":["""+(1..12).joinToString(",") { """{"name":"Nocturne $it.mp3","format":"VBR MP3","title":"Nocturne $it"}""" }+"]}"
+                "metadata" in url -> error("brak")
+                "query=Bach" in url -> """{"data":["""+listOf(row("b1","Bach - Air","Classical"),row("b2","Bach Remix","Classical"),row("b3","Disco polo mix","Classical"),row("b4","Bach w klubie","House")).joinToString(",")+"]}"
+                "search" in url -> """{"data":[]}"""
+                else -> """{"data":["""+(1..20).joinToString(",") { row("d$it","Disco polo $it",if(it%2==0) "Pop" else "Classical") }+"]}"
+            }
+            override suspend fun bytes(url:String)=ByteArray(0)
+        }
+        val player=Player(FakeAudio()) { 0 }
+        player.prefer(setOf("Classical"),listOf("Classical","Pop"))
+        val out=(0..9L).flatMap { day -> Catalog(web).forYou(Player(FakeAudio()) { day*24*60*60*1000 }.also { it.prefer(setOf("Classical"),listOf("Classical","Pop")) }) }
+        assertTrue(out.any { it.artist=="Fryderyk Chopin" })
+        assertTrue(out.any { it.name=="Bach - Air" })
+        assertTrue(out.none { "Remix" in it.name || "klubie" in it.name },out.map { it.name }.toString())
+        assertTrue(Catalog(web).forYou(player).count { "Disco polo" in it.name }==0,Catalog(web).forYou(player).map { it.name }.toString())
+    }
+    @Test fun otherGenresStayOut() {
+        val taste=Taste().choose(setOf("Techno"),listOf("Rock","Techno"),0)
+        assertTrue(keepTo(taste.genres(0),rock+techno,taste,0).all { "Techno" in it.tags })
+    }
     @Test fun oldTasteFades() {
         val taste=Taste().learn(rock[0],4.0,0)
         assertEquals(4.0,taste.weight("g:Rock",0),.001)

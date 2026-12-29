@@ -66,7 +66,7 @@ internal fun Modifier.writing():Modifier {
 
 /** Przesuwanie rzędu myszą. Palec obsługuje sam rząd. */
 @Composable
-internal fun Modifier.grab(state:ScrollableState,end:suspend ()->Unit={}):Modifier {
+internal fun Modifier.grab(state:ScrollableState,begin:()->Unit={},end:suspend (Float)->Unit={}):Modifier {
     val scope=rememberCoroutineScope()
     return pointerInput(state) {
         awaitEachGesture {
@@ -79,10 +79,10 @@ internal fun Modifier.grab(state:ScrollableState,end:suspend ()->Unit={}):Modifi
                 if(!change.pressed) { if(going) change.consume(); break }
                 val step=change.positionChange().x
                 total+=step
-                if(!going && abs(total)>6.dp.toPx()) going=true
+                if(!going && abs(total)>6.dp.toPx()) { going=true; begin() }
                 if(going) { state.dispatchRawDelta(-step); change.consume() }
             }
-            if(going) scope.launch { end() }
+            if(going) scope.launch { end(total) }
         }
     }
 }

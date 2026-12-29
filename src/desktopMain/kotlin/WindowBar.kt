@@ -3,8 +3,10 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.interaction.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -21,6 +23,19 @@ import java.awt.Rectangle
 import java.awt.Toolkit
 
 internal val barHeight=40.dp
+/** Promień panelu bocznego (30) i jego odstęp od krawędzi (12), więc oba łuki biegną równolegle. */
+internal val windowRound=42.dp
+
+/** Przezroczyste okno z własnymi rogami. Na cały ekran rogi są proste. */
+@Composable
+internal fun Rounded(full:Boolean,modifier:Modifier=Modifier,content:@Composable BoxScope.()->Unit) {
+    val shape=RoundedCornerShape(if(full) 0.dp else windowRound)
+    // Cienka linia oddziela ciemne okno od ciemnego pulpitu.
+    Box(modifier.fillMaxSize().clip(shape).background(Tone.base).drawWithContent {
+        drawContent()
+        if(!full) { val pen=1.dp.toPx(); drawRoundRect(Color.White.copy(.13f),Offset(pen/2,pen/2),Size(size.width-pen,size.height-pen),CornerRadius(windowRound.toPx()-pen/2),Stroke(pen)) }
+    },content=content)
+}
 
 /** Pulpit bez paska zadań. */
 internal fun room(screen:GraphicsConfiguration):Rectangle {
@@ -69,6 +84,8 @@ internal fun WindowScope.WindowBar(state:WindowState,close:()->Unit) {
             }
         })
         Controls(full,{ state.isMinimized=true },::flip,close)
+        // Zaokrąglony róg nie może uciąć przycisku zamykania.
+        if(!full) Spacer(Modifier.width(14.dp))
     }
 }
 

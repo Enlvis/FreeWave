@@ -6,6 +6,7 @@ internal class FakeAudio:Audio {
     override var outputs:Outputs?=null
     override var tube:Tube?=null
     override var away=false
+    override var files:Files?=null
     override var playing=false
     override var ended=false
     override var failed=false

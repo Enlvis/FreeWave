@@ -104,7 +104,7 @@ internal fun suggest(pool:List<Track>,taste:Taste,now:Long,count:Int,seed:Long=n
     val out=ArrayList<Track>()
     while(out.size<count && rows.isNotEmpty()) {
         val near=out.takeLast(6)
-        val open=rows.filter { row -> row.song.artist.isBlank() || out.count { it.artist.equals(row.song.artist,true) }<2 }.ifEmpty { break }
+        val open=rows.filter { row -> row.song.artist.isBlank() || out.count { it.artist.equals(row.song.artist,true) }<if("g:Classical" in row.song.tags) 6 else 2 }.ifEmpty { break }
         val discover=out.size%5==4
         val from=if(discover) open.filter { it.fresh }.ifEmpty { open } else open
         val best=from.maxBy { row -> row.score-.9*(near.maxOfOrNull { alike(it,row.song) } ?: 0.0) }
@@ -113,28 +113,39 @@ internal fun suggest(pool:List<Track>,taste:Taste,now:Long,count:Int,seed:Long=n
     return out
 }
 
-/** Zbiera kandydatów z Audius: ulubione gatunki, ulubieni artyści, ogólnie popularne i mniej znane utwory. */
-private suspend fun Catalog.pool(taste:Taste,now:Long):List<Track> = coroutineScope {
-    val asks:List<suspend ()->List<Track>> = taste.top("g:",3,now).map { genre -> suspend { trending(genre) } }+
+/** Gatunki, które słuchacz lubi na tyle, żeby trzymać się tylko ich. */
+internal fun Taste.genres(now:Long)=top("g:",6,now).filter { likes(it,now) }
+
+/** Zostawia utwory z [genres] i od lubianych artystów. Bez znanych gatunków przepuszcza wszystko. */
+internal fun keepTo(genres:List<String>,pool:List<Track>,taste:Taste,now:Long):List<Track> {
+    if(genres.isEmpty()) return pool
+    val wanted=genres.map { "g:$it" }
+    return pool.filter { song -> traits(song).any { it in wanted || it.startsWith("a:") && taste.weight(it,now)>.8 } }
+}
+/** Zbiera kandydatów tylko z lubianych gatunków i od lubianych artystów. Ogólne hity są dopiero wtedy, gdy nic o guście nie wiadomo. */
+private suspend fun Catalog.pool(taste:Taste,now:Long,genres:List<String>):List<Track> = coroutineScope {
+    val asks:List<suspend ()->List<Track>> = genres.take(4).flatMap { genre -> if(genre=="Classical") listOf(suspend { classical(now/day) }) else listOf(suspend { trending(genre) },suspend { trending(genre,"month") }) }+
         taste.top("a:",3,now).map { artist -> suspend { audius(artist).filter { it.artist.equals(artist,true) } } }+
-        listOf(suspend { trending() },suspend { underground() })
+        // Oznaczenie Classical na Audius nic nie znaczy, więc klasyka jest tylko z wybranych źródeł.
+        suspend { underground().filter { "g:Classical" !in it.tags } }+(if(genres.isEmpty()) listOf(suspend { trending() }) else emptyList())
     val found=asks.map { ask -> async { try { ask() } catch(e:CancellationException) { throw e } catch(_:Exception) { emptyList() } } }.awaitAll()
-    // Przeplata listy, żeby pierwsze miejsca z każdej były traktowane jako równie popularne.
-    (0 until (found.maxOfOrNull { it.size } ?: 0)).flatMap { i -> found.mapNotNull { it.getOrNull(i) } }
+    keepTo(genres,weave(found),taste,now)
 }
 /** Utwory, które już masz w bibliotece lub ulubionych, ustępują miejsca nowym. */
 internal suspend fun Catalog.forYou(player:Player,count:Int=30):List<Track> {
     val taste=player.taste
     val now=player.now()
     if(!taste.known) return emptyList()
-    val pool=pool(taste,now)
+    val pool=pool(taste,now,taste.genres(now))
     return suggest(pool,taste,now,count,owned=pool.filter { player.liked(it) || player.songs.any { song -> song.url==it.url } }.map { it.url }.toSet())
 }
 
 /** Radio z utworu: jego cechy ważą więcej niż cały dotychczasowy gust. */
 internal suspend fun Catalog.similar(song:Track,taste:Taste,now:Long,known:Set<String>,count:Int=20):List<Track> {
     val focus=(1..2).fold(taste) { sum,_ -> sum.learn(song,8.0,now) }
-    return suggest(pool(focus,now).filter { it.url!=song.url && it.url !in known },focus,now,count,now)
+    // Radio trzyma się gatunku utworu, a gdy go nie zna, gatunków słuchacza.
+    val own=song.tags.split(';').filter { it.startsWith("g:") }.map { it.drop(2) }
+    return suggest(pool(focus,now,own.ifEmpty { taste.genres(now) }).filter { it.url!=song.url && it.url !in known },focus,now,count,now)
 }
 
 /** Dokłada podobne utwory, gdy kolejka z muzyką z sieci dochodzi do końca. */

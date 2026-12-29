@@ -75,12 +75,12 @@ internal fun Heading(label:String,more:(()->Unit)?=null) {
 }
 
 @Composable
-internal fun Welcome(player:Player) {
+internal fun Welcome(player:Player,nav:Nav) {
     Column(Modifier.fillMaxWidth().padding(horizontal=36.dp).padding(top=70.dp),horizontalAlignment=Alignment.CenterHorizontally) {
         Icon(Glyph.logo,null,Modifier.size(150.dp),tint=Color.Unspecified)
         Text(t("Twoja muzyka, bez reklam"),Modifier.padding(top=10.dp),fontWeight=FontWeight.Bold,fontSize=24.sp,letterSpacing=(-.6).sp,textAlign=TextAlign.Center)
         Text(t("Dodaj pliki z urządzenia. Tytuły, artystów i okładki FreeWave odczyta sam."),Modifier.padding(top=8.dp,bottom=24.dp),color=Tone.muted,textAlign=TextAlign.Center,lineHeight=22.sp)
-        Pill(t("Dodaj muzykę"),Glyph.plus,true) { player.audio.pick(player::add) }
+        Pill(t("Dodaj muzykę"),Glyph.plus,true) { addMusic(player,nav) }
     }
 }
 
@@ -98,7 +98,7 @@ internal fun Pill(label:String,icon:ImageVector?,strong:Boolean,modifier:Modifie
 internal fun LibraryScreen(player:Player,nav:Nav) {
     val columns=LocalColumns.current
     val wide=wide
-    Screen(t("Biblioteka"),actions={ GlassTap(Glyph.plus,t("Dodaj muzykę")) { player.audio.pick(player::add) }; if(!wide) GlassTap(Glyph.gear,t("Ustawienia")) { nav.open(Kind.Settings) } }) {
+    Screen(t("Biblioteka"),actions={ GlassTap(Glyph.plus,t("Dodaj muzykę")) { addMusic(player,nav) }; if(!wide) GlassTap(Glyph.gear,t("Ustawienia")) { nav.open(Kind.Settings) } }) {
         // Na tablecie te same skróty stoją już w panelu bocznym.
         if(!wide) item {
             Column {
@@ -113,7 +113,7 @@ internal fun LibraryScreen(player:Player,nav:Nav) {
             Column(Modifier.fillMaxWidth().padding(horizontal=36.dp).padding(top=54.dp),horizontalAlignment=Alignment.CenterHorizontally) {
                 Text(t("Tu pojawi się Twoja muzyka"),fontWeight=FontWeight.Bold,fontSize=20.sp)
                 Text(t("Zacznij od dodania plików z urządzenia."),Modifier.padding(top=6.dp,bottom=20.dp),color=Tone.muted,textAlign=TextAlign.Center)
-                Pill(t("Dodaj muzykę"),Glyph.plus,true) { player.audio.pick(player::add) }
+                Pill(t("Dodaj muzykę"),Glyph.plus,true) { addMusic(player,nav) }
             }
         } else {
             item { Heading(t("Ostatnio dodane")) }
@@ -210,7 +210,7 @@ internal fun LibraryPage(player:Player,nav:Nav,page:Page,session:SoundCloudSessi
         Kind.Album -> Collection(player,nav,page.key,player.songs.filter { it.album==page.key },null)
         Kind.List -> Collection(player,nav,page.key,player.resolve(player.playlists.firstOrNull { it.name==page.key }?.urls.orEmpty()),page.key)
         Kind.Playlists -> Playlists(player,nav)
-        Kind.Settings -> Screen(t("Ustawienia"),nav::back) { item { Settings(player,session,{ nav.asking=true }) { nav.open(it) } } }
+        Kind.Settings -> Screen(t("Ustawienia"),nav::back) { item { Settings(player,session,{ nav.popup=it },{ nav.asking=true }) { nav.open(it) } } }
         Kind.Genre -> GenrePage(player,nav,page.key)
         Kind.Online -> OnlinePage(player,nav,page.key)
         Kind.Privacy -> Reading(t("Polityka prywatności"),PrivacyText,nav::back)

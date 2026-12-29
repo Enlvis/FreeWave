@@ -5,6 +5,9 @@ import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.*
 
 /** Serwisy, których utwory grają w zwykłym odtwarzaczu. Przedrostek zapisuje się w adresie utworu. */
@@ -136,7 +139,15 @@ internal fun parseArchiveAlbum(id:String,body:String):Pair<Disc,List<Track>> {
 
 internal data class Genre(val label:String,val audius:String)
 internal val genres=listOf(Genre("Pop","Pop"),Genre("Elektronika","Electronic"),Genre("R&B","R&B/Soul"),Genre("Jazz","Jazz"),
-    Genre("Hip-hop","Hip-Hop/Rap"),Genre("Rock","Rock"),Genre("Indie","Alternative"),Genre("Ambient","Ambient"))
+    Genre("Hip-hop","Hip-Hop/Rap"),Genre("Rock","Rock"),Genre("Klasyka","Classical"),Genre("Lo-fi","Lo-Fi"),
+    Genre("Indie","Alternative"),Genre("Ambient","Ambient"),Genre("Techno","Techno"),Genre("Metal","Metal"))
+
+/** Nagrania z domeny publicznej w Internet Archive: komplet Chopina i symfonie Beethovena z Musopen. */
+private val halls=listOf("musopen-chopin" to "Fryderyk Chopin","Musopen-Libre" to "Ludwig van Beethoven")
+private val composers=listOf("Bach","Mozart","Debussy","Vivaldi","Satie","Liszt","Tchaikovsky","Schubert","Grieg","Rachmaninoff")
+private val modern=Regex("remix|\\btrap\\b|type beat|lo-?fi|techno|\\bedm\\b|dubstep|drill|phonk|synth|\\bhouse\\b|\\brap\\b|disco|hardstyle|\\bbass\\b",RegexOption.IGNORE_CASE)
+/** Pod gatunkiem Classical ludzie wrzucają na Audius wszystko. Zostają utwory z nazwiskiem kompozytora i bez współczesnych przeróbek. */
+internal fun trueClassics(found:List<Track>,composer:String)=found.filter { composer.lowercase() in it.name.lowercase() && "g:Classical" in it.tags && !modern.containsMatchIn(it.name+" "+it.tags) }
 
 /** Zapytania do serwisów. Ostatnie odpowiedzi zostają w pamięci, żeby powrót na ekran nie pobierał ich od nowa. */
 internal class Catalog(private val web:Web) {
@@ -149,7 +160,16 @@ internal class Catalog(private val web:Web) {
         memory[url]=value
         return value
     }
-    suspend fun trending(genre:String="")=once("https://api.audius.co/v1/tracks/trending?time=week&limit=30&app_name=FreeWave"+if(genre.isEmpty()) "" else "&genre=${genre.encodeURLParameter()}",::parseAudius)
+    suspend fun trending(genre:String="",time:String="week"):List<Track> = if(genre=="Classical") classical() else once("https://api.audius.co/v1/tracks/trending?time=$time&limit=30&app_name=FreeWave"+if(genre.isEmpty()) "" else "&genre=${genre.encodeURLParameter()}",::parseAudius)
+    /** Muzyka poważna: nagrania Musopen i wykonania znanych kompozytorów z Audius. [day] zmienia wybór. */
+    suspend fun classical(day:Long=0):List<Track> = coroutineScope {
+        val dice=kotlin.random.Random(day)
+        val asks:List<suspend ()->List<Track>> = halls.map { (id,who) -> suspend { album(Source.Archive.prefix+id).second.map { it.copy(artist=who,tags="g:Classical;t:piano") }.shuffled(dice) } }+
+            composers.shuffled(dice).take(5).map { who -> suspend { trueClassics(once("https://api.audius.co/v1/tracks/search?query=$who&genre=Classical&limit=30&app_name=FreeWave",::parseAudius),who) } }
+        val found=asks.map { ask -> async { runCatchingNetwork { ask() }.orEmpty() } }.awaitAll()
+        if(found.all { it.isEmpty() }) error("Brak sieci")
+        weave(found)
+    }
     /** Popularne utwory od mniej znanych artystów. */
     suspend fun underground()=once("https://api.audius.co/v1/tracks/trending/underground?limit=30&app_name=FreeWave",::parseAudius)
     suspend fun audius(query:String)=once("https://api.audius.co/v1/tracks/search?query=${query.encodeURLParameter()}&limit=20&app_name=FreeWave",::parseAudius)
@@ -188,6 +208,8 @@ internal class Catalog(private val web:Web) {
         }
     }
 }
+/** Przeplata listy, żeby pierwsze miejsca z każdej były traktowane jako równie popularne. */
+internal fun weave(lists:List<List<Track>>)=(0 until (lists.maxOfOrNull { it.size } ?: 0)).flatMap { i -> lists.mapNotNull { it.getOrNull(i) } }.distinctBy { it.url }
 internal val LocalCatalog=staticCompositionLocalOf<Catalog> { error("Brak katalogu") }
 
 /** Stan pobierania: jeszcze trwa, gotowe albo błąd z możliwością ponowienia. */

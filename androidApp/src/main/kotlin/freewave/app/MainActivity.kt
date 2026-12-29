@@ -114,6 +114,9 @@ class MainActivity : ComponentActivity(), Audio {
             startActivity(Intent(this@MainActivity,WebPlayerActivity::class.java).putExtra("page",page))
         },blur=Build.VERSION.SDK_INT>=31,tv=tv,glass=glass,updater=updater) { active,back -> BackHandler(active,back) } }
     }
+    private var allowed:((Boolean)->Unit)?=null
+    private val permit=registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> allowed?.invoke(ok); allowed=null }
+    override val files by lazy { PhoneFiles(this) { name,done -> allowed=done; permit.launch(name) } }
     override fun pick(add:(List<Track>)->Unit) { addFiles=add; 
         // Wiele telewizorów nie ma systemowego wyboru plików.
         runCatching { chooser.launch(arrayOf("audio/*")) }.onFailure { addFiles=null; Toast.makeText(this,t("To urządzenie nie ma wyboru plików"),Toast.LENGTH_LONG).show() }

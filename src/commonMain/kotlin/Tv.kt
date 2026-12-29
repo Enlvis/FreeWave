@@ -146,7 +146,7 @@ private fun TvHome(player:Player,nav:Nav,light:(Track)->Unit) {
     val popular=rememberFetch { catalog.trending() }
     val songs=popular.value.orEmpty()
     val taste=player.taste
-    val mine=rememberFetch(taste.events/6,taste.known) { catalog.forYou(player) }.value.orEmpty()
+    val mine=rememberFetch(taste.events/6,taste.genres(player.now()).toSet()) { catalog.forYou(player) }.value.orEmpty()
     val recent=player.resolve(player.recent)
     val liked=player.newest.filter(player::liked)
     val start=rememberStart(songs.isEmpty() && player.songs.isEmpty())

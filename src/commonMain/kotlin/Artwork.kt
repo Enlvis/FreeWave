@@ -18,7 +18,28 @@ import kotlin.math.*
 internal val accents=listOf(Color(0xFFFF594B),Color(0xFF6689FF),Color(0xFFEC4D91),Color(0xFF47CDC4),Color(0xFFFFA74F),Color(0xFFA988FF))
 internal fun seed(text:String)=text.hashCode().mod(60)
 @Composable
-internal fun Artwork(index:Int,modifier:Modifier) = Canvas(modifier) { paintArtwork(index) }
+internal fun Artwork(index:Int,modifier:Modifier) = Spacer(modifier.drawWithCache {
+    val side=max(size.width,size.height)
+    val image=drawn(index,if(side<=440f) 440 else 1080)
+    // Obraz jest kwadratowy, więc na innym kształcie przycina się go jak zdjęcie.
+    val part=min(size.width,size.height)/side
+    val w=if(size.width>=size.height) image.width else (image.width*part).toInt()
+    val h=if(size.height>=size.width) image.height else (image.height*part).toInt()
+    onDrawBehind { if(size.minDimension>=1f) drawImage(image,IntOffset((image.width-w)/2,(image.height-h)/2),IntSize(w,h),IntOffset.Zero,IntSize(ceil(size.width).toInt(),ceil(size.height).toInt()),filterQuality=FilterQuality.Medium) }
+})
+
+/** Gotowe grafiki. Każda to dziesiątki krzywych i gradientów, a rysowane od nowa co klatkę zacinały przewijanie. */
+private val drawings=LinkedHashMap<Int,ImageBitmap>()
+private fun drawn(index:Int,side:Int):ImageBitmap {
+    val key=index*2+if(side>440) 1 else 0
+    drawings.remove(key)?.let { drawings[key]=it; return it }
+    if(drawings.size>=48) drawings.remove(drawings.keys.first())
+    if(side>440) drawings.keys.filter { it%2==1 }.dropLast(3).forEach(drawings::remove)
+    val image=ImageBitmap(side,side)
+    CanvasDrawScope().draw(Density(1f),LayoutDirection.Ltr,Canvas(image),Size(side.toFloat(),side.toFloat())) { paintArtwork(index) }
+    drawings[key]=image
+    return image
+}
 
 private fun DrawScope.paintArtwork(index:Int) {
     run {
@@ -148,11 +169,14 @@ private fun haze(source:ImageBitmap):ImageBitmap {
 /** [tone] to przygaszony kolor okładki na tło, a [pale] jasny na zaznaczone przyciski. */
 internal class Haze(val image:ImageBitmap,val shade:Float,val tone:Color,val pale:Color)
 
+private val hazes=HashMap<Any,Haze>()
 @Composable
 internal fun rememberHaze(player:Player,song:Track):Haze {
     val cover=player.covers[song.url]
     val index=seed(song.album.ifEmpty { song.name })
     return remember(cover,index) {
+        val old=hazes[cover ?: index]
+        if(old!=null) return@remember old
         val image=haze(cover ?: ImageBitmap(96,96).also {
             CanvasDrawScope().draw(Density(1f),LayoutDirection.Ltr,Canvas(it),Size(96f,96f)) { paintArtwork(index) }
         })
@@ -163,7 +187,7 @@ internal fun rememberHaze(player:Player,song:Track):Haze {
         for(y in 0 until 72 step 8) for(x in 0 until 72 step 8) pixels[x,y].let { light=max(light,.3f*it.red+.59f*it.green+.11f*it.blue); red+=it.red/81f; green+=it.green/81f; blue+=it.blue/81f }
         val mean=Color(red.coerceIn(0f,1f),green.coerceIn(0f,1f),blue.coerceIn(0f,1f))
         val glow=.3f*red+.59f*green+.11f*blue
-        Haze(image,(1f-.42f/light.coerceAtLeast(.01f)).coerceIn(.16f,.6f),lerp(mean,Color.Black,(1f-.27f/glow.coerceAtLeast(.01f)).coerceIn(.08f,.75f)),lerp(mean,Color.White,.78f))
+        Haze(image,(1f-.42f/light.coerceAtLeast(.01f)).coerceIn(.16f,.6f),lerp(mean,Color.Black,(1f-.27f/glow.coerceAtLeast(.01f)).coerceIn(.08f,.75f)),lerp(mean,Color.White,.78f)).also { if(hazes.size>=60) hazes.clear(); hazes[cover ?: index]=it }
     }
 }
 

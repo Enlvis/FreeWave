@@ -1,6 +1,7 @@
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -50,15 +51,17 @@ class DesktopAudio : Audio {
     override val duration get() = player?.totalDuration?.toSeconds() ?: 0.0
 
     override fun pick(add:(List<Track>)->Unit)=read(choose(t("Dodaj muzykę"),sounds,true),add)
+    override val files:Files=DesktopFiles(::describe)
+    private fun describe(files:List<File>)=files.flatMap { it.walkTopDown().filter { file -> file.isFile && file.extension.lowercase() in sounds }.sorted().toList() }.distinct().map { file ->
+        val url=file.toURI().toASCIIString()
+        val tags=tags(url,setOf("title","artist","album"))
+        trackOf(file.name,url,tags["title"] as? String,tags["artist"] as? String,tags["album"] as? String)
+    }
     /** Czyta pliki i całe foldery w tle, żeby okno się nie zacinało. */
     fun read(files:List<File>,add:(List<Track>)->Unit) {
         if(files.isEmpty()) return
         Thread {
-            val tracks=files.flatMap { it.walkTopDown().filter { file -> file.isFile && file.extension.lowercase() in sounds }.sorted().toList() }.map { file ->
-                val url=file.toURI().toASCIIString()
-                val tags=tags(url,setOf("title","artist","album"))
-                trackOf(file.name,url,tags["title"] as? String,tags["artist"] as? String,tags["album"] as? String)
-            }
+            val tracks=describe(files)
             SwingUtilities.invokeLater { if(tracks.isNotEmpty()) add(tracks) }
         }.apply { isDaemon=true }.start()
     }
@@ -141,7 +144,7 @@ class FileStore(private val file:File) : Store {
     override fun write(value:String) { runCatching { file.parentFile.mkdirs(); file.writeText(value) } }
 }
 
-private val sounds=listOf("mp3","m4a","wav","aif","aiff")
+internal val sounds=listOf("mp3","m4a","wav","aif","aiff")
 
 /** Systemowe okno wyboru plików. Windows filtruje po nazwie, a Mac i Linux przez filtr. */
 private fun choose(title:String,kinds:List<String>,many:Boolean):List<File> {
@@ -176,7 +179,7 @@ fun main(args:Array<String>) {
         val close={ discord.close(); Platform.exit(); exitApplication() }
         // Mac zostawia swoje trzy kropki na tle aplikacji, a Windows i Linux dostają pasek z WindowBar.kt.
         val own=!tv && !mac
-        Window(close,state,title="FreeWave",icon=BitmapPainter(icon),undecorated=own,onPreviewKeyEvent={ if(tv) false else desk.key(it) }) {
+        Window(close,state,title="FreeWave",icon=BitmapPainter(icon),undecorated=own,transparent=own,onPreviewKeyEvent={ if(tv) false else desk.key(it) }) {
             LaunchedEffect(Unit) { window.minimumSize=Dimension(400,minOf(640,area.height)); dress(window); frame=window; opened.countDown() }
             val target=remember { object:DragAndDropTarget {
                 override fun onDrop(event:DragAndDropEvent):Boolean {
@@ -185,10 +188,12 @@ fun main(args:Array<String>) {
                     return true
                 }
             } }
-            Box(Modifier.dragAndDropTarget({ it.dragData() is DragData.FilesList },target)) {
+            val body:@Composable androidx.compose.foundation.layout.BoxScope.()->Unit={
                 App(audio,store,tv=tv,glass=::skiaGlass,desk=desk,updater=remember { DesktopUpdater(close) },presence=discord,bar=if(tv) 0.dp else barHeight,lights=mac && !tv)
                 if(own) WindowBar(state,close)
             }
+            val drops=Modifier.dragAndDropTarget({ it.dragData() is DragData.FilesList },target)
+            if(own) Rounded(state.placement==WindowPlacement.Maximized,drops,body) else Box(drops,content=body)
         }
     }
 }
@@ -203,13 +208,16 @@ private fun tryBar():String = runCatching {
     val robot=Robot().apply { autoDelay=60 }
     val before=window.bounds
     fun at(x:Int,y:Int)=robot.mouseMove(x,y)
+    fun color(x:Int,y:Int)=robot.getPixelColor(x,y).let { "${it.red},${it.green},${it.blue}" }
+    // Róg ma pokazywać to, co jest za oknem.
+    val corner="róg ${color(before.x+3,before.y+3)}, obok okna ${color(before.x-6,before.y+3)}, w oknie ${color(before.x+60,before.y+60)}"
     at(before.x+before.width/2,before.y+18); robot.mousePress(InputEvent.BUTTON1_DOWN_MASK)
     for(i in 1..10) at(before.x+before.width/2-i*4,before.y+18+i*3)
     robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK); Thread.sleep(800)
     val moved=window.bounds
-    at(moved.x+moved.width-72,moved.y+18); robot.mousePress(InputEvent.BUTTON1_DOWN_MASK); robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK); Thread.sleep(1500)
+    at(moved.x+moved.width-86,moved.y+18); robot.mousePress(InputEvent.BUTTON1_DOWN_MASK); robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK); Thread.sleep(1500)
     val full=window.bounds
-    "przesunięcie ${moved.x-before.x}, ${moved.y-before.y}, maksymalizacja z ${moved.width}x${moved.height} do ${full.width}x${full.height} w punkcie ${full.x}, ${full.y}"
+    "$corner, przesunięcie ${moved.x-before.x}, ${moved.y-before.y}, maksymalizacja z ${moved.width}x${moved.height} do ${full.width}x${full.height} w punkcie ${full.x}, ${full.y}"
 }.getOrElse { "$it" }
 
 /** Kończy z kodem 0, gdy okno się otworzyło i zagrał utwór z internetu. Dźwięk z pliku tylko opisuje. */

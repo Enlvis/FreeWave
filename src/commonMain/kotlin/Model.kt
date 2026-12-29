@@ -26,6 +26,8 @@ interface Outputs {
 interface Audio {
     /** Granie na telewizorze. Brak, gdy urządzenie tego nie potrafi. */
     val outputs:Outputs? get()=null
+    /** Pliki dla własnego okna wyboru. Brak oznacza okno systemowe. */
+    val files:Files? get()=null
     /** Oficjalny odtwarzacz YouTube. Brak, gdy system nie ma widoku przeglądarki, który go uniesie. */
     val tube:Tube? get()=null
     /** Czy aplikacja jest w tle. Filmy z YouTube są wtedy pomijane. */

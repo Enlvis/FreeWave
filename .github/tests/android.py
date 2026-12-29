@@ -56,6 +56,12 @@ def check(name, ok, more=""):
 
 adb("install", "-r", sys.argv[1], timeout=300)
 adb("logcat", "-c")
+# Świeży emulator jest tak wolny, że pulpit zgłasza zawieszenie i zasłania aplikację.
+adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
+adb("shell", "settings", "put", "secure", "anr_show_background", "0")
+time.sleep(45)
+for name in ("Wait", "Close app"):
+    if name in words(nodes()): tap(name, wait=3)
 adb("shell", "am", "start", "-W", "-n", f"{PKG}/freewave.app.MainActivity")
 time.sleep(6)
 tap("Zaczynamy", "Get started")

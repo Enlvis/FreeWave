@@ -55,6 +55,10 @@ internal class Nav {
     var dressing by mutableStateOf<String?>(null)
     var compact by mutableStateOf(false)
     var casting by mutableStateOf(false)
+    /** Szklane okno w Ustawieniach: jamendo, youtube, soundcloud albo reset. */
+    var popup by mutableStateOf<String?>(null)
+    /** Otwarte okno wyboru muzyki. */
+    var picking by mutableStateOf(false)
     /** Otwarte pytanie o ulubione gatunki. */
     var asking by mutableStateOf(false)
     /** Ktoś pisze w polu tekstowym, więc skróty klawiszowe czekają. */
@@ -63,9 +67,11 @@ internal class Nav {
     var shelf by mutableStateOf(Kind.Songs)
     fun open(kind:Kind,key:String="") { stacks[tab]=stacks[tab].orEmpty()+Page(kind,key); compact=false }
     fun choose(next:Tab) { if(tab==next) stacks[next]=emptyList(); tab=next; compact=false }
-    val canGoBack get()=casting || menu!=null || dressing!=null || player || depth>0 || tab!=Tab.Home
+    val canGoBack get()=popup!=null || picking || casting || menu!=null || dressing!=null || player || depth>0 || tab!=Tab.Home
     fun back() {
         when {
+            popup!=null -> popup=null
+            picking -> picking=false
             casting -> casting=false
             menu!=null -> menu=null
             dressing!=null -> dressing=null
@@ -162,6 +168,8 @@ internal fun Shell(player:Player,nav:Nav,embed:((String)->Unit)?=null) = FreeWav
                 val scope=rememberCoroutineScope()
                 UpdatePill(updates,Modifier.align(Alignment.TopCenter).padding(start=rail).windowInsetsPadding(safeArea).padding(horizontal=16.dp,vertical=10.dp)) { scope.launch { updates.go() } }
             }
+            SettingsPopup(player,session,nav,rail)
+            FilePicker(player,nav,rail)
         }
         PlayerSheet(player,nav)
         SongMenu(player,nav)

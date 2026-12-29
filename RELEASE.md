@@ -21,6 +21,8 @@ FreeWave 0.2 beta: Twoje pliki i muzyka z otwartych serwisów, na telefonie, tab
 - Kolejka, losowanie i powtarzanie
 - Powitanie przy pierwszym uruchomieniu i wybór języka: polski albo angielski
 - Nowy odtwarzacz: okładka rozlana na ekran, układ poziomy na telefonie i tekst zapalany litera po literze
+- Polecane trzymają się wybranych gatunków, a klasyka to nagrania Chopina, Beethovena i innych kompozytorów
+- Własne okno wyboru plików, szklane okna w Ustawieniach i zaokrąglone okno na komputerze
 - Granie w tle z przyciskami na ekranie blokady, w powiadomieniu i na słuchawkach
 - YouTube w kolejce i na playlistach, w oficjalnym odtwarzaczu (telefon i tablet)
 - Albumy z Audius i Jamendo w wyszukiwarce

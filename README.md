@@ -47,8 +47,8 @@ FreeWave liczy polecane na urządzeniu, bez konta i bez wysyłania historii. Kod
 
 1. **Pyta:** przy pierwszym uruchomieniu wybierasz ulubione gatunki, więc polecane działają od razu. Zmienisz je w Ustawieniach.
 2. **Uczy się:** dosłuchany utwór dodaje punkty jego gatunkowi, nastrojowi, tagom i artyście, serce i playlista dodają więcej, a szybkie pominięcie odejmuje. Po 30 dniach punkty tracą połowę wartości.
-3. **Szuka:** bierze z Audius popularne utwory z ulubionych gatunków, utwory ulubionych artystów oraz nagrania mniej znanych twórców.
-4. **Układa:** ocenia każdy utwór, odejmuje punkty za niedawno słuchane i pominięte, a potem dba o różnorodność: najwyżej dwa utwory jednego artysty i co piąte miejsce na coś nowego.
+3. **Szuka:** bierze popularne utwory tylko z ulubionych gatunków i od ulubionych artystów. Muzyka klasyczna to nagrania [Musopen](https://archive.org/details/musopen-chopin) z domeny publicznej i utwory znanych kompozytorów z Audius.
+4. **Układa:** ocenia każdy utwór, odejmuje punkty za niedawno słuchane i pominięte, a potem dba o różnorodność: najwyżej dwa utwory jednego artysty i co piąte miejsce na nieznanego jeszcze artystę.
 
 ## Ekrany
 

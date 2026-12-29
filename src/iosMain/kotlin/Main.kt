@@ -54,12 +54,14 @@ private fun NSData.toBytes():ByteArray {
 private fun decode(data:NSData):ImageBitmap=skiaImage(data.toBytes())
 
 /** Logo YouTube i linki w filmie otwierają się poza aplikacją. */
-private object TubeLinks:NSObject(),WKUIDelegateProtocol {
+private class TubeLinks:NSObject(),WKUIDelegateProtocol {
     override fun webView(webView:WKWebView,createWebViewWithConfiguration:WKWebViewConfiguration,forNavigationAction:WKNavigationAction,windowFeatures:WKWindowFeatures):WKWebView? {
         forNavigationAction.request.URL?.takeIf { it.scheme=="https" }?.let { UIApplication.sharedApplication.openURL(it,emptyMap<Any?,Any>(),null) }
         return null
     }
 }
+/** Widok trzyma delegata słabo, więc musi go trzymać aplikacja. */
+private val tubeLinks=TubeLinks()
 /** Jeden widok YouTube na całe życie aplikacji, żeby film nie zaczynał się od nowa przy zmianie ekranu. */
 @OptIn(ExperimentalForeignApi::class)
 private val film by lazy {
@@ -69,7 +71,7 @@ private val film by lazy {
     val site="https://"+(NSBundle.mainBundle.bundleIdentifier ?: "app.freewave.music").lowercase()
     WKWebView(CGRectMake(0.0,0.0,200.0,200.0),rules).apply {
         scrollView.scrollEnabled=false
-        UIDelegate=TubeLinks
+        UIDelegate=tubeLinks
         loadHTMLString(Tube.page(site),NSURL.URLWithString("$site/"))
     }
 }

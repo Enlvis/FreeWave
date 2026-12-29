@@ -13,7 +13,7 @@ internal val TermsText get()=if(english) TermsEnglish else TermsPolish
 
 private val PrivacyPolish=listOf(
     "W skrócie" to "FreeWave nie ma własnych serwerów, reklam ani statystyk. Twórcy aplikacji nie dostają Twoich danych.",
-    "Co zostaje na urządzeniu" to "Lista utworów, ulubione, playlisty, wgrane okładki, historia odtwarzania, pobrane teksty, wybrany język, klucz Jamendo i adres serwera Invidious. Na telefonie usuniesz je, odinstalowując aplikację, a na komputerze, kasując folder .freewave w swoim katalogu domowym.",
+    "Co zostaje na urządzeniu" to "Lista utworów, ulubione, playlisty, wgrane okładki, historia odtwarzania, pobrane teksty, wybrany język, klucz Jamendo i adres serwera Invidious. Okno dodawania muzyki czyta listę plików tylko po to, żeby ją pokazać. Na telefonie usuniesz je, odinstalowując aplikację, a na komputerze, kasując folder .freewave w swoim katalogu domowym.",
     "Muzyka z sieci" to "Start pobiera listę popularnych utworów z Audius. Gdy szukasz, wpisana fraza trafia do Audius, Internet Archive i Jamendo, jeśli podasz jego klucz. Serwisy, z których grasz lub oglądasz okładki, widzą też Twój adres IP.",
     "Polecane" to "Aplikacja uczy się na urządzeniu, które gatunki i artystów lubisz. Nigdzie nie wysyła tej historii. Do Audius trafiają tylko pytania o popularne utwory z tych gatunków i o tych artystów. Naukę wyczyścisz w Ustawieniach.",
     "SoundCloud" to "Wklejony oauth_token trafia wyłącznie do SoundCloud, żeby sprawdzić konto. Aplikacja trzyma go w pamięci i zapomina po wylogowaniu lub zamknięciu.",
@@ -34,7 +34,7 @@ private val TermsPolish=listOf(
 
 private val PrivacyEnglish=listOf(
     "In short" to "FreeWave has no servers of its own, no ads and no analytics. The people who make it don't receive your data.",
-    "What stays on your device" to "Your songs, favorites, playlists, uploaded covers, listening history, downloaded lyrics, chosen language, Jamendo key and Invidious server address. On a phone you remove them by uninstalling the app, and on a computer by deleting the .freewave folder in your home directory.",
+    "What stays on your device" to "Your songs, favorites, playlists, uploaded covers, listening history, downloaded lyrics, chosen language, Jamendo key and Invidious server address. The add music window reads the list of files only to show it to you. On a phone you remove them by uninstalling the app, and on a computer by deleting the .freewave folder in your home directory.",
     "Online music" to "Home downloads a list of popular songs from Audius. When you search, your query goes to Audius, Internet Archive and, if you add its key, Jamendo. Services you play from or load covers from also see your IP address.",
     "Recommendations" to "The app learns on your device which genres and artists you like. It never sends that history anywhere. Audius only receives requests for popular songs in those genres and by those artists. You can clear what it learned in Settings.",
     "SoundCloud" to "The oauth_token you paste goes only to SoundCloud, to check your account. The app keeps it in memory and forgets it when you sign out or close the app.",
