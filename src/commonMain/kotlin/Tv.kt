@@ -385,6 +385,19 @@ private fun TvAbout(player:Player,nav:Nav) {
                 Text(t("FreeWave uczy się z tego, co kończysz, pomijasz i lubisz. Wszystko zostaje na tym urządzeniu."),color=Color.White.copy(.74f),fontSize=14.sp)
             }
         }
+        if(player.audio.tunable) item {
+            Column(Modifier.padding(horizontal=18.dp).padding(bottom=10.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                Text(t("Korektor"),fontSize=18.sp,fontWeight=FontWeight.Bold)
+                (listOf<Tune?>(null)+presets.drop(1)).chunked(5).forEach { row ->
+                    Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                        row.forEach { preset ->
+                            val on=if(preset==null) !player.tuned else player.tuned && player.gains==preset.gains
+                            TvButton(if(preset==null) t("Wyłączony") else t(preset.label),if(on) Glyph.check else null,on=on) { if(preset==null) player.tune(false) else player.tune(preset.gains) }
+                        }
+                    }
+                }
+            }
+        }
         items(parts) { (title,text) ->
             var on by remember { mutableStateOf(false) }
             Column(Modifier.widthIn(max=700.dp).onFocusChanged { on=it.isFocused }.focusable().clip(RoundedCornerShape(18.dp)).background(Color.White.copy(if(on) .13f else 0f)).padding(horizontal=18.dp,vertical=13.dp)) {
@@ -417,6 +430,8 @@ private fun TvPlayer(player:Player,nav:Nav,song:Track) {
                 Row(Modifier.weight(1f),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     val liked=player.liked(song)
                     TvIcon(if(liked) Glyph.heartFull else Glyph.heart,if(liked) t("Usuń z ulubionych") else t("Dodaj do ulubionych"),on=liked) { player.like(song) }
+                    TvIcon(Glyph.moon,t("Wyłącznik czasowy"),on=player.sleepFor!=null,action=player::nap)
+                    if(player.sleepFor!=null) Text(sleepName(player),Modifier.align(Alignment.CenterVertically).padding(start=4.dp),fontSize=15.sp,fontWeight=FontWeight.SemiBold,maxLines=1)
                 }
                 Row(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically) {
                     TvIcon(Glyph.rewind,t("Poprzedni"),52.dp,action=player::previous)

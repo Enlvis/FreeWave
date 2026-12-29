@@ -6,7 +6,36 @@ import AVFoundation
 import AVKit
 import UniformTypeIdentifiers
 
-final class Player: NSObject, ObservableObject, AppleAudio {
+final class Player: NSObject, ObservableObject, AppleAudio, UIDocumentPickerDelegate {
+    weak var bridge: AppleBridge?
+    /// Jedno okno plików naraz: do zapisu kopii albo do otwarcia kopii i playlisty.
+    private var exporting = false
+    private func show(_ picker: UIDocumentPickerViewController) {
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        guard var top = scene?.windows.first(where: \.isKeyWindow)?.rootViewController else { return }
+        while let next = top.presentedViewController { top = next }
+        picker.delegate = self
+        top.present(picker, animated: true)
+    }
+    func saveFile(name: String, text: String) {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+        do { try Data(text.utf8).write(to: file) } catch { bridge?.saved(ok: false); return }
+        exporting = true
+        show(UIDocumentPickerViewController(forExporting: [file], asCopy: true))
+    }
+    func openFile() {
+        exporting = false
+        show(UIDocumentPickerViewController(forOpeningContentTypes: [.item], asCopy: true))
+    }
+    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        if exporting { bridge?.saved(ok: true) }
+        else if let file = urls.first { bridge?.opened(name: file.lastPathComponent, data: try? Data(contentsOf: file)) }
+    }
+    private let equalizer = Equalizer()
+    func equalize(gains: [KotlinFloat]) {
+        equalizer.set(gains.map { $0.doubleValue })
+        if let item = player?.currentItem { equalizer.attach(to: item) }
+    }
     @Published var video: Clip?
     /// Oficjalne odtwarzacze YouTube i SoundCloud. Innych adresów nie otwieramy.
     func showPage(address: String) {
@@ -55,6 +84,7 @@ final class Player: NSObject, ObservableObject, AppleAudio {
     @Published var choosingImage = false
     func chooseImage() { choosingImage = true }
     func image(name: String) -> Data? { try? Data(contentsOf: Player.pictures.appendingPathComponent(name)) }
+    func putImage(name: String, data: Data) { try? data.write(to: Player.pictures.appendingPathComponent(name)) }
     func dropImage(name: String) { try? FileManager.default.removeItem(at: Player.pictures.appendingPathComponent(name)) }
     /// Zmniejsza zdjęcie, żeby okładka nie zajmowała kilkunastu megabajtów.
     static func keep(_ data: Data) -> String? {
@@ -97,6 +127,7 @@ final class Player: NSObject, ObservableObject, AppleAudio {
         finish = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
             self?.ended = true
         }
+        equalizer.attach(to: item)
         let p = AVPlayer(playerItem: item)
         p.volume = gain
         player = p
@@ -124,7 +155,7 @@ struct Content: View {
     var body: some View {
         Group {
             if let bridge { Root(bridge: bridge).ignoresSafeArea() }
-            else { ProgressView().onAppear { bridge = AppleBridge(native: player) } }
+            else { ProgressView().onAppear { bridge = AppleBridge(native: player); player.bridge = bridge } }
         }.sheet(item: $player.video) { clip in
             VStack(spacing: 12) {
                 HStack {

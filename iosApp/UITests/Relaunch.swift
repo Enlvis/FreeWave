@@ -58,4 +58,44 @@ final class Relaunch: XCTestCase {
         app.activate()
         plays("powrót z tła")
     }
+    func sees(_ part: String, _ name: String) {
+        let ok = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", part)).firstMatch.waitForExistence(timeout: 25)
+        say("\(ok ? "OK" : "BŁĄD"): \(name)")
+        shot(name.replacingOccurrences(of: " ", with: "-"))
+        if !ok { print(app.debugDescription.prefix(6000)) }
+        XCTAssertTrue(ok, name)
+    }
+    /// Korektor, wyłącznik czasowy i kopia zapasowa. Aplikacja ma już dane z poprzedniego testu albo zaczyna od nowa.
+    func testExtras() {
+        continueAfterFailure = true
+        app.launch()
+        if tap(["Zaczynamy", "Get started"], 10) { tap(["Polski"]); tap(["Rock"]); tap(["Gotowe"]) }
+        tap(["Odtwórz"], 60)
+        plays("granie przed włączeniem korektora")
+        // Powiadomienie o nowej wersji zasłania przyciski u góry.
+        tap(["Zamknij"], 12)
+        tap(["Biblioteka"]); tap(["Ustawienia"])
+        tap(["Korektor"]); tap(["Więcej basu"]); Thread.sleep(forTimeInterval: 5)
+        plays("granie z korektorem")
+        tap(["Następny"]); Thread.sleep(forTimeInterval: 6)
+        plays("następny z korektorem")
+        tap(["Mniej basu"]); tap(["Płasko"]); Thread.sleep(forTimeInterval: 3)
+        plays("zmiana ustawienia w trakcie")
+        tap(["Wróć"])
+        tap(["Wyłącznik czasowy"]); tap(["15 min"])
+        sees("14:", "wyłącznik odlicza")
+        tap(["15 min"]); tap(["Wróć"])
+        tap(["Kopia zapasowa"]); tap(["Zapisz kopię"])
+        Thread.sleep(forTimeInterval: 6)
+        shot("okno zapisu")
+        tap(["Save", "Move", "Zachowaj"], 120)
+        if find("Replace").waitForExistence(timeout: 3) { tap(["Replace"]) }
+        sees("Kopia zapisana", "kopia zapisana")
+        tap(["Przywróć"])
+        Thread.sleep(forTimeInterval: 6)
+        shot("okno wyboru")
+        let file = app.cells.matching(NSPredicate(format: "label CONTAINS %@", "FreeWave-kopia")).firstMatch
+        if file.waitForExistence(timeout: 90) { file.tap() } else { print(app.debugDescription.prefix(6000)) }
+        sees("Przywrócono", "kopia przywrócona")
+    }
 }

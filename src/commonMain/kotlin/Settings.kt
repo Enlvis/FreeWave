@@ -19,8 +19,11 @@ import androidx.compose.ui.unit.*
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun Settings(player:Player,popup:(String)->Unit,genres:()->Unit,open:(Kind)->Unit) {
+internal fun Settings(player:Player,nav:Nav) {
     val links=LocalUriHandler.current
+    val popup={ name:String -> nav.popup=name }
+    val genres={ nav.asking=true }
+    val open={ kind:Kind -> nav.open(kind) }
     Column(Modifier.widthIn(max=720.dp).fillMaxWidth().padding(horizontal=20.dp)) {
         Group(null) {
             Line(Glyph.globe,Color(0xFF7C4DFF),t("Język"),false) {
@@ -33,6 +36,18 @@ internal fun Settings(player:Player,popup:(String)->Unit,genres:()->Unit,open:(K
                     }
                 }
             }
+        }
+        Group(t("Odtwarzanie")) {
+            Line(Glyph.moon,Color(0xFF5661D8),t("Wyłącznik czasowy"),true,sleepName(player),{ nav.dozing=true })
+            if(player.audio.tunable) {
+                Split()
+                Line(Glyph.sliders,Color(0xFFE0592A),t("Korektor"),true,tuneName(player),{ nav.tuning=true })
+            }
+        }
+        Group(t("Biblioteka")) {
+            Line(Glyph.box,Color(0xFF2F9E8F),t("Kopia zapasowa"),true,"",{ popup("backup") })
+            Split()
+            Line(Glyph.bring,Color(0xFF4E7DF0),t("Import playlisty"),true,nav.importer?.takeIf { !it.ready }?.let { "${it.done} / ${it.total}" }.orEmpty(),{ popup("import") })
         }
         Group(t("Źródła muzyki")) {
             Line(Glyph.note,jamendoColor,"Jamendo",true,if(validKey(player.jamendo)) t("Podłączone") else t("Wyłączone"),{ popup("jamendo") })
@@ -90,7 +105,7 @@ private fun Group(title:String?,content:@Composable ColumnScope.()->Unit) {
 @Composable
 private fun Split()=HorizontalDivider(Modifier.padding(start=62.dp),thickness=.7.dp,color=Tone.line)
 @Composable
-private fun Note(text:String,wrong:Boolean=false)=Text(text,color=if(wrong) Tone.accentSoft else Color.White.copy(.76f),fontSize=14.sp,lineHeight=20.sp)
+internal fun Note(text:String,wrong:Boolean=false)=Text(text,color=if(wrong) Tone.accentSoft else Color.White.copy(.76f),fontSize=14.sp,lineHeight=20.sp)
 
 /** Wiersz z kolorową ikoną. [value] stoi po prawej, a [arrow] mówi, że wiersz coś otwiera. */
 @Composable
@@ -144,6 +159,8 @@ internal fun BoxScope.SettingsPopup(player:Player,nav:Nav,rail:Dp) {
                 Note(t("Wklej link do utworu lub playlisty w zakładce Przeglądaj. Zagra bez logowania, w oficjalnym odtwarzaczu SoundCloud."))
                 Spacer(Modifier.height(18.dp)); PopupButton(t("Gotowe"),true,Modifier.fillMaxWidth(),action=close)
             }
+            "backup" -> BackupPopup(player,close)
+            "import" -> ImportPopup(player,nav,close)
             "reset" -> {
                 PopupTitle(Glyph.trash,Color(0xFF5B6B8C),t("Zacząć od nowa?"),close)
                 Note(t("Polecane zapomną, co lubisz. Biblioteka, ulubione i playlisty zostaną."))

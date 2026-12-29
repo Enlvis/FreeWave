@@ -1,4 +1,5 @@
 import java.io.File
+import java.net.URI
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -28,5 +29,13 @@ class DesktopFiles(private val describe:(List<File>)->List<Track>):Files {
     }
     private fun size(bytes:Long)="%.1f MB".format(bytes/1048576.0).let { if(english) it.replace(',','.') else it.replace('.',',') }
     override fun above(path:String)=File(path).absoluteFile.parentFile?.let { FilePlace(it.name.ifEmpty { it.path },it.path) }
+    override suspend fun find(folder:String,path:String):Track? = withContext(Dispatchers.IO) {
+        val plain=if(path.startsWith("file:")) runCatching { URI(path).path }.getOrNull() ?: return@withContext null else path
+        val flat=plain.replace('\\','/')
+        // Ścieżka do obcego komputera z cudzej playlisty mogłaby wysłać mu hasło do Windowsa.
+        if(flat.startsWith("//") || "://" in flat) return@withContext null
+        val file=runCatching { File(flat).let { if(it.isAbsolute) it else File(folder,flat) }.canonicalFile }.getOrNull()
+        if(file?.isFile!=true) null else describe(listOf(file)).firstOrNull()
+    }
     override suspend fun read(paths:List<String>)=withContext(Dispatchers.IO) { describe(paths.map(::File)) }
 }

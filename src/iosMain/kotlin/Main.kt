@@ -28,6 +28,11 @@ interface AppleAudio {
     fun chooseImage()
     fun image(name:String):NSData?
     fun dropImage(name:String)
+    fun putImage(name:String,data:NSData)
+    fun saveFile(name:String,text:String)
+    fun openFile()
+    /** Pusta lista wyłącza korektor. */
+    fun equalize(gains:List<Float>)
     val loading:Boolean
     val playing:Boolean
     val ended:Boolean
@@ -50,6 +55,9 @@ private fun NSData.toBytes():ByteArray {
     if(size>0 && source!=null) target.usePinned { memcpy(it.addressOf(0),source,length) }
     return target
 }
+
+@OptIn(ExperimentalForeignApi::class)
+private fun ByteArray.toData():NSData=if(isEmpty()) NSData() else usePinned { NSData.create(bytes=it.addressOf(0),length=size.toULong()) }
 
 private fun decode(data:NSData):ImageBitmap=skiaImage(data.toBytes())
 
@@ -109,8 +117,7 @@ private object AppleRemote:Remote {
     }
     private fun artwork(image:ImageBitmap):MPMediaItemArtwork? {
         val bytes=org.jetbrains.skia.Image.makeFromBitmap(image.asSkiaBitmap()).encodeToData()?.bytes ?: return null
-        val data=bytes.usePinned { NSData.create(bytes=it.addressOf(0),length=bytes.size.toULong()) }
-        val picture=UIImage.imageWithData(data) ?: return null
+        val picture=UIImage.imageWithData(bytes.toData()) ?: return null
         return MPMediaItemArtwork(boundsSize=picture.size) { _ -> picture }
     }
 }
@@ -131,6 +138,16 @@ class AppleBridge(private val native:AppleAudio):Audio {
     fun imageChosen(name:String) { picture?.invoke(name); picture=null }
     override fun image(name:String):ImageBitmap?=native.image(name)?.let(::decode)
     override fun dropImage(name:String)=native.dropImage(name)
+    override fun imageFile(name:String):ByteArray?=native.image(name)?.toBytes()
+    override fun putImage(name:String,data:ByteArray)=native.putImage(name,data.toData())
+    private var saving:((Boolean)->Unit)?=null
+    override fun saveFile(name:String,text:String,done:(Boolean)->Unit) { saving=done; native.saveFile(name,text) }
+    fun saved(ok:Boolean) { saving?.invoke(ok); saving=null }
+    private var opening:((Picked)->Unit)?=null
+    override fun openFile(done:(Picked)->Unit) { opening=done; native.openFile() }
+    fun opened(name:String,data:NSData?) { opening?.invoke(Picked(name,data?.takeIf { it.length<=FileLimit.toULong() }?.toBytes())); opening=null }
+    override val tunable=true
+    override fun equalize(gains:List<Float>)=native.equalize(gains)
     override fun start(url:String)=native.start(url)
     override fun volume(level:Float)=native.volume(level)
     override fun toggle()=native.toggle()

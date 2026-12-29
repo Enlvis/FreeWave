@@ -142,6 +142,25 @@ class PreviewTest {
         shot("yt-8-tablet",size=flat) { p,n,a -> film(p,n,a); n.player=true; n.view=View.Queue }
         shot("okno-1-telefon") { _,n,_ -> n.open(Kind.Settings); n.popup="jamendo" }
         shot("okno-2-pc",size=window) { _,n,_ -> n.open(Kind.Settings); n.popup="youtube" }
+        shot("sen-1-wybor") { _,n,_ -> n.dozing=true }
+        shot("sen-2-odlicza",outputs=true) { p,n,_ -> n.player=true; p.sleep(30); n.dozing=true }
+        shot("sen-3-odtwarzacz",outputs=true) { p,n,_ -> n.player=true; p.sleep(45) }
+        shot("sen-4-pc",size=window) { p,n,_ -> n.open(Kind.Settings); p.sleep(0); n.dozing=true }
+        shot("sen-5-tv",tv=true) { p,n,_ -> n.player=true; p.sleep(30) }
+        shot("sen-6-ustawienia") { p,n,_ -> n.open(Kind.Settings); p.tune(presets[1].gains) }
+        shot("sen-7-poziom",size=side,outputs=true) { p,n,_ -> n.player=true; sunset(p); p.sleep(30) }
+        shot("sen-8-menu") { p,n,_ -> n.player=true; n.menu=Menu(p.current!!) }
+        shot("kor-1-telefon") { p,n,_ -> n.player=true; p.tune(presets[6].gains); n.tuning=true }
+        shot("kor-2-pc",size=window) { p,n,_ -> n.open(Kind.Settings); p.tune(presets[1].gains); n.tuning=true }
+        shot("kor-3-tv",tv=true) { p,n,_ -> n.open(Kind.Settings); p.tune(presets[1].gains) }
+        shot("kor-4-maly",size=720 to 1280) { _,n,_ -> n.tuning=true }
+        shot("kopia-1-telefon") { _,n,_ -> n.open(Kind.Settings); n.popup="backup" }
+        shot("import-1-telefon") { _,n,_ -> n.tab=Tab.Library; n.open(Kind.Playlists); n.popup="import" }
+        shot("import-2-wynik",size=window) { p,n,_ ->
+            val lists=listOf(Listing("Trasa",listOf(Wanted("Low Tide","Mira Sol"),Wanted("The Night Air Was Cool","ATTLAS"))+(1..9).map { Wanted("Nieznana piosenka $it","Znany zespół") }))
+            n.importer=Importer(p,Catalog(FakeWeb),lists,"").also { kotlinx.coroutines.runBlocking { it.run() } }; n.open(Kind.Settings); n.popup="import"
+        }
+        shot("import-3-angielski") { _,n,_ -> english=true; n.open(Kind.Settings); n.popup="import" }
         shot("okno-3-reset",size=window) { _,n,_ -> n.popup="reset" }
         val disk=object:Files {
             override val places=listOf(FilePlace("Muzyka","/m"),FilePlace("Pobrane","/p"),FilePlace("Pulpit","/d"),FilePlace("Dokumenty","/x"))

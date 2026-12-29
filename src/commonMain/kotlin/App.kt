@@ -61,8 +61,14 @@ internal class Nav {
     var dressing by mutableStateOf<String?>(null)
     var compact by mutableStateOf(false)
     var casting by mutableStateOf(false)
-    /** Szklane okno w Ustawieniach: jamendo, youtube, soundcloud albo reset. */
+    /** Szklane okno w Ustawieniach: jamendo, youtube, soundcloud, reset, backup albo import. */
     var popup by mutableStateOf<String?>(null)
+    /** Import playlisty, który trwa także po zamknięciu okna. */
+    var importer by mutableStateOf<Importer?>(null)
+    /** Otwarte strony wyłącznika czasowego i korektora. */
+    var dozing by mutableStateOf(false)
+    var tuning by mutableStateOf(false)
+    fun expand() { dozing=false; tuning=false; view=View.Cover; player=true }
     /** Pokój, w którym jesteś, i otwarte okno pokoju. */
     var room by mutableStateOf<Room?>(null)
     var rooming by mutableStateOf(false)
@@ -75,11 +81,13 @@ internal class Nav {
     val writing=mutableStateOf(false)
     /** Wybrana półka Biblioteki na telewizorze. */
     var shelf by mutableStateOf(Kind.Songs)
-    fun open(kind:Kind,key:String="") { rooming=false; stacks[tab]=stacks[tab].orEmpty()+Page(kind,key); compact=false }
-    fun choose(next:Tab) { rooming=false; if(tab==next) stacks[next]=emptyList(); tab=next; compact=false }
-    val canGoBack get()=rooming || popup!=null || picking || casting || menu!=null || dressing!=null || player || depth>0 || tab!=Tab.Home
+    fun open(kind:Kind,key:String="") { rooming=false; dozing=false; tuning=false; stacks[tab]=stacks[tab].orEmpty()+Page(kind,key); compact=false }
+    fun choose(next:Tab) { rooming=false; dozing=false; tuning=false; if(tab==next) stacks[next]=emptyList(); tab=next; compact=false }
+    val canGoBack get()=dozing || tuning || rooming || popup!=null || picking || casting || menu!=null || dressing!=null || player || depth>0 || tab!=Tab.Home
     fun back() {
         when {
+            dozing -> dozing=false
+            tuning -> tuning=false
             rooming -> rooming=false
             popup!=null -> popup=null
             picking -> picking=false
@@ -103,10 +111,18 @@ fun App(audio:Audio,store:Store,embed:((String)->Unit)?=null,blur:Boolean=true,t
     val nav=remember { Nav() }
     LaunchedEffect(player) {
         remote?.press={ obey(player,it) }
-        while(true) { player.poll(); remote?.show(card(player)); delay(200) }
+        while(true) {
+            player.poll()
+            if(player.tired) {
+                nav.room?.let { going -> nav.leaving=true; going.leave(); nav.room=null; nav.leaving=false }
+                player.rest()
+            }
+            remote?.show(card(player)); delay(200)
+        }
     }
     // Pokój działa ponad ekranami, więc nie rozłącza się przy ich zmianie ani w tle.
     LaunchedEffect(nav.room) { nav.room?.live() }
+    LaunchedEffect(nav.importer) { nav.importer?.run() }
     val web=LocalWeb.current
     // Okładka na ekran blokady wczytuje się także wtedy, gdy aplikacji nie widać.
     if(remote!=null) LaunchedEffect(player) { snapshotFlow { player.current }.collectLatest { if(it!=null) loadCover(player,web,it) } }
@@ -161,7 +177,7 @@ internal fun Shell(player:Player,nav:Nav,embed:((String)->Unit)?=null) = FreeWav
                     }
                 }
             }
-            if(!nav.player) RoomPage(player,nav,rail)
+            if(!nav.player) Pages(player,nav,rail)
             if(tablet) player.current?.let { song -> Mood(player,song,Modifier.width(rail).fillMaxHeight().graphicsLayer { alpha=if(nav.tab==Tab.Home && nav.page.kind==Kind.Root) 0f else .75f; compositingStrategy=CompositingStrategy.Offscreen }.drawWithContent {
                 drawContent()
                 drawRect(Brush.horizontalGradient(.55f to Color.Black,1f to Color.Transparent),blendMode=BlendMode.DstIn)
@@ -172,7 +188,7 @@ internal fun Shell(player:Player,nav:Nav,embed:((String)->Unit)?=null) = FreeWav
                 Sidebar(player,nav,Modifier.align(Alignment.CenterStart))
                 player.current?.let { song ->
                     Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start=rail).navigationBarsPadding().padding(horizontal=24.dp).padding(bottom=14.dp),contentAlignment=Alignment.Center) {
-                        MiniPlayer(player,nav,song,Modifier.widthIn(max=540.dp).fillMaxWidth().height(62.dp)) { nav.view=View.Cover; nav.player=true }
+                        MiniPlayer(player,nav,song,Modifier.widthIn(max=540.dp).fillMaxWidth().height(62.dp),nav::expand)
                     }
                 }
             } else BottomBar(player,nav,Modifier.align(Alignment.BottomCenter))
@@ -190,11 +206,19 @@ internal fun Shell(player:Player,nav:Nav,embed:((String)->Unit)?=null) = FreeWav
         CoverMenu(player,nav)
         OutputPage(player,nav)
         if(nav.player) {
-            RoomPage(player,nav,0.dp)
+            Pages(player,nav,0.dp)
             CompositionLocalProvider(LocalBlur provides false) { nav.room?.let { RoomSky(it,0.dp,84.dp) } }
         }
         TubeWindow(player,nav,rail)
     } } }
+}
+
+/** Pełne strony ze szkła. Nad otwartym odtwarzaczem leżą na wierzchu, a poza nim obok panelu bocznego. */
+@Composable
+private fun BoxScope.Pages(player:Player,nav:Nav,rail:Dp) {
+    RoomPage(player,nav,rail)
+    SleepPage(player,nav,rail)
+    if(player.audio.tunable) TunePage(player,nav,rail)
 }
 
 private fun mix(a:Dp,b:Dp,t:Float)=a+(b-a)*t
@@ -210,7 +234,7 @@ private fun BottomBar(player:Player,nav:Nav,modifier:Modifier) {
         val gap=9.dp
         val full=maxWidth
         Box(Modifier.fillMaxWidth().height(if(song!=null) h+gap+mini else h)) {
-            if(song!=null) MiniPlayer(player,nav,song,Modifier.offset(x=(h+gap)*c,y=(h+gap-(h-mini)/2)*c).width(full-(h+gap)*c).height(mini)) { nav.view=View.Cover; nav.player=true }
+            if(song!=null) MiniPlayer(player,nav,song,Modifier.offset(x=(h+gap)*c,y=(h+gap-(h-mini)/2)*c).width(full-(h+gap)*c).height(mini),nav::expand)
             Box(Modifier.align(Alignment.BottomStart).size(mix(full,h,c).coerceAtLeast(h),h).glass(CircleShape)) {
                 if(c<.6f) Tabs(nav,Modifier.requiredWidth(full).fillMaxHeight().graphicsLayer { alpha=(1f-c*1.8f).coerceIn(0f,1f) })
                 if(c>.4f) Box(Modifier.fillMaxSize().graphicsLayer { alpha=((c-.4f)*2f).coerceIn(0f,1f) }.press(label=t("Pokaż zakładki")) { nav.compact=false },contentAlignment=Alignment.Center) {
@@ -368,6 +392,10 @@ private fun BoxScope.SongMenu(player:Player,nav:Nav) {
             if(menu.list!=null) MenuRow(Glyph.close,t("Usuń z tej playlisty")) { done { player.take(menu.list,song) } }
             val source=sourceOf(song.url)
             if(source!=null && song.link.isNotEmpty()) MenuRow(Glyph.link,t("Otwórz w")+" ${source.label}") { done { runCatching { handler.openUri(song.link) } } }
+            if(nav.player && song.url==player.current?.url) {
+                MenuRow(Glyph.moon,t("Wyłącznik czasowy")) { done { nav.dozing=true } }
+                if(player.audio.tunable) MenuRow(Glyph.sliders,t("Korektor")) { done { nav.tuning=true } }
+            }
             if(player.owns(song)) MenuRow(Glyph.trash,t("Usuń z biblioteki"),Tone.accentSoft) { done { player.remove(song) } }
             else MenuRow(Glyph.plus,t("Dodaj do biblioteki"),Tone.accentSoft) { done { player.add(listOf(song)) } }
         }

@@ -50,6 +50,13 @@ FreeWave liczy polecane na urządzeniu, bez konta i bez wysyłania historii. Kod
 3. **Szuka:** bierze popularne utwory tylko z ulubionych gatunków i od ulubionych artystów. Muzyka klasyczna to nagrania [Musopen](https://archive.org/details/musopen-chopin) z domeny publicznej i utwory znanych kompozytorów z Audius.
 4. **Układa:** ocenia każdy utwór, odejmuje punkty za niedawno słuchane i pominięte, a potem dba o różnorodność: najwyżej dwa utwory jednego artysty i co piąte miejsce na nieznanego jeszcze artystę.
 
+## Wyłącznik, korektor, kopia i import
+
+- **Wyłącznik czasowy** zatrzyma muzykę po wybranym czasie albo po bieżącym utworze. Może powoli ściszać i dograć piosenkę do końca. W pokoju wychodzisz sam, a inni słuchają dalej. Kod jest w Model.kt i Sleep.kt.
+- **Korektor** ma dziesięć pasm i gotowe ustawienia. Android używa wbudowanego Equalizer, komputer JavaFX, a iPhone własnych filtrów z Equalizer.swift. Nie działa na YouTube i przez Chromecast.
+- **Kopia zapasowa** to jeden plik JSON z biblioteką, playlistami, okładkami i ustawieniami. Przywracanie dokłada brakujące rzeczy i niczego nie usuwa. Plik z urządzenia dodany ponownie wraca na swoje playlisty.
+- **Import playlist** czyta CSV (na przykład z Exportify, TuneMyMusic i MetroWave) oraz M3U. Szuka w bibliotece, na dysku, a potem w Audius i Jamendo. Linki YouTube działają na telefonie i tablecie.
+
 ## Słuchanie razem
 
 Załóż pokój, podaj kod w stylu `4N3E-E5D9` i słuchajcie tego samego w tej samej chwili. FreeWave nie ma do tego serwera ani bazy:

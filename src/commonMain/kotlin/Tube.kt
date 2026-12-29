@@ -119,13 +119,14 @@ internal fun TubeWindow(player:Player,nav:Nav,rail:Dp) {
         val top=edges.calculateTopPadding()
         val stage=stage(maxWidth,maxHeight,top,edges.calculateLeftPadding(side))
         val sheet=nav.menu!=null || nav.popup!=null || nav.picking || nav.casting || nav.dressing!=null
-        val full=nav.player && !sheet && !nav.rooming
+        val page=nav.rooming || nav.dozing || nav.tuning
+        val full=nav.player && !sheet && !page
         val corner=maxWidth-edges.calculateRightPadding(side)-tubeSmall-12.dp
         // Panele wysuwają się od dołu, więc okienko ucieka wtedy do góry.
         val low=maxHeight-edges.calculateBottomPadding()-tubeSmall-(if(rail>0.dp) 90.dp else 150.dp)
         val move=spring<Dp>(.86f,320f)
         val x by animateDpAsState(if(full) stage.x else corner,move)
-        val y by animateDpAsState(if(full) stage.y else if(sheet || nav.player && !nav.rooming) top+8.dp else low,move)
+        val y by animateDpAsState(if(full) stage.y else if(sheet || nav.player && !page) top+8.dp else low,move)
         val w by animateDpAsState(if(full) stage.width else tubeSmall,move)
         val h by animateDpAsState(if(full) stage.height else tubeSmall,move)
         val round=if(full && stage.x==0.dp) 0.dp else 14.dp

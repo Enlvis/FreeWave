@@ -64,6 +64,10 @@ interface Files {
     /** Czyta wybrane pliki, a foldery z całą zawartością. */
     suspend fun read(paths:List<String>):List<Track>
     fun ask(done:(Boolean)->Unit)=done(true)
+    /** Cała muzyka, którą zna urządzenie, bez pytania o zgodę. */
+    suspend fun all():List<Track> = emptyList()
+    /** Utwór ze ścieżki w playliście, która leży w folderze [folder]. */
+    suspend fun find(folder:String,path:String):Track?=null
 }
 internal fun addMusic(player:Player,nav:Nav) { if(player.audio.files!=null) nav.picking=true else player.audio.pick(player::add) }
 

@@ -6,7 +6,11 @@ FreeWave nie ma własnych serwerów, reklam ani statystyk. Twórcy aplikacji nie
 
 ## Co zostaje na urządzeniu
 
-Lista utworów, ulubione, playlisty, wgrane okładki, historia odtwarzania, pobrane teksty, wybrany język, klucz Jamendo i adres serwera Invidious. Okno dodawania muzyki czyta listę plików tylko po to, żeby ją pokazać. Na telefonie usuniesz je, odinstalowując aplikację, a na komputerze, kasując folder .freewave w swoim katalogu domowym.
+Lista utworów, ulubione, playlisty, wgrane okładki, historia odtwarzania, pobrane teksty, wybrany język, ustawienia korektora, klucz Jamendo i adres serwera Invidious. Okno dodawania muzyki czyta listę plików tylko po to, żeby ją pokazać. Na telefonie usuniesz je, odinstalowując aplikację, a na komputerze, kasując folder .freewave w swoim katalogu domowym.
+
+## Kopia zapasowa i import
+
+Kopię zapasową zapisujesz sam, w wybranym miejscu, a aplikacja nigdzie jej nie wysyła. Są w niej wszystkie dane z poprzedniego punktu, także historia i klucz Jamendo, więc nie udostępniaj jej publicznie. Przy imporcie playlisty tytuły i artyści, których nie ma w Twojej bibliotece, trafiają jako wyszukiwania do Audius i, jeśli podasz jego klucz, do Jamendo. Opis filmu z linku YouTube pobieramy z YouTube.
 
 ## Muzyka z sieci
 

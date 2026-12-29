@@ -1,6 +1,8 @@
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.ImageBitmap
 import kotlinx.serialization.json.*
+import kotlin.io.encoding.Base64
+import kotlin.math.pow
 import kotlin.random.Random
 
 /** [art] i [link] mają tylko utwory z sieci: adres okładki i strona utworu w serwisie. */
@@ -46,6 +48,17 @@ interface Audio {
     fun pickImage(done:(String)->Unit)
     fun image(name:String):ImageBitmap?=null
     fun dropImage(name:String) {}
+    /** Bajty wgranej okładki, żeby mogła trafić do kopii zapasowej, i droga powrotna. */
+    fun imageFile(name:String):ByteArray?=null
+    fun putImage(name:String,data:ByteArray) {}
+    /** Zapisuje plik tam, gdzie wskaże użytkownik. Gdy zamknie okno, nic się nie dzieje. */
+    fun saveFile(name:String,text:String,done:(Boolean)->Unit) {}
+    /** Otwiera jeden plik wskazany przez użytkownika. */
+    fun openFile(done:(Picked)->Unit) {}
+    /** Czy ten system pozwala kształtować dźwięk. */
+    val tunable:Boolean get()=false
+    /** Poziomy z [tones] w decybelach. Pusta lista wyłącza korektor. */
+    fun equalize(gains:List<Float>) {}
     /** Zamienia pobrany plik graficzny na obraz. */
     fun decode(data:ByteArray):ImageBitmap?=null
     val loading:Boolean get()=false
@@ -77,6 +90,8 @@ fun trackOf(file:String,url:String,title:String?=null,artist:String?=null,album:
 }
 
 internal enum class Loop { Off,All,One }
+/** Przez tyle ostatnich sekund wyłącznik czasowy ścisza muzykę. */
+private const val fadeTime=30.0
 
 @Stable
 @OptIn(kotlin.time.ExperimentalTime::class)
@@ -99,6 +114,8 @@ class Player(val audio:Audio,private val store:Store=NoStore,internal val now:()
     var sharing by mutableStateOf(true); private set
     /** "pl" albo "en". Pusty oznacza pierwsze uruchomienie, więc aplikacja pokazuje powitanie. */
     var language by mutableStateOf(""); private set
+    /** Pliki z kopii zapasowej, które mogły zmienić adres. Dodane ponownie wracają na swoje miejsca. */
+    internal var lost by mutableStateOf(emptySet<String>()); private set
     /** Utwory z sieci, które były słuchane, ale nie trafiły do biblioteki. */
     private var guests by mutableStateOf(emptyList<Track>())
 
@@ -156,9 +173,79 @@ class Player(val audio:Audio,private val store:Store=NoStore,internal val now:()
         else -> t("Nie można odtworzyć pliku")
     }
 
-    init { restore() }
+    /** Wyłącznik czasowy: liczba minut, zero na koniec bieżącego utworu albo nic, gdy jest wyłączony. */
+    var sleepFor by mutableStateOf<Int?>(null); private set
+    /** Ile sekund zostało. Liczy się tylko przy wyłączaniu po czasie. */
+    var sleepLeft by mutableStateOf(0); private set
+    /** Czy przed końcem powoli ściszać i czy dograć utwór, gdy czas minie. */
+    var fading by mutableStateOf(true); private set
+    var finishing by mutableStateOf(false); private set
+    /** Pora się zatrzymać. App najpierw wychodzi z pokoju, bo prowadzący włączyłby muzykę z powrotem, a potem woła [rest]. */
+    internal var tired=false; private set
+    private var until=0L
+    private var hush=1f
+    fun sleep(minutes:Int) { sleepFor=minutes; until=now()+minutes*60_000L; sleepLeft=minutes*60; tired=false; hush=1f; doze() }
+    fun wake() { sleepFor=null; sleepLeft=0; tired=false; hush=1f; blend() }
+    /** Przełącza czasy jednym przyciskiem pilota. */
+    internal fun nap() { when(val m=sleepFor) { null -> sleep(15); 0 -> wake(); else -> if(m<30) sleep(30) else if(m<60) sleep(60) else sleep(0) } }
+    fun fade(value:Boolean) { fading=value; save(); doze() }
+    fun finish(value:Boolean) { finishing=value; save(); doze() }
+    private fun doze() {
+        val minutes=sleepFor
+        if(minutes!=null && !tired) {
+            if(minutes>0) {
+                val left=until-now()
+                sleepLeft=((left+999)/1000).toInt().coerceAtLeast(0)
+                if(left<=0) when {
+                    // Muzyka już stoi, więc nie ma czego zatrzymywać.
+                    !playing && !loading -> return wake()
+                    finishing -> sleepFor=0
+                    else -> tired=true
+                }
+            }
+            val left=when { tired -> 0.0; sleepFor!=0 -> if(finishing) null else (until-now())/1000.0; total>0 -> total-time; else -> null }
+            val span=if(sleepFor==0) minOf(fadeTime,total/2) else fadeTime
+            hush=if(fading && left!=null) (left/span).toFloat().coerceIn(0f,1f) else 1f
+        }
+        blend()
+    }
+    /** Zatrzymuje muzykę na tym urządzeniu i zdejmuje wyłącznik. */
+    internal fun rest() {
+        val over=if(video) tube?.ended==true else audio.ended
+        if(over || loading && !playing) {
+            judge()
+            audio.stop(); audio.tube?.stop(); video=false; loaded=false; playing=false; loading=false; time=0.0; total=0.0
+            // Rano gra następny utwór, a nie ten, który właśnie się skończył.
+            if(over && loop!=Loop.One) after(index+1)?.let { index=it }
+        } else if(playing) direct { toggle() }
+        wake()
+    }
 
-    fun poll() {
+    /** Poziomy korektora w decybelach, po jednym na każdy z [tones]. */
+    var gains by mutableStateOf(flat); private set
+    var tuned by mutableStateOf(false); private set
+    fun tune(value:Boolean) { tuned=value; shape(); save() }
+    /** [keep] zapisuje wybór. Przy przeciąganiu suwaka wystarczy raz, na końcu. */
+    fun tune(value:List<Float>,keep:Boolean=true) { gains=value.map { it.coerceIn(-ToneRange,ToneRange) }; tuned=true; shape(); if(keep) save() }
+    private fun shape() { audio.equalize(if(tuned) gains else emptyList()); blend() }
+    /** Zapas na podbite tony, żeby dźwięk nie trzeszczał. */
+    private val spare get()=if(!tuned || !audio.tunable) 1f else 10f.pow(-gains.max().coerceAtLeast(0f)/20)
+
+    private var sent=1f
+    private var sentFilm=1f
+    /** Podaje głośność odtwarzaczom. Telewizor ma własną głośność, której ściszanie ani korektor nie ruszają. */
+    private fun blend() {
+        val soft=volume*hush
+        if(soft!=sentFilm) { sentFilm=soft; audio.tube?.volume(soft) }
+        if(audio.outputs?.let { !it.system && it.active.isNotEmpty() }==true) { sent=-1f; return }
+        val level=soft*spare
+        if(level!=sent) { sent=level; audio.volume(level) }
+    }
+
+    init { restore(); if(tuned) shape() }
+
+    fun poll() { look(); doze() }
+    private fun look() {
         val film=tube
         if(film!=null) {
             film.poll()
@@ -180,6 +267,7 @@ class Player(val audio:Audio,private val store:Store=NoStore,internal val now:()
         if(loaded && audio.ended) finished()
     }
     private fun finished() {
+        if(sleepFor==0) { tired=true; return }
         when {
             loop==Loop.One && fits(index) -> begin(index)
             after(index+1)!=null -> begin(after(index+1)!!)
@@ -210,7 +298,7 @@ class Player(val audio:Audio,private val store:Store=NoStore,internal val now:()
         video=film!=null && audio.tube!=null
         val address=if(video) null else streamUrl(song.url,jamendo)
         blocked=address==null && !video
-        if(video) { audio.tube?.start(film!!); audio.tube?.volume(volume) }
+        if(video) { audio.tube?.start(film!!); audio.tube?.volume(volume*hush) }
         audio.describe(song)
         if(address!=null) audio.start(address) else audio.stop()
         recent=(listOf(song.url)+recent).distinct().take(24)
@@ -240,7 +328,7 @@ class Player(val audio:Audio,private val store:Store=NoStore,internal val now:()
         if(time>3 || index==0) { if(loaded) seek(0.0) else begin(index) } else (index-1 downTo 0).firstOrNull(::fits)?.let(::begin)
     }
     fun seek(seconds:Double) { if(loaded && !guided("seek",value=seconds)) { time=seconds; tube?.seek(seconds) ?: audio.seek(seconds) } }
-    fun gain(level:Float) { volume=level; audio.volume(level); audio.tube?.volume(level) }
+    fun gain(level:Float) { volume=level; blend(); if(sent<0) audio.volume(level) }
 
     fun shuffle(random:Random=Random) {
         val song=current ?: return
@@ -269,10 +357,24 @@ class Player(val audio:Audio,private val store:Store=NoStore,internal val now:()
         if(at<index) index--
     }
 
-    fun add(tracks:List<Track>) { songs=(songs+tracks).distinctBy { it.url }; save() }
+    fun add(tracks:List<Track>) { tracks.forEach(::reclaim); songs=(songs+tracks).distinctBy { it.url }; save() }
+    /** Ten sam plik pod nowym adresem przejmuje serce, playlisty i tekst starego wpisu. */
+    private fun reclaim(song:Track) {
+        if(song.url in lost) { lost=lost-song.url; return }
+        if(lost.isEmpty() || sourceOf(song.url)!=null) return
+        val old=songs.firstOrNull { it.url in lost && it.name.equals(song.name,true) && it.artist.equals(song.artist,true) } ?: return
+        fun move(url:String)=if(url==old.url) song.url else url
+        fun swap(list:List<Track>)=list.map { if(it.url==old.url) song else it }
+        lost=lost-old.url
+        songs=swap(songs); queue=swap(queue); ordered=swap(ordered)
+        likes=likes.map(::move).toSet(); recent=recent.map(::move).distinct()
+        lyrics=lyrics.mapKeys { move(it.key) }
+        playlists=playlists.map { it.copy(urls=it.urls.map(::move).distinct()) }
+    }
     fun remove(song:Track) {
         songs=songs.filter { it.url!=song.url }
         likes=likes-song.url
+        lost=lost-song.url
         recent=recent-song.url
         lyrics=lyrics-song.url
         playlists=playlists.map { it.copy(urls=it.urls-song.url) }
@@ -307,6 +409,15 @@ class Player(val audio:Audio,private val store:Store=NoStore,internal val now:()
         playlists=playlists+Playlist(title,emptyList(),"set:${playlists.size%PresetCount}"); save()
         return true
     }
+    /** Zakłada playlistę z gotowej listy i oddaje jej nazwę. Zajęta nazwa dostaje numer. */
+    internal fun collect(name:String,tracks:List<Track>):String {
+        val base=name.trim().take(80).ifEmpty { t("Nowa playlista") }
+        val title=generateSequence(1) { it+1 }.map { if(it==1) base else "$base $it" }.first { free -> playlists.none { it.name==free } }
+        songs=(songs+tracks).distinctBy { it.url }
+        guests=guests.filter { !owns(it) }
+        playlists=playlists+Playlist(title,tracks.map { it.url }.distinct(),"set:${playlists.size%PresetCount}"); save()
+        return title
+    }
     fun delete(list:String) { dress(list,""); playlists=playlists.filter { it.name!=list }; save() }
     fun dress(list:String,cover:String) {
         val old=playlists.firstOrNull { it.name==list }?.cover ?: return
@@ -323,7 +434,8 @@ class Player(val audio:Audio,private val store:Store=NoStore,internal val now:()
         return urls.mapNotNull(byUrl::get)
     }
 
-    private fun save() = store.write(buildJsonObject {
+    private fun save()=store.write(data().toString())
+    private fun data(extra:JsonObjectBuilder.()->Unit={})=buildJsonObject {
         fun rows(name:String,list:List<Track>)=putJsonArray(name) { list.forEach { s -> addJsonArray { listOf(s.url,s.name,s.artist,s.album,s.art,s.link,s.tags).forEach { add(it) } } } }
         rows("songs",songs)
         rows("guests",guests)
@@ -338,31 +450,53 @@ class Player(val audio:Audio,private val store:Store=NoStore,internal val now:()
         put("nick",nick)
         put("flowing",flowing)
         put("taste",taste.save())
-    }.toString())
+        put("fading",fading)
+        put("finishing",finishing)
+        put("tuned",tuned)
+        putJsonArray("gains") { gains.forEach { add(it) } }
+        putJsonArray("lost") { lost.forEach { add(it) } }
+        extra()
+    }
+
+    /** Kopia zapasowa: cała biblioteka i wgrane okładki w jednym pliku. */
+    fun backup():String=data {
+        put("backup",1)
+        putJsonObject("pictures") {
+            for(name in playlists.mapNotNull(::ownCover)) audio.imageFile(name)?.let { put(name,Base64.encode(it)) }
+        }
+    }.toString()
+    /** Dokłada kopię do tego, co już jest. Niczego nie usuwa, a obecne ustawienia mają pierwszeństwo. */
+    internal fun adopt(copy:Saved) {
+        val before=songs.map { it.url }.toSet()
+        val fresh=copy.playlists.filter { list -> playlists.none { it.name==list.name } }
+        for(name in fresh.mapNotNull(::ownCover)) copy.pictures[name]?.let { audio.putImage(name,it) }
+        lost=lost+copy.songs.filter { sourceOf(it.url)==null && it.url !in before }.map { it.url }
+        songs=(copy.songs+songs).distinctBy { it.url }
+        likes=copy.likes+likes
+        recent=(recent+copy.recent).distinct().take(24)
+        guests=(guests+copy.guests).distinctBy { it.url }.filter { it.url in recent && !owns(it) }
+        playlists=playlists.map { own -> own.copy(urls=(own.urls+copy.playlists.firstOrNull { it.name==own.name }?.urls.orEmpty()).distinct()) }+
+            fresh.map { list -> if(ownCover(list)?.let { it !in copy.pictures && audio.imageFile(it)==null }==true) list.copy(cover="") else list }
+        lyrics=copy.lyrics+lyrics
+        if(host.isEmpty()) host=copy.host
+        if(jamendo.isEmpty()) jamendo=copy.jamendo
+        if(nick.isEmpty()) nick=copy.nick
+        if(taste.events==0) taste=copy.taste
+        if(gains==flat && copy.gains!=flat) { gains=copy.gains; tuned=copy.tuned; shape() }
+        save()
+        if(current==null) recall()
+    }
 
     private fun restore() {
-        val root=runCatching { store.read()?.let { Json.parseToJsonElement(it).jsonObject } }.getOrNull() ?: return
-        fun strings(value:JsonElement?)=(value as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
-        // Starsze zapisy mają cztery pola, bo nie znały utworów z sieci.
-        fun rows(name:String)=(root[name] as? JsonArray).orEmpty().mapNotNull { row ->
-            strings(row).takeIf { it.size>=4 }?.let { Track(it[1],it[0],it[2],it[3],it.getOrElse(4) { "" },it.getOrElse(5) { "" },it.getOrElse(6) { "" }) }
-        }
-        songs=rows("songs")
-        guests=rows("guests")
-        likes=strings(root["likes"]).toSet()
-        recent=strings(root["recent"])
-        playlists=(root["playlists"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }.mapNotNull { p ->
-            (p["name"] as? JsonPrimitive)?.contentOrNull?.let { Playlist(it,strings(p["urls"]),(p["cover"] as? JsonPrimitive)?.contentOrNull.orEmpty()) }
-        }
-        lyrics=(root["lyrics"] as? JsonObject).orEmpty().mapNotNull { (url,text) -> (text as? JsonPrimitive)?.contentOrNull?.let { url to it } }.toMap()
-        host=(root["host"] as? JsonPrimitive)?.contentOrNull.orEmpty()
-        jamendo=(root["jamendo"] as? JsonPrimitive)?.contentOrNull.orEmpty()
-        nick=(root["nick"] as? JsonPrimitive)?.contentOrNull.orEmpty()
-        flowing=(root["flowing"] as? JsonPrimitive)?.contentOrNull!="false"
-        taste=Taste.load(root["taste"])
-        sharing=(root["sharing"] as? JsonPrimitive)?.contentOrNull!="false"
-        language=(root["language"] as? JsonPrimitive)?.contentOrNull.orEmpty()
-        // Ostatni utwór wraca do miniodtwarzacza, ale nie gra bez kliknięcia.
+        val old=Saved.read(store.read() ?: return) ?: return
+        songs=old.songs; guests=old.guests; likes=old.likes; recent=old.recent; playlists=old.playlists; lyrics=old.lyrics; lost=old.lost
+        host=old.host; jamendo=old.jamendo; nick=old.nick; language=old.language
+        flowing=old.flowing; sharing=old.sharing; taste=old.taste
+        fading=old.fading; finishing=old.finishing; gains=old.gains; tuned=old.tuned
+        recall()
+    }
+    /** Ostatni utwór wraca do miniodtwarzacza, ale nie gra bez kliknięcia. */
+    private fun recall() {
         resolve(recent.take(1)).firstOrNull()?.let { last ->
             queue=if(owns(last)) newest else listOf(last); ordered=queue; index=queue.indexOf(last)
         }

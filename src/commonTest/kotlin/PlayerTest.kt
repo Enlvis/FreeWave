@@ -12,7 +12,14 @@ internal class FakeAudio:Audio {
     override var failed=false
     override var time=0.0
     override var duration=0.0
-    override fun volume(level:Float) {}
+    var level=1f
+    override fun volume(level:Float) { this.level=level }
+    override val tunable=true
+    var shaped=emptyList<Float>()
+    override fun equalize(gains:List<Float>) { shaped=gains }
+    val images=mutableMapOf<String,ByteArray>()
+    override fun imageFile(name:String)=images[name]
+    override fun putImage(name:String,data:ByteArray) { images[name]=data }
     override fun pick(add:(List<Track>)->Unit) {}
     val dropped=mutableListOf<String>()
     override fun pickImage(done:(String)->Unit)=done("moja.jpg")

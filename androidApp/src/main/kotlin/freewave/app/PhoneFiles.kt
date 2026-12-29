@@ -36,6 +36,8 @@ class PhoneFiles(private val context:Context,private val request:(String,(Boolea
     private fun inside(path:String)=if(path==all) songs else songs.filter { it.folder==path }
     override suspend fun read(paths:List<String>)=paths.flatMap { path -> songs.filter { it.track.url==path }.ifEmpty { inside(path) } }.map { it.track }.distinctBy { it.url }
 
+    override suspend fun all()=withContext(Dispatchers.IO) { if(allowed) scan().map { it.track } else emptyList() }
+
     @Suppress("DEPRECATION")
     private fun scan():List<Song> {
         val audio=MediaStore.Audio.Media.EXTERNAL_CONTENT_URI

@@ -94,7 +94,7 @@ private fun Wide(player:Player,nav:Nav,song:Track,width:Dp,height:Dp) {
                     when(view) {
                         View.Cover -> Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.Center) {
                             Title(player,nav,song)
-                            if(nav.room!=null) RoomChip(nav)
+                            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) { RoomChip(nav); SleepChip(player,nav) }
                             if(tall) Teaser(player,song,Modifier.padding(top=22.dp)) { nav.view=View.Lyrics }
                             Progress(player,Modifier.padding(top=if(tall) 14.dp else 4.dp))
                             Buttons(player,if(tall) 84.dp else 68.dp,if(tall) 18.dp else 0.dp)
@@ -156,7 +156,7 @@ private fun Stacked(player:Player,nav:Nav,song:Track,width:Dp) {
             Column(Modifier.fillMaxWidth().press(label=t("Zamknij odtwarzacz")) { nav.player=false }.semantics { contentDescription=t("Zamknij odtwarzacz") }.heightIn(min=44.dp).padding(top=12.dp),horizontalAlignment=Alignment.CenterHorizontally) {
                 Box(Modifier.size(40.dp,5.dp).clip(CircleShape).background(Color.White.copy(.75f)))
                 val from=if(player.output.isNotEmpty()) t("Gra na:")+" ${player.output}" else player.source.ifEmpty { song.album }.let { if(it.isEmpty()) "" else t("Gra z:")+" $it" }
-                if(nav.room!=null && nav.view==View.Cover) RoomChip(nav)
+                if((nav.room!=null || player.sleepFor!=null) && nav.view==View.Cover) Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) { RoomChip(nav); SleepChip(player,nav) }
                 else if(from.isNotEmpty() && nav.view==View.Cover) Text(from,Modifier.padding(top=8.dp,start=40.dp,end=40.dp),fontSize=13.sp,lineHeight=17.sp,fontWeight=FontWeight.SemiBold,color=Color.White,maxLines=1,overflow=TextOverflow.Ellipsis)
             }
             AnimatedContent(nav.view,Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.BottomCenter,transitionSpec={ fadeIn(tween(260)) togetherWith fadeOut(tween(160)) }) { view ->

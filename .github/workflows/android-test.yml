@@ -6,6 +6,11 @@ on:
       run:
         description: Numer przebiegu Build
         required: true
+      test:
+        description: Granie w tle i YouTube albo korektor, wyłącznik, kopia i import
+        type: choice
+        options: [android.py, extras.py]
+        default: android.py
 permissions:
   contents: read
   actions: read
@@ -35,7 +40,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: python3 .github/tests/android.py app.apk
+          script: python3 .github/tests/${{ inputs.test }} app.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: ekrany, path: shots, retention-days: 3 }

@@ -211,7 +211,7 @@ internal fun LibraryPage(player:Player,nav:Nav,page:Page) {
         Kind.Album -> Collection(player,nav,page.key,player.songs.filter { it.album==page.key },null)
         Kind.List -> Collection(player,nav,page.key,player.resolve(player.playlists.firstOrNull { it.name==page.key }?.urls.orEmpty()),page.key)
         Kind.Playlists -> Playlists(player,nav)
-        Kind.Settings -> Screen(t("Ustawienia"),nav::back) { item { Settings(player,{ nav.popup=it },{ nav.asking=true }) { nav.open(it) } } }
+        Kind.Settings -> Screen(t("Ustawienia"),nav::back) { item { Settings(player,nav) } }
         Kind.Genre -> GenrePage(player,nav,page.key)
         Kind.Online -> OnlinePage(player,nav,page.key)
         Kind.Privacy -> Reading(t("Polityka prywatności"),PrivacyText,nav::back)
@@ -246,7 +246,7 @@ internal fun GroupRow(cover:@Composable (Modifier)->Unit,name:String,info:String
 @Composable
 private fun Playlists(player:Player,nav:Nav) {
     var naming by remember { mutableStateOf(false) }
-    Screen(t("Playlisty"),nav::back,actions={ GlassTap(if(naming) Glyph.close else Glyph.plus,if(naming) t("Anuluj") else t("Nowa playlista")) { naming=!naming } }) {
+    Screen(t("Playlisty"),nav::back,actions={ GlassTap(Glyph.bring,t("Import playlisty")) { nav.popup="import" }; GlassTap(if(naming) Glyph.close else Glyph.plus,if(naming) t("Anuluj") else t("Nowa playlista")) { naming=!naming } }) {
         if(naming) item { NameField(t("Nazwa playlisty")) { if(player.create(it)) naming=false } }
         if(player.playlists.isEmpty() && !naming) item { Empty(t("Brak playlist"),t("Utwórz pierwszą przyciskiem plus u góry.")) }
         items(player.playlists,key={it.name}) { list ->

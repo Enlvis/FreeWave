@@ -44,12 +44,12 @@ internal data class Person(val id:String,val name:String,val since:Long,val seen
 internal class Spark(val key:Long,val kind:Int,val name:String)
 
 private val addresses=mapOf(Source.Audius to Regex("[a-zA-Z0-9]{1,20}"),Source.Jamendo to Regex("[0-9]{1,12}"),Source.YouTube to Regex("[a-zA-Z0-9_-]{11}"),Source.Archive to Regex("[a-zA-Z0-9._-]{1,120}/[^\\\\?#<>\"]{1,300}"))
+/** Czy adres ma postać, jaką nadaje mu serwis. */
+internal fun knownAddress(url:String)=sourceOf(url)?.let { addresses.getValue(it).matches(url.removePrefix(it.prefix)) }==true
 /** Utwór od innej osoby. Adres trafia do odtwarzacza, więc przechodzi tylko w znanej postaci. */
 internal fun safeTrack(row:JsonElement):Track? {
     val s=(row as? JsonArray)?.map { (it as? JsonPrimitive)?.contentOrNull.orEmpty().take(500) }?.takeIf { it.size>=7 } ?: return null
-    val source=sourceOf(s[0]) ?: return null
-    val id=s[0].removePrefix(source.prefix)
-    if(!addresses.getValue(source).matches(id) || ".." in id) return null
+    if(!knownAddress(s[0]) || ".." in s[0]) return null
     fun link(at:Int)=s[at].takeIf { it.startsWith("https://") }.orEmpty()
     return Track(s[1].ifBlank { "?" },s[0],s[2],s[3],link(4),link(5),s[6])
 }
@@ -87,12 +87,13 @@ internal class Room(private val player:Player,val code:String,founder:Boolean,pr
     private fun tell(text:String) { note=text; noteAt=now }
 
     suspend fun live() = coroutineScope {
-        launch { wire.listen(keys.tag,::hear) }
+        val ear=launch { wire.listen(keys.tag,::hear) }
         player.guide=::guide
-        try { while(true) { tick(); player.leads=leading || !found; delay(200) } } finally { player.guide=null; player.leads=true }
+        try { while(!gone) { tick(); player.leads=leading || !found; delay(200) } } finally { player.guide=null; player.leads=true; ear.cancel() }
     }
+    private var gone=false
     /** Żegna się, zanim połączenie zniknie, żeby inni nie czekali. */
-    suspend fun leave() { player.guide=null; say("bye"); delay(500) }
+    suspend fun leave() { player.guide=null; say("bye"); delay(500); gone=true }
     fun share(value:Boolean) { if(leading) { shared=value; sentAt=0 } }
     fun react(kind:Int) { say("wow") { put("w",kind) }; spark(kind,player.nick) }
     private fun spark(kind:Int,name:String) { if(kind in 0..4) sparks=(sparks+Spark(chance(8).fold(0L) { a,b -> a*256+(b.toInt() and 255) },kind,name)).takeLast(14) }

@@ -3,15 +3,20 @@ package freewave.app
 import t
 import App
 import Audio
+import FileLimit
+import Picked
 import Store
 import Track
 import Tube
+import gainAt
 import trackOf
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
+import android.media.AudioManager
 import android.media.MediaPlayer
+import android.media.audiofx.Equalizer
 import android.net.Uri
 import android.os.Build
 import android.content.pm.PackageManager
@@ -33,6 +38,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.UUID
 import kotlin.concurrent.thread
@@ -50,9 +56,7 @@ class MainActivity : ComponentActivity(), Audio {
     private fun describe(uri:Uri):Track {
         // Bez trwałej zgody plik przestałby się otwierać po ponownym uruchomieniu aplikacji.
         runCatching { contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-        val file=runCatching {
-            contentResolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use { if(it.moveToFirst()) it.getString(0) else null }
-        }.getOrNull()
+        val file=nameOf(uri)
         return tags(uri) {
             trackOf(file ?: "Audio",uri.toString(),
                 it.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE),
@@ -60,6 +64,38 @@ class MainActivity : ComponentActivity(), Audio {
                 it.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM))
         } ?: trackOf(file ?: "Audio",uri.toString())
     }
+    private fun nameOf(uri:Uri):String?=runCatching {
+        contentResolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use { if(it.moveToFirst()) it.getString(0) else null }
+    }.getOrNull()
+
+    private var saving:Pair<String,(Boolean)->Unit>?=null
+    private val saver=registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        val (text,done)=saving ?: return@registerForActivityResult
+        saving=null
+        if(uri!=null) thread {
+            val ok=runCatching { contentResolver.openOutputStream(uri,"wt")!!.use { it.write(text.encodeToByteArray()) } }.isSuccess
+            runOnUiThread { done(ok) }
+        }
+    }
+    override fun saveFile(name:String,text:String,done:(Boolean)->Unit) { saving=text to done; runCatching { saver.launch(name) }.onFailure { saving=null; done(false) } }
+    private var opening:((Picked)->Unit)?=null
+    private val opener=registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val done=opening
+        opening=null
+        if(done!=null && uri!=null) thread {
+            val data=runCatching { contentResolver.openInputStream(uri)!!.use { input ->
+                val all=ByteArrayOutputStream()
+                val part=ByteArray(65536)
+                while(true) { val n=input.read(part); if(n<0) break; all.write(part,0,n); check(all.size()<=FileLimit) }
+                all.toByteArray()
+            } }.getOrNull()
+            val file=Picked(nameOf(uri).orEmpty(),data)
+            runOnUiThread { done(file) }
+        }
+    }
+    // Android różnie nazywa typy CSV i M3U, więc okno pokazuje wszystkie pliki.
+    override fun openFile(done:(Picked)->Unit) { opening=done; runCatching { opener.launch(arrayOf("*/*")) }.onFailure { opening=null; Toast.makeText(this,t("To urządzenie nie ma wyboru plików"),Toast.LENGTH_LONG).show() } }
+
     private fun <T> tags(uri:Uri,read:(MediaMetadataRetriever)->T):T? {
         val source=MediaMetadataRetriever()
         return try { source.setDataSource(this,uri); read(source) } catch(_:Exception) { null } finally { runCatching { source.release() } }
@@ -93,6 +129,8 @@ class MainActivity : ComponentActivity(), Audio {
     override fun image(name:String):ImageBitmap?=BitmapFactory.decodeFile(File(pictures,name).path)?.asImageBitmap()
     override fun decode(data:ByteArray):ImageBitmap?=shrink(data)?.asImageBitmap()
     override fun dropImage(name:String) { File(pictures,name).delete() }
+    override fun imageFile(name:String):ByteArray?=runCatching { File(pictures,name).readBytes() }.getOrNull()
+    override fun putImage(name:String,data:ByteArray) { runCatching { File(pictures,name).writeBytes(data) } }
     override fun onCreate(state:Bundle?) {
         val bars=SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(bars,bars)
@@ -125,6 +163,22 @@ class MainActivity : ComponentActivity(), Audio {
     override fun onNewIntent(intent:Intent) { super.onNewIntent(intent); updater.answer(intent) }
     private var player:MediaPlayer?=null
     private var gain=1f
+    /** Wszystkie utwory grają w jednej sesji, dzięki czemu wystarcza jeden korektor. */
+    private val sound by lazy { getSystemService(AudioManager::class.java).generateAudioSessionId() }
+    private var equalizer:Equalizer?=null
+    override val tunable=true
+    override fun equalize(gains:List<Float>) {
+        runCatching {
+            if(gains.isEmpty()) { equalizer?.enabled=false; return }
+            val tool=equalizer ?: Equalizer(0,sound).also { equalizer=it }
+            val (low,high)=tool.bandLevelRange
+            for(band in 0 until tool.numberOfBands) {
+                val level=(gainAt(gains,tool.getCenterFreq(band.toShort())/1000.0)*100).toInt().coerceIn(low.toInt(),high.toInt())
+                tool.setBandLevel(band.toShort(),level.toShort())
+            }
+            tool.enabled=true
+        }
+    }
     private var ready=false
     private var broken=false
     private var over=false
@@ -156,6 +210,7 @@ class MainActivity : ComponentActivity(), Audio {
         val p=MediaPlayer()
         player=p
         try {
+            if(sound>0) p.audioSessionId=sound
             p.setDataSource(this,Uri.parse(url))
             p.setOnErrorListener { _,_,_ -> if(player===p) { broken=true; ready=false }; true }
             p.setOnPreparedListener { ready=true; it.setVolume(gain,gain); if(at>0) it.seekTo((at*1000).toInt()); if(play) it.start() }
@@ -208,5 +263,5 @@ class MainActivity : ComponentActivity(), Audio {
         cast?.load(url,song,at,play)
     }
     private fun moveToPhone(at:Double) { address?.let { begin(it,at,false) } }
-    override fun onDestroy() { screen?.close(); cast?.release(); release(); film?.destroy(); film=null; super.onDestroy() }
+    override fun onDestroy() { screen?.close(); cast?.release(); release(); runCatching { equalizer?.release() }; film?.destroy(); film=null; super.onDestroy() }
 }

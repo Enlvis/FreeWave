@@ -101,6 +101,28 @@ class DesktopAudio : Audio {
     override fun decode(data:ByteArray):ImageBitmap?=skiaImage(data)
     override val loading get()=(finding || player?.status==MediaPlayer.Status.UNKNOWN) && !failed
     override fun dropImage(name:String) { File(pictures,name).delete() }
+    override fun imageFile(name:String):ByteArray?=runCatching { File(pictures,name).readBytes() }.getOrNull()
+    override fun putImage(name:String,data:ByteArray) { runCatching { pictures.mkdirs(); File(pictures,name).writeBytes(data) } }
+    override fun saveFile(name:String,text:String,done:(Boolean)->Unit) {
+        val dialog=FileDialog(null as Frame?,t("Zapisz kopię"),FileDialog.SAVE)
+        dialog.file=name
+        dialog.isVisible=true
+        val folder=dialog.directory ?: return
+        val file=dialog.file ?: return
+        done(runCatching { File(folder,file).writeText(text) }.isSuccess)
+    }
+    override fun openFile(done:(Picked)->Unit) {
+        val file=choose(t("Wybierz plik"),listOf("json","csv","m3u","m3u8","txt"),false).firstOrNull() ?: return
+        done(Picked(file.name,runCatching { check(file.length()<=FileLimit); file.readBytes() }.getOrNull(),file.parent.orEmpty()))
+    }
+    override val tunable=true
+    @Volatile private var levels=emptyList<Float>()
+    override fun equalize(gains:List<Float>) { levels=gains; Platform.runLater { player?.let(::shape) } }
+    /** JavaFX ma od razu dziesięć pasm z tymi samymi środkami co [tones]. */
+    private fun shape(p:MediaPlayer) {
+        p.audioEqualizer.bands.forEachIndexed { i,band -> band.gain=(levels.getOrNull(i) ?: 0f).toDouble().coerceIn(EqualizerBand.MIN_GAIN,EqualizerBand.MAX_GAIN) }
+        p.audioEqualizer.isEnabled=levels.isNotEmpty()
+    }
     /** Numer ostatniego polecenia. Spóźniona odpowiedź sieci na starsze niczego już nie włączy. */
     private val turn=AtomicInteger()
     @Volatile private var finding=false
@@ -121,7 +143,7 @@ class DesktopAudio : Audio {
                     player=p
                     p.setOnEndOfMedia { if(player===p) ended=true }
                     p.setOnError { if(player===p) { problem="${p.error}"; failed=true } }
-                    p.volume=gain.toDouble(); p.play()
+                    p.volume=gain.toDouble(); shape(p); p.play()
                 } catch(e:Exception) { problem="$e"; failed=true }
             }
         }.apply { isDaemon=true }.start()
@@ -279,6 +301,8 @@ private fun check(audio:DesktopAudio,report:File) {
         val bar=tryBar()
         val songs=runCatching { runBlocking { Catalog(Internet).trending() } }
         val song=songs.getOrNull()?.firstOrNull()
+        // Z włączonym korektorem, bo ma nie przeszkadzać w graniu.
+        audio.equalize(presets.last().gains)
         if(song!=null) {
             audio.start(streamUrl(song.url,"")!!)
             for(i in 1..60) if(audio.time<.5 && !audio.failed) Thread.sleep(500)

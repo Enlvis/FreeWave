@@ -35,6 +35,10 @@ Regulamin w aplikacji jest zaktualizowany. Wersja 0.2 beta zostaje na MIT.
 - Albumy z Audius i Jamendo w wyszukiwarce
 - Pytanie o ulubione gatunki przy pierwszym uruchomieniu
 - Polecane dla Ciebie: aplikacja uczy się na urządzeniu, co lubisz, i gra dalej podobne utwory
+- Wyłącznik czasowy z powolnym ściszaniem i opcją dokończenia utworu
+- Korektor z dziesięcioma pasmami i gotowymi ustawieniami
+- Kopia zapasowa biblioteki w jednym pliku i przywracanie jej po reinstalacji
+- Import playlist z plików CSV i M3U
 - Status w Discordzie na komputerze: tytuł, artysta, okładka i czas utworu
 - Automatyczne aktualizacje: Windows pobiera nową wersję w tle, a inne systemy pokazują powiadomienie
 - Wersja na Windows, macOS i Linuksa ze skrótami klawiszowymi i upuszczaniem plików na okno
@@ -47,7 +51,7 @@ Regulamin w aplikacji jest zaktualizowany. Wersja 0.2 beta zostaje na MIT.
 
 ## Instalacja
 
-- **Android 8.0 lub nowszy:** otwórz plik `.apk` i zezwól na instalację z tego źródła. Beta jest podpisana kluczem testowym, więc przed następną wersją może być trzeba ją odinstalować, a to usuwa bibliotekę.
+- **Android 8.0 lub nowszy:** otwórz plik `.apk` i zezwól na instalację z tego źródła. Beta jest podpisana kluczem testowym, więc przed następną wersją może być trzeba ją odinstalować, a to usuwa bibliotekę. Zapisz wcześniej kopię w Ustawieniach.
 - **Telewizor:** wgraj APK z pendrive albo przez aplikację typu Send files to TV.
 - **Windows:** instalator nie ma płatnego podpisu, więc Windows może pokazać niebieskie okno SmartScreen. Kliknij „Więcej informacji”, a potem „Uruchom mimo to”.
 - **Mac:** przeciągnij FreeWave do folderu Programy. Aplikacja nie jest zatwierdzona przez Apple, więc po pierwszej próbie otwarcia zezwól na nią w Ustawieniach, w sekcji Prywatność i ochrona.
