@@ -26,7 +26,7 @@ private val PrivacyPolish=listOf(
     "Uprawnienia" to "Aplikacja korzysta z internetu. Na Androidzie prosi o dostęp do muzyki, gdy otwierasz okno dodawania, i trzyma usługę odtwarzania, żeby grać w tle. Zdjęcia otwiera tylko te, które sam wybierzesz.",
     "Kontakt" to "Pytania i zgłoszenia: github.com/Enlvis/FreeWave/issues. Nie wklejaj tam tokenów. Stan na 29 grudnia 2026.")
 private val TermsPolish=listOf(
-    "Czym jest FreeWave" to "To darmowy odtwarzacz muzyki o otwartym kodzie na licencji MIT. Wersja beta może zawierać błędy.",
+    "Czym jest FreeWave" to "To darmowy odtwarzacz muzyki o otwartym kodzie na licencji GNU GPL 3.0 z wyjątkiem dla Google Cast. Pełny tekst jest na github.com/Enlvis/FreeWave. Wersja beta może zawierać błędy.",
     "Twoja muzyka" to "Dodawaj tylko pliki i okładki, z których możesz legalnie korzystać. Utwory z Audius, Internet Archive i Jamendo należą do ich twórców i mają własne licencje. FreeWave ich nie przechowuje i nie daje do nich praw.",
     "Inne serwisy" to "Audius, Internet Archive, Jamendo, YouTube, Spotify, SoundCloud, LRCLIB i Invidious to niezależne usługi z własnymi regulaminami. FreeWave nie jest z nimi powiązany.",
     "Token SoundCloud" to "Używaj wyłącznie tokena ze swojego konta i nikomu go nie przekazuj.",
@@ -48,7 +48,7 @@ private val PrivacyEnglish=listOf(
     "Permissions" to "The app uses the internet. On Android it asks for access to your music when you open the add music window, and keeps a playback service so it can play in the background. It opens only the pictures you choose.",
     "Contact" to "Questions and reports: github.com/Enlvis/FreeWave/issues. Don't paste tokens there. As of December 29, 2026.")
 private val TermsEnglish=listOf(
-    "What FreeWave is" to "It's a free, open-source music player under the MIT license. The beta may have bugs.",
+    "What FreeWave is" to "It's a free, open-source music player under the GNU GPL 3.0 with an exception for Google Cast. The full text is at github.com/Enlvis/FreeWave. The beta may have bugs.",
     "Your music" to "Add only files and covers you may legally use. Songs from Audius, Internet Archive and Jamendo belong to their creators and have their own licenses. FreeWave doesn't store them or give you rights to them.",
     "Other services" to "Audius, Internet Archive, Jamendo, YouTube, Spotify, SoundCloud, LRCLIB and Invidious are independent services with their own terms. FreeWave isn't affiliated with them.",
     "SoundCloud token" to "Use only the token from your own account and never share it.",

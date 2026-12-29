@@ -2,7 +2,7 @@
 
 ## Czym jest FreeWave
 
-To darmowy odtwarzacz muzyki o otwartym kodzie na licencji MIT. Wersja beta może zawierać błędy.
+To darmowy odtwarzacz muzyki o otwartym kodzie na licencji GNU GPL 3.0 z wyjątkiem dla Google Cast. Pełny tekst jest na github.com/Enlvis/FreeWave. Wersja beta może zawierać błędy.
 
 ## Twoja muzyka
 
@@ -22,4 +22,4 @@ Aplikacja jest udostępniana bez gwarancji, w zakresie dozwolonym przez prawo. N
 
 ## Kontakt
 
-github.com/Enlvis/FreeWave/issues. Stan na 28 grudnia 2026.
+github.com/Enlvis/FreeWave/issues. Stan na 29 grudnia 2026.

@@ -3,7 +3,7 @@
 <h1 align="center">FreeWave</h1>
 
 Odtwarzacz na telefon, tablet, telewizor i komputer: Twoje pliki oraz muzyka z otwartych serwisów, bez reklam. Wspólny interfejs w Kotlinie
-i Compose Multiplatform jest w src/commonMain. Kod jest na licencji MIT.
+i Compose Multiplatform jest w src/commonMain. Kod jest na [licencji GNU GPL 3.0 z wyjątkiem dla Google Cast](#licencja).
 
 <p align="center"><img src="assets/screens/podglad.webp" width="100%" alt="Trzy ekrany FreeWave: Start z wybranymi miksami, odtwarzacz z okładką na całą szerokość i Biblioteka"></p>
 
@@ -144,3 +144,25 @@ ani strumieni Spotify. Zobacz [Spotify Developer Policy](https://developer.spoti
 
 Loga serwisów pochodzą z zestawu [Simple Icons](https://simpleicons.org) (CC0) i są znakami towarowymi swoich właścicieli.
 FreeWave nie jest z nimi powiązany.
+
+## Licencja
+
+Copyright (C) 2026 Enlvis_
+
+FreeWave jest na licencji [GNU GPL w wersji 3](LICENSE) (GPL-3.0-only) z dodatkowym zezwoleniem na Google Cast.
+Możesz używać kodu, zmieniać go i rozpowszechniać. Jeśli rozpowszechniasz zmienioną wersję, udostępnij jej kod na tej samej licencji.
+Program jest udostępniany bez żadnej gwarancji.
+
+Wyjątek pozwala rozpowszechniać FreeWave razem z zamkniętą biblioteką Google Cast, której używa wersja na telefony i tablety.
+Wiążąca jest wersja angielska:
+
+> Additional permission under GNU GPL version 3 section 7
+>
+> If you modify this Program, or any covered work, by linking or combining it with the Google Cast SDK
+> (com.google.android.gms:play-services-cast-framework) and the Google Play services libraries it depends on,
+> or a modified version of those libraries, containing parts covered by the terms of the Android Software
+> Development Kit License Agreement or the Google APIs Terms of Service, the licensors of this Program grant
+> you additional permission to convey the resulting work. Corresponding Source for a non-source form of such
+> a combination need not include the source code for those libraries.
+
+Kod opublikowany wcześniej na licencji MIT pozostaje dostępny na jej warunkach.
