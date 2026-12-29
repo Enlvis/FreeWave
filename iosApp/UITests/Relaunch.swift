@@ -65,6 +65,11 @@ final class Relaunch: XCTestCase {
         if !ok { print(app.debugDescription.prefix(6000)) }
         XCTAssertTrue(ok, name)
     }
+    func drag(_ from: Double, _ to: Double) {
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from))
+        start.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: to)))
+        Thread.sleep(forTimeInterval: 2)
+    }
     /// Korektor, wyłącznik czasowy i kopia zapasowa. Aplikacja ma już dane z poprzedniego testu albo zaczyna od nowa.
     func testExtras() {
         continueAfterFailure = true
@@ -75,12 +80,16 @@ final class Relaunch: XCTestCase {
         // Powiadomienie o nowej wersji zasłania przyciski u góry.
         tap(["Zamknij"], 12)
         tap(["Biblioteka"]); tap(["Ustawienia"])
-        tap(["Korektor"]); tap(["Więcej basu"]); Thread.sleep(forTimeInterval: 5)
+        tap(["Korektor"]); Thread.sleep(forTimeInterval: 3)
+        // Miniodtwarzacz zasłania gotowe ustawienia na małym ekranie. Ciągniemy za tytuł, żeby nie ruszyć suwaków.
+        drag(0.2, 0.01)
+        tap(["Więcej basu"]); Thread.sleep(forTimeInterval: 5)
         plays("granie z korektorem")
         tap(["Następny"]); Thread.sleep(forTimeInterval: 6)
         plays("następny z korektorem")
         tap(["Mniej basu"]); tap(["Płasko"]); Thread.sleep(forTimeInterval: 3)
         plays("zmiana ustawienia w trakcie")
+        drag(0.1, 0.6)
         tap(["Wróć"])
         tap(["Wyłącznik czasowy"]); tap(["15 min"])
         sees("14:", "wyłącznik odlicza")
