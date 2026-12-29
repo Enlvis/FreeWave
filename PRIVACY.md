@@ -16,10 +16,6 @@ Start pobiera listę popularnych utworów z Audius. Gdy szukasz, wpisana fraza t
 
 Aplikacja uczy się na urządzeniu, które gatunki i artystów lubisz. Nigdzie nie wysyła tej historii. Do Audius trafiają tylko pytania o popularne utwory z tych gatunków i o tych artystów. Naukę wyczyścisz w Ustawieniach.
 
-## SoundCloud
-
-Wklejony oauth_token trafia wyłącznie do SoundCloud, żeby sprawdzić konto. Aplikacja trzyma go w pamięci i zapomina po wylogowaniu lub zamknięciu.
-
 ## Pokoje
 
 Pokój łączy urządzenia przez publiczne przekaźniki Nostr, które nie należą do FreeWave. Imię, tytuły i polecenia są zaszyfrowane kodem pokoju, więc przekaźnik ich nie odczyta. Widzi Twój adres IP i to, że łączysz się z jakimś pokojem. Osoby z kodem widzą Twoje imię i to, co gra. Wiadomości nie są zapisywane.

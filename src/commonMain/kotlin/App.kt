@@ -123,7 +123,6 @@ fun App(audio:Audio,store:Store,embed:((String)->Unit)?=null,blur:Boolean=true,t
 
 @Composable
 internal fun Shell(player:Player,nav:Nav,embed:((String)->Unit)?=null) = FreeWaveTheme {
-    val session=remember { SoundCloudSession() }
     val web=LocalWeb.current
     val catalog=remember(web) { Catalog(web) }
     val scroll=remember {
@@ -155,7 +154,7 @@ internal fun Shell(player:Player,nav:Nav,embed:((String)->Unit)?=null) = FreeWav
                     if(page.kind==Kind.Root && tab==Tab.Home) HomeScreen(player,nav)
                     else Box(Modifier.fillMaxSize().padding(start=rail)) {
                         when {
-                            page.kind!=Kind.Root -> LibraryPage(player,nav,page,session)
+                            page.kind!=Kind.Root -> LibraryPage(player,nav,page)
                             tab==Tab.Library -> LibraryScreen(player,nav)
                             else -> SearchScreen(player,nav,embed)
                         }
@@ -182,7 +181,7 @@ internal fun Shell(player:Player,nav:Nav,embed:((String)->Unit)?=null) = FreeWav
                 val scope=rememberCoroutineScope()
                 UpdatePill(updates,Modifier.align(Alignment.TopCenter).padding(start=rail).windowInsetsPadding(safeArea).padding(horizontal=16.dp,vertical=10.dp)) { scope.launch { updates.go() } }
             }
-            SettingsPopup(player,session,nav,rail)
+            SettingsPopup(player,nav,rail)
             FilePicker(player,nav,rail)
             if(!nav.player) nav.room?.let { RoomSky(it,rail) }
         }

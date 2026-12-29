@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.*
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun Settings(player:Player,session:SoundCloudSession,popup:(String)->Unit,genres:()->Unit,open:(Kind)->Unit) {
+internal fun Settings(player:Player,popup:(String)->Unit,genres:()->Unit,open:(Kind)->Unit) {
     val links=LocalUriHandler.current
     Column(Modifier.widthIn(max=720.dp).fillMaxWidth().padding(horizontal=20.dp)) {
         Group(null) {
@@ -39,7 +39,7 @@ internal fun Settings(player:Player,session:SoundCloudSession,popup:(String)->Un
             Split()
             Line(Brand.youtube.icon,Brand.youtube.color,"YouTube",true,if(validHost(player.host)) t("Wyszukiwanie włączone") else t("Tylko linki"),{ popup("youtube") })
             Split()
-            Line(Brand.soundCloud.icon,Brand.soundCloud.color,"SoundCloud",true,session.name ?: t("Tylko linki"),{ popup("soundcloud") })
+            Line(Brand.soundCloud.icon,Brand.soundCloud.color,"SoundCloud",true,t("Tylko linki"),{ popup("soundcloud") })
         }
         Text(t("Audius i Internet Archive grają od razu, bez konta i klucza."),Modifier.padding(start=16.dp,top=9.dp,end=16.dp),color=Tone.muted,fontSize=13.sp,lineHeight=18.sp)
         Group(t("Polecane")) {
@@ -117,7 +117,7 @@ private val jamendoColor=Color(0xFFFF5A3C)
 
 /** Okna otwierane z wierszy Ustawień. */
 @Composable
-internal fun BoxScope.SettingsPopup(player:Player,session:SoundCloudSession,nav:Nav,rail:Dp) {
+internal fun BoxScope.SettingsPopup(player:Player,nav:Nav,rail:Dp) {
     // Zamykane okno do końca animacji pokazuje swoją treść.
     var last by remember { mutableStateOf("") }
     LaunchedEffect(nav.popup) { nav.popup?.let { last=it } }
@@ -141,7 +141,8 @@ internal fun BoxScope.SettingsPopup(player:Player,session:SoundCloudSession,nav:
             }
             "soundcloud" -> {
                 PopupTitle(Brand.soundCloud.icon,Brand.soundCloud.color,"SoundCloud",close)
-                Column(verticalArrangement=Arrangement.spacedBy(12.dp)) { SoundCloudLogin(session) }
+                Note(t("Wklej link do utworu lub playlisty w zakładce Przeglądaj. Zagra bez logowania, w oficjalnym odtwarzaczu SoundCloud."))
+                Spacer(Modifier.height(18.dp)); PopupButton(t("Gotowe"),true,Modifier.fillMaxWidth(),action=close)
             }
             "reset" -> {
                 PopupTitle(Glyph.trash,Color(0xFF5B6B8C),t("Zacząć od nowa?"),close)

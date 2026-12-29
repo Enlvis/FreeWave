@@ -12,10 +12,6 @@ Dodawaj tylko pliki i okładki, z których możesz legalnie korzystać. Utwory z
 
 Audius, Internet Archive, Jamendo, YouTube, Spotify, SoundCloud, LRCLIB i Invidious to niezależne usługi z własnymi regulaminami. FreeWave nie jest z nimi powiązany.
 
-## Token SoundCloud
-
-Używaj wyłącznie tokena ze swojego konta i nikomu go nie przekazuj.
-
 ## Odpowiedzialność
 
 Aplikacja jest udostępniana bez gwarancji, w zakresie dozwolonym przez prawo. Nie ogranicza to praw, które przysługują Ci jako konsumentowi.

@@ -57,4 +57,4 @@ Regulamin w aplikacji jest zaktualizowany. Wersja 0.2 beta zostaje na MIT.
 ## Ograniczenia
 
 - Przez Chromecast nie zagrają pliki z telefonu, tylko muzyka z sieci
-- SoundCloud gra tylko z linków, poza kolejką i playlistami. Logowanie do SoundCloud tylko sprawdza konto
+- SoundCloud gra tylko z linków, poza kolejką i playlistami.

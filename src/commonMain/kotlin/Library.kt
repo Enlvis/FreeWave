@@ -182,7 +182,7 @@ private fun Empty(title:String,text:String) {
 }
 
 @Composable
-internal fun LibraryPage(player:Player,nav:Nav,page:Page,session:SoundCloudSession) {
+internal fun LibraryPage(player:Player,nav:Nav,page:Page) {
     val columns=LocalColumns.current
     when(page.kind) {
         Kind.Songs -> SongList(player,nav,t("Utwory"),player.newest,t("Brak utworów"),t("Dodaj muzykę przyciskiem plus w Bibliotece."))
@@ -211,7 +211,7 @@ internal fun LibraryPage(player:Player,nav:Nav,page:Page,session:SoundCloudSessi
         Kind.Album -> Collection(player,nav,page.key,player.songs.filter { it.album==page.key },null)
         Kind.List -> Collection(player,nav,page.key,player.resolve(player.playlists.firstOrNull { it.name==page.key }?.urls.orEmpty()),page.key)
         Kind.Playlists -> Playlists(player,nav)
-        Kind.Settings -> Screen(t("Ustawienia"),nav::back) { item { Settings(player,session,{ nav.popup=it },{ nav.asking=true }) { nav.open(it) } } }
+        Kind.Settings -> Screen(t("Ustawienia"),nav::back) { item { Settings(player,{ nav.popup=it },{ nav.asking=true }) { nav.open(it) } } }
         Kind.Genre -> GenrePage(player,nav,page.key)
         Kind.Online -> OnlinePage(player,nav,page.key)
         Kind.Privacy -> Reading(t("Polityka prywatności"),PrivacyText,nav::back)

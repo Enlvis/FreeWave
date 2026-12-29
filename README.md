@@ -127,10 +127,8 @@ Na tablety z Androidem jest ten sam APK co na telefony, a IPA działa też na iP
 
 ## Usługi zewnętrzne
 
-Ustawienia sprawdzają ręcznie podany token w [SoundCloud /me](https://developers.soundcloud.com/docs/api/guide).
-Publiczne API daje aplikacjom tylko 30-sekundowe fragmenty, dlatego utwory SoundCloud grają z linków. Token sesji strony może nie być akceptowany przez publiczne API. Nie ma automatycznego
-odświeżania. Wylogowanie usuwa token z sesji aplikacji, nie unieważnia go na serwerze.
-Nie przesyłaj tokenów w zgłoszeniach ani wiadomościach.
+SoundCloud gra z wklejonych linków w oficjalnym odtwarzaczu. Logowania nie ma, bo SoundCloud odrzuca tokeny ze swojej strony,
+a klucz do API daje tylko płatnym kontom Artist Pro.
 
 W zakładce Przeglądaj podaj frazę. W Ustawieniach wpisz adres HTTPS zaufanej instancji
 [Invidious](https://docs.invidious.io/api/) z aktywnym API. Serwer otrzyma wyszukiwaną frazę.
