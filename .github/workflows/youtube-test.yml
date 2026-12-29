@@ -1,0 +1,13 @@
+name: YouTube test
+# Uruchamiany ręcznie: strona z odtwarzaczem w zwykłym Chrome.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  youtube:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install playwright && python3 .github/tests/youtube.py
