@@ -1,0 +1,22 @@
+name: Update test
+# Uruchamiany ręcznie: aktualizacja na Windowsie i ponowne otwieranie.
+on:
+  workflow_dispatch:
+    inputs:
+      old: { description: Numer starszego przebiegu Build, required: true }
+      new: { description: Numer nowszego przebiegu Build, required: true }
+permissions:
+  contents: read
+  actions: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: |
+          gh run download ${{ inputs.old }} -n windows -D old
+          gh run download ${{ inputs.new }} -n windows -D new
+          ./.github/tests/update.ps1 (Get-ChildItem old/*.exe)[0].FullName (Get-ChildItem new/*.exe)[0].FullName
