@@ -260,6 +260,12 @@ begin
   end;
 end;
 
+{ DelTree nie usuwa pojedynczych plików, a DeleteFile folderów. }
+procedure Wipe(Path: String);
+begin
+  if DirExists(Path) then DelTree(Path, True, True, True) else DeleteFile(Path);
+end;
+
 procedure BringBack(Dirty: Boolean);
 var
   Index: Integer;
@@ -267,11 +273,7 @@ begin
   for Index := 0 to 2 do
     if FileExists(OldPart(Index) + '.old') or DirExists(OldPart(Index) + '.old') then
     begin
-      if Dirty then
-      begin
-        DelTree(OldPart(Index), True, True, True);
-        DeleteFile(OldPart(Index));
-      end;
+      if Dirty then Wipe(OldPart(Index));
       RenameFile(OldPart(Index) + '.old', OldPart(Index));
     end;
 end;
@@ -284,7 +286,7 @@ begin
   for Index := 0 to 2 do
     if Result and (FileExists(OldPart(Index)) or DirExists(OldPart(Index))) then
     begin
-      DelTree(OldPart(Index) + '.old', True, True, True);
+      Wipe(OldPart(Index) + '.old');
       Result := RenameFile(OldPart(Index), OldPart(Index) + '.old');
     end;
   if not Result then BringBack(False);
@@ -353,10 +355,7 @@ begin
   if Step = ssPostInstall then
   begin
     Ready := True;
-    for Code := 0 to 2 do
-    begin
-      DelTree(OldPart(Code) + '.old', True, True, True);
-    end;
+    for Code := 0 to 2 do Wipe(OldPart(Code) + '.old');
   end;
   if (Step = ssDone) and (ExpandConstant('{param:RELAUNCH|no}') = 'yes') then
     Exec(ExpandConstant('{app}\FreeWave.exe'), '', ExpandConstant('{app}'), SW_SHOWNORMAL, ewNoWait, Code);

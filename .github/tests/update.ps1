@@ -48,11 +48,15 @@ foreach ($i in 1..4) {
     if ($busy) { $null = Wait-Job $busy -Timeout 100 }
     Start-Sleep 22
     Say ((Files) -ge ($full - 3)) "aktualizacja $i, plikow $(Files) z $full"
+    # Przy pliku zajętym na dłużej aktualizacja ma się poddać i zostawić działającą starą wersję.
+    $made = [bool](Select-String -Path $log -Pattern 'Installation process succeeded')
+    Say ($made -eq ($i -lt 4)) "aktualizacja $i wgrana: $made"
+    Say (-not (Get-ChildItem $dir -Filter *.old)) "bez resztek po aktualizacji $i"
     if ($i -lt 4) { Look "po aktualizacji $i" }
     Shut
     Open "ponowne otwarcie $i"
     Shut
-    Select-String -Path $log -Pattern 'abort|fail|exception|in use|Rolling|DeleteFile' | Select-Object -First 8 | ForEach-Object { "   " + $_.Line }
+    Select-String -Path $log -Pattern 'abort|failed|in use|Rolling' | Select-Object -First 8 | ForEach-Object { "   " + $_.Line }
 }
 Stop-Job $pipe
 exit $(if ($script:bad) { 1 } else { 0 })
