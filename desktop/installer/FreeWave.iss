@@ -46,11 +46,6 @@ SetupWindowTitle=Instalator FreeWave
 Source: "{#Img}\*"; Flags: dontcopy
 Source: "{#App}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
-[InstallDelete]
-; Biblioteki mają w nazwie wersję, więc stare trzeba usunąć przed wgraniem nowych.
-Type: filesandordirs; Name: "{app}\app"
-Type: filesandordirs; Name: "{app}\runtime"
-
 [Icons]
 Name: "{autoprograms}\FreeWave"; Filename: "{app}\FreeWave.exe"
 Name: "{autodesktop}\FreeWave"; Filename: "{app}\FreeWave.exe"; Check: WantsShortcut
@@ -60,7 +55,7 @@ var
   Percent, Full: Integer;
   Back, Tick, Bar: TBitmapImage;
   Folder, Change, Action, TickArea, Hide, Leave: TLabel;
-  Shortcut, Quiet: Boolean;
+  Shortcut, Quiet, Aside, Ready: Boolean;
   Hook: Longword;
 
 function GetDC(Window: HWND): LongWord; external 'GetDC@user32.dll stdcall';
@@ -255,8 +250,54 @@ begin
   SetWindowSubclass(WizardForm.Handle, Hook, 1, 0);
 end;
 
-procedure DeinitializeSetup;
+{ Stara wersja czeka obok pod inną nazwą. Znika dopiero, gdy nowa jest cała, więc przerwana aktualizacja niczego nie psuje. }
+function OldPart(Index: Integer): String;
 begin
+  case Index of
+    0: Result := ExpandConstant('{app}\runtime');
+    1: Result := ExpandConstant('{app}\app');
+  else Result := ExpandConstant('{app}\FreeWave.exe');
+  end;
+end;
+
+procedure BringBack(Dirty: Boolean);
+var
+  Index: Integer;
+begin
+  for Index := 0 to 2 do
+    if FileExists(OldPart(Index) + '.old') or DirExists(OldPart(Index) + '.old') then
+    begin
+      if Dirty then
+      begin
+        DelTree(OldPart(Index), True, True, True);
+        DeleteFile(OldPart(Index));
+      end;
+      RenameFile(OldPart(Index) + '.old', OldPart(Index));
+    end;
+end;
+
+function PutAside: Boolean;
+var
+  Index: Integer;
+begin
+  Result := True;
+  for Index := 0 to 2 do
+    if Result and (FileExists(OldPart(Index)) or DirExists(OldPart(Index))) then
+    begin
+      DelTree(OldPart(Index) + '.old', True, True, True);
+      Result := RenameFile(OldPart(Index), OldPart(Index) + '.old');
+    end;
+  if not Result then BringBack(False);
+end;
+
+procedure DeinitializeSetup;
+var
+  Code: Integer;
+begin
+  if Aside and not Ready then BringBack(True);
+  { Nieudana aktualizacja otwiera z powrotem starą wersję. }
+  if not Ready and (ExpandConstant('{param:RELAUNCH|no}') = 'yes') and FileExists(ExpandConstant('{localappdata}\Programs\FreeWave\FreeWave.exe')) then
+    Exec(ExpandConstant('{localappdata}\Programs\FreeWave\FreeWave.exe'), '', '', SW_SHOWNORMAL, ewNoWait, Code);
   if Hook <> 0 then RemoveWindowSubclass(WizardForm.Handle, Hook, 1);
 end;
 
@@ -289,11 +330,19 @@ end;
 { Działająca aplikacja trzyma swoje pliki, więc przed aktualizacją trzeba ją zamknąć. }
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
-  Code: Integer;
+  Code, Turn: Integer;
 begin
-  if FileExists(ExpandConstant('{app}\FreeWave.exe')) then
-    Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM FreeWave.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Result := '';
+  { Zabity proces i antywirus trzymają pliki jeszcze przez chwilę, więc próbujemy do skutku, najwyżej pół minuty. }
+  for Turn := 1 to 60 do
+  begin
+    if FileExists(ExpandConstant('{app}\FreeWave.exe')) then
+      Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM FreeWave.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+    Aside := PutAside;
+    if Aside then exit;
+    Sleep(500);
+  end;
+  Result := 'Inny program używa plików FreeWave. Zamknij go albo uruchom komputer ponownie i spróbuj jeszcze raz.';
 end;
 
 { Aktualizacja uruchomiona z aplikacji otwiera ją z powrotem. }
@@ -301,6 +350,14 @@ procedure CurStepChanged(Step: TSetupStep);
 var
   Code: Integer;
 begin
+  if Step = ssPostInstall then
+  begin
+    Ready := True;
+    for Code := 0 to 2 do
+    begin
+      DelTree(OldPart(Code) + '.old', True, True, True);
+    end;
+  end;
   if (Step = ssDone) and (ExpandConstant('{param:RELAUNCH|no}') = 'yes') then
     Exec(ExpandConstant('{app}\FreeWave.exe'), '', ExpandConstant('{app}'), SW_SHOWNORMAL, ewNoWait, Code);
 end;

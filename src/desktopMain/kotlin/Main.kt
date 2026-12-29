@@ -169,6 +169,10 @@ private fun choose(title:String,kinds:List<String>,many:Boolean):List<File> {
 @OptIn(ExperimentalFoundationApi::class,ExperimentalComposeUiApi::class)
 fun main(args:Array<String>) {
     val tv="--tv" in args
+    // Gdy poprzednie okno się nie pokazało, na przykład przez sterownik karty graficznej, rysujemy prostszą drogą.
+    val careful=start.begin()
+    if(careful) System.setProperty("skiko.renderApi","SOFTWARE")
+    Thread.setDefaultUncaughtExceptionHandler { _,e -> start.note(e) }
     // Mac ma jedną pętlę okien, więc JavaFX musi wiedzieć, że dzieli ją z AWT.
     if(mac) System.setProperty("macosx.embedded","true")
     Platform.startup { Platform.setImplicitExit(false) }
@@ -184,7 +188,7 @@ fun main(args:Array<String>) {
     application {
         val state=rememberWindowState(size=if(tv) DpSize(960.dp,580.dp) else fit,position=WindowPosition(Alignment.Center))
         val discord=remember { Discord() }
-        val close={ discord.close(); Platform.exit(); exitApplication() }
+        val close={ start.done(); discord.close(); Platform.exit(); exitApplication() }
         // Na Macu polecenie Zakończ (Cmd+Q, Dock) trafia do JavaFX, które bez własnych okien je odrzuca.
         if(mac) remember { Platform.runLater { runCatching {
             com.sun.glass.ui.Application.GetApplication().setEventHandler(object:com.sun.glass.ui.Application.EventHandler() {
@@ -193,8 +197,8 @@ fun main(args:Array<String>) {
         } } }
         // Mac zostawia swoje trzy kropki na tle aplikacji, a Windows i Linux dostają pasek z WindowBar.kt.
         val own=!tv && !mac
-        Window(close,state,title="FreeWave",icon=BitmapPainter(icon),undecorated=own,transparent=own,onPreviewKeyEvent={ if(tv) false else desk.key(it) }) {
-            LaunchedEffect(Unit) { window.minimumSize=Dimension(400,minOf(640,area.height)); dress(window); frame=window; opened.countDown() }
+        Window(close,state,title="FreeWave",icon=BitmapPainter(icon),undecorated=own,transparent=own && !careful,onPreviewKeyEvent={ if(tv) false else desk.key(it) }) {
+            LaunchedEffect(Unit) { window.minimumSize=Dimension(400,minOf(640,area.height)); dress(window); frame=window; opened.countDown(); kotlinx.coroutines.delay(3000); start.done() }
             val target=remember { object:DragAndDropTarget {
                 override fun onDrop(event:DragAndDropEvent):Boolean {
                     val files=(event.dragData() as? DragData.FilesList)?.readFiles() ?: return false
@@ -207,7 +211,7 @@ fun main(args:Array<String>) {
                 if(own) WindowBar(state,close)
             }
             val drops=Modifier.dragAndDropTarget({ it.dragData() is DragData.FilesList },target)
-            if(own) Rounded(state.placement==WindowPlacement.Maximized,drops,body) else Box(drops,content=body)
+            if(own) Rounded(careful || state.placement==WindowPlacement.Maximized,drops,body) else Box(drops,content=body)
         }
     }
     // JavaFX potrafi zostawić proces bez okna. Mac uznaje wtedy aplikację za włączoną i kliknięcie ikony nic nie robi.
@@ -215,6 +219,7 @@ fun main(args:Array<String>) {
 }
 
 private val opened=CountDownLatch(1)
+private val start=Start(File(System.getProperty("user.home"),".freewave"),System.getProperty("freewave.build").orEmpty())
 private var frame:Frame?=null
 
 /** Przeciąga okno za pasek i klika maksymalizację jak użytkownik. */
