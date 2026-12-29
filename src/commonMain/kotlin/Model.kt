@@ -149,7 +149,7 @@ class Player(val audio:Audio,private val store:Store=NoStore,internal val now:()
     val problem get()=when {
         !failed -> ""
         video && audio.tube?.error in listOf(101,150) -> t("Właściciel nie pozwala grać tego filmu poza YouTube")
-        video -> t("Nie można odtworzyć filmu")
+        video -> t("Nie można odtworzyć filmu")+" (${audio.tube?.error})"
         blocked -> t("Podaj klucz Jamendo w Ustawieniach")
         output.isNotEmpty() && current?.let { sourceOf(it.url) }==null && audio.outputs?.system==false -> t("Na telewizorze zagra tylko muzyka z sieci")
         current?.let { sourceOf(it.url) }!=null -> t("Nie można odtworzyć. Sprawdź internet")
