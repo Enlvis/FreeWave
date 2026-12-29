@@ -18,6 +18,9 @@ with sync_playwright() as play:
                 page.goto(site + "/")
                 page.evaluate(f"go('{film}',1)")
                 time.sleep(14)
-                said = " ".join(f.evaluate("document.body?document.body.innerText:''") for f in page.frames[1:])
+                said = ""
+                for f in page.frames[1:]:
+                    try: said += " " + f.evaluate("document.body?document.body.innerText:''")
+                    except Exception: pass
                 print(f"::notice::{site} {'telefon' if agent else 'komputer'} {film}: {page.evaluate('look()')} referer {sent[:2]} napis: {' '.join(said.split())[:220]}", flush=True)
                 context.close()
