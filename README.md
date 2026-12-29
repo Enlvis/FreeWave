@@ -87,6 +87,11 @@ przejmuje osoba, która jest w pokoju najdłużej. Pliki z urządzenia słyszy t
 
 Okno jest w src/desktopMain, a instalatory w desktop/installer.
 
+## Przeglądarka
+
+FreeWave działa też jako strona, którą można zainstalować na iPhonie, Androidzie i komputerze: [enlvis.github.io/FreeWave](https://enlvis.github.io/FreeWave/).
+Kod i opis hostingu są w folderze [web](web/README.md).
+
 ## Telewizor
 
 <p align="center"><img src="assets/screens/tv-start.webp" width="100%" alt="Start na telewizorze: duży baner, stos okładek i rzędy kart sterowane pilotem"></p>
