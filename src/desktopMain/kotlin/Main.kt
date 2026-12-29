@@ -163,6 +163,7 @@ private fun choose(title:String,kinds:List<String>,many:Boolean):List<File> {
 
 /**
  * --tv pokazuje wersję na telewizor, a strzałki i Enter działają jak pilot.
+ * --check-many plik włącza po kolei wiele utworów i pisze, czy każdy ruszył. Używa tego relaunch-test.yml.
  * --check plik sprawdza zbudowaną aplikację: okno, internet i dźwięk. Używa tego build.yml.
  */
 @OptIn(ExperimentalFoundationApi::class,ExperimentalComposeUiApi::class)
@@ -176,6 +177,7 @@ fun main(args:Array<String>) {
     val desk=Desk()
     val icon=ImageIO.read(DesktopAudio::class.java.getResource("/icon.png")).toComposeImageBitmap()
     if("--check" in args) check(audio,File(args.last()))
+    if("--check-many" in args) checkMany(audio,File(args.last()))
     // Na małym ekranie okno musi się zmieścić razem z paskiem, bo inaczej nie da się go złapać.
     val area=room(GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice.defaultConfiguration)
     val fit=DpSize(minOf(1240,area.width-32).dp,minOf(820,area.height-32).dp)
@@ -233,6 +235,37 @@ private fun tryBar():String = runCatching {
     val full=window.bounds
     "$corner, przesunięcie ${moved.x-before.x}, ${moved.y-before.y}, maksymalizacja z ${moved.width}x${moved.height} do ${full.width}x${full.height} w punkcie ${full.x}, ${full.y}"
 }.getOrElse { "$it" }
+
+/** Przełącza utwory tak, jak robi to człowiek: gra, przeskakuje w trakcie ładowania, pauzuje i wznawia. */
+private fun checkMany(audio:DesktopAudio,report:File) {
+    Thread {
+        opened.await(60,TimeUnit.SECONDS)
+        report.writeText("")
+        fun note(text:String) { report.appendText(text+"\n") }
+        /** Ile ms czeka się na wątek, przez który idą wszystkie polecenia. */
+        fun answer():Long { val from=System.nanoTime(); val done=CountDownLatch(1); Platform.runLater { done.countDown() }; return if(done.await(20,TimeUnit.SECONDS)) (System.nanoTime()-from)/1_000_000 else -1 }
+        val songs=runCatching { runBlocking { Catalog(Internet).trending() } }.getOrDefault(emptyList()).take(24)
+        note("utwory: ${songs.size}")
+        var bad=0
+        songs.forEachIndexed { i,song ->
+            // Co trzeci raz szybkie przeskakiwanie, zanim poprzedni utwór zdąży ruszyć.
+            if(i%3==2) for(k in 1..3) { audio.start(streamUrl(songs[(i+k)%songs.size].url,"")!!); Thread.sleep(150L*k*k) }
+            val from=System.nanoTime()
+            audio.start(streamUrl(song.url,"")!!)
+            for(n in 1..150) if(audio.time<.5 && !audio.failed) Thread.sleep(200) else break
+            val ok=audio.time>=.5
+            val took=(System.nanoTime()-from)/1_000_000
+            var again=true
+            if(ok && i%4==1) {
+                audio.toggle(); Thread.sleep(1500); val held=audio.time; audio.toggle(); Thread.sleep(3000); again=audio.time>held+.5
+            }
+            if(!ok || !again) bad++
+            note("${i+1} ${if(ok && again) "OK" else "BŁĄD"} po $took ms, ${audio.time} s, wznowienie $again, wątek ${answer()} ms, ${audio.problem.ifEmpty { "bez błędu" }} ${song.url}")
+        }
+        note("złych: $bad")
+        Runtime.getRuntime().halt(if(bad==0 && songs.isNotEmpty()) 0 else 1)
+    }.start()
+}
 
 /** Kończy z kodem 0, gdy okno się otworzyło i zagrał utwór z internetu. Dźwięk z pliku tylko opisuje. */
 private fun check(audio:DesktopAudio,report:File) {
