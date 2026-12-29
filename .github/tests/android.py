@@ -1,4 +1,6 @@
-"""Przechodzi aplikację na emulatorze jak człowiek i sprawdza granie w tle oraz YouTube."""
+"""Przechodzi aplikację na emulatorze jak człowiek i sprawdza granie w tle oraz YouTube.
+
+Ze słowem granie po nazwie APK kończy przed YouTube i pokojami, bo te zależą od cudzych serwerów."""
 import os, re, subprocess, sys, time, xml.etree.ElementTree as X
 
 PKG = "app.freewave.music"
@@ -59,7 +61,13 @@ def check(name, ok, more=""):
     if not ok:
         failed.append(name)
 
+def finish():
+    crash = [l for l in adb("logcat", "-d", "-b", "crash").splitlines() if l.strip()]
+    check("bez awarii", not any(PKG in l for l in crash), " ".join(crash[:12])[:900])
+    sys.exit(1 if failed else 0)
+
 adb("install", "-r", sys.argv[1], timeout=300)
+adb("shell", "pm", "clear", PKG)
 adb("logcat", "-c")
 # Świeży emulator jest tak wolny, że pulpit zgłasza zawieszenie i zasłania aplikację.
 adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
@@ -101,6 +109,7 @@ check("pauza z ekranu blokady", not sounding() and session()[0] == 2)
 adb("shell", "cmd", "media_session", "dispatch", "play")
 time.sleep(4)
 check("wznowienie z ekranu blokady", sounding())
+if "granie" in sys.argv: finish()
 
 adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
 adb("shell", "wm", "dismiss-keyguard")
@@ -152,6 +161,4 @@ seen = words(nodes())
 shot("pliki")
 check("własne okno plików", "Z systemu" in seen, str(seen[:14]))
 
-crash = [l for l in adb("logcat", "-d", "-b", "crash").splitlines() if l.strip()]
-check("bez awarii", not any(PKG in l for l in crash), " ".join(crash[:12])[:900])
-sys.exit(1 if failed else 0)
+finish()

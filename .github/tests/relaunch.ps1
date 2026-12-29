@@ -1,9 +1,10 @@
-# Instaluje wydany instalator na Windows i uruchamia aplikację kilka razy, także z zapisaną historią słuchania.
+# Instaluje instalator na Windows i uruchamia aplikację kilka razy, także z zapisaną historią słuchania.
 $ErrorActionPreference = 'Continue'
 $setup = (Get-ChildItem *windows.exe | Select-Object -First 1).FullName
 Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
 $app = "$env:LOCALAPPDATA\Programs\FreeWave\FreeWave.exe"
 $data = "$env:USERPROFILE\.freewave"
+$script:failed = 0
 Write-Output "::notice::zainstalowano: $(Test-Path $app)"
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 function Shot($name) {
@@ -20,12 +21,14 @@ function Run($name, $close) {
     $alive = @(Get-Process FreeWave -ErrorAction SilentlyContinue)
     $window = @($alive | Where-Object { $_.MainWindowHandle -ne 0 }).Count
     Shot $name
-    $kind = if ($alive.Count -gt 0 -and $window -gt 0) { 'notice' } else { 'error' }
+    $kind = if ($alive.Count -gt 0 -and $window -gt 0) { 'notice' } else { $script:failed++; 'error' }
     Write-Output "::${kind}::${name}: procesy $($alive.Count), okna $window"
     if ($close) {
         $alive | ForEach-Object { if ($_.MainWindowHandle -ne 0) { $null = $_.CloseMainWindow() } }
         Start-Sleep 10
-        Write-Output "::notice::${name}: po zamknięciu zostało procesów $(@(Get-Process FreeWave -ErrorAction SilentlyContinue).Count)"
+        $left = @(Get-Process FreeWave -ErrorAction SilentlyContinue).Count
+        $kind = if ($left -eq 0) { 'notice' } else { $script:failed++; 'error' }
+        Write-Output "::${kind}::${name}: po zamknięciu zostało procesów $left"
     }
 }
 Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue
@@ -39,3 +42,5 @@ Run 'po-sluchaniu' $true
 Run 'po-sluchaniu-drugi-raz' $false
 Run 'gdy-poprzednie-okno-otwarte' $false
 Get-ChildItem "$env:LOCALAPPDATA\Programs\FreeWave" -Recurse -Filter 'hs_err*' | ForEach-Object { Get-Content $_.FullName -TotalCount 40 }
+Get-Process FreeWave -ErrorAction SilentlyContinue | Stop-Process -Force
+exit [int]($script:failed -gt 0)

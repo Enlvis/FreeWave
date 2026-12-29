@@ -15,6 +15,36 @@ env:
   VERSION: 0.3-beta
 
 jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21", cache: gradle }
+      - name: Run tests
+        # Wszystkie ekrany rysują się bez karty graficznej prawie pół godziny, więc tu są tylko najważniejsze.
+        env: { SHOTS: "^(01|03|08|12|14|16|start-1|tab-1|pc-1|tv-1|tv-2|pokoj-2|ust-1)-" }
+        run: |
+          set -o pipefail
+          for try in 1 2 3; do
+            code=0; sh gradlew "$JVM" -PskipAndroid desktopTest --console=plain 2>&1 | tee build.log || code=$?
+            test $code != 0 && grep -q 'Could not resolve\|Could not GET' build.log || break
+            sleep 20
+          done
+          test $code = 0
+      - name: Show results
+        if: ${{ !cancelled() }}
+        run: python3 .github/tests/summary.py build/test-results/desktopTest
+      - name: Show errors
+        if: failure()
+        run: |
+          grep -E '^e: |error:|What went wrong' -A3 build.log | head -40 | while IFS= read -r line; do echo "::error::$line"; done
+      # Zrzuty ekranów, które przy okazji rysuje PreviewTest.
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: test-ekrany, path: screenshots, retention-days: 7 }
+
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -45,6 +75,32 @@ jobs:
           grep -E '^e: |error:|What went wrong' -A3 build.log | head -40 | while IFS= read -r line; do echo "::error::$line"; done
       - uses: actions/upload-artifact@v4
         with: { name: apk, path: out/*.apk, if-no-files-found: error }
+
+  # Gotowy APK na emulatorze: czy otwiera się za każdym razem i czy gra w tle.
+  android-app:
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apk, path: apk }
+      - name: Włącz przyspieszenie emulatora
+        run: |
+          mv apk/*telefon*.apk app.apk
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: |
+            python3 .github/tests/relaunch.py app.apk
+            python3 .github/tests/android.py app.apk granie
 
   ios:
     runs-on: macos-26
@@ -139,24 +195,37 @@ jobs:
           if kill -0 $pid 2>/dev/null; then kill $pid; code=124; else wait $pid || code=$?; fi
           { echo "kod $code"; cat check.txt; grep -iE 'exception|error|warn' app.log | head -5; } 2>/dev/null | while IFS= read -r line; do echo "::notice title=${{ matrix.name }}::$line"; done
           test $code = 0
+      # Nieudany test zatrzymuje wysłanie plików, więc zepsuta wersja nie trafi do wydania.
+      - name: Open and close (Windows)
+        if: matrix.name == 'windows'
+        shell: pwsh
+        run: |
+          Copy-Item out/*windows.exe .
+          ./.github/tests/relaunch.ps1
+      - name: Open and close (Mac)
+        if: startsWith(matrix.name, 'mac')
+        run: bash .github/tests/relaunch-mac.sh "$PWD/build/compose/binaries/main/app/FreeWave.app" quit
       - name: Show errors
         if: failure()
         run: |
           grep -E '^e: |error:|What went wrong' -A3 build.log | head -40 | while IFS= read -r line; do echo "::error::$line"; done
       - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: "test-${{ matrix.name }}", path: "shots\ngra-*.png", if-no-files-found: ignore, retention-days: 7 }
+      - uses: actions/upload-artifact@v4
         with: { name: "${{ matrix.name }}", path: out/*, if-no-files-found: error }
 
   release:
     # GitHubowi czasem brakuje Maców. Reszta plików wychodzi wtedy bez nich, a brakujące dojdą po ponowieniu builda.
-    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.android.result == 'success' }}
-    needs: [android, ios, desktop]
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.tests.result == 'success' && needs.android-app.result == 'success' }}
+    needs: [tests, android-app, ios, desktop]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { path: out, merge-multiple: true }
+        with: { path: out, pattern: "{apk,ipa,windows,linux,mac-*}", merge-multiple: true }
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
@@ -170,15 +239,15 @@ jobs:
           gh release edit "$GITHUB_REF_NAME" --title "FreeWave ${VERSION/-/ }" --notes-file RELEASE.md
 
   attach:
-    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
-    needs: [android, desktop]
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.tests.result == 'success' && needs.android-app.result == 'success' }}
+    needs: [tests, android-app, desktop]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { path: out, merge-multiple: true }
+        with: { path: out, pattern: "{apk,ipa,windows,linux,mac-*}", merge-multiple: true }
       - name: Update the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -190,7 +259,7 @@ jobs:
 
   # Na Maca do builda iPhone'a czeka się najdłużej, więc IPA dochodzi osobno.
   attach-ios:
-    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.ios.result == 'success' }}
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.ios.result == 'success' && needs.attach.result == 'success' }}
     needs: [ios, attach]
     runs-on: ubuntu-latest
     permissions:
@@ -198,7 +267,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { path: out, merge-multiple: true }
+        with: { path: out, pattern: "{apk,ipa,windows,linux,mac-*}", merge-multiple: true }
       - name: Update the release
         env:
           GH_TOKEN: ${{ github.token }}

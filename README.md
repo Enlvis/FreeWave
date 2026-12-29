@@ -122,6 +122,9 @@ Na tablety z Androidem jest ten sam APK co na telefony, a IPA działa też na iP
   Wybierz symulator lub skonfiguruj podpis na urządzeniu. Skrypt Xcode buduje framework Shared.
 - Komputer: `.\gradlew.bat -PskipAndroid run`, a gotowy folder aplikacji robi `createDistributable`.
 - Testy i zrzuty ekranów (folder screenshots): `.\gradlew.bat -PskipAndroid desktopTest`.
+- Na GitHubie każdy Build uruchamia te same testy (z częścią ekranów), otwiera i zamyka gotową aplikację na Windows i Macu,
+  sprawdza na Linuksie, czy się włącza i gra, a na emulatorze Androida także granie w tle.
+  Wydanie powstaje tylko wtedy, gdy przejdą testy i emulator. YouTube, pokoje i iPhone mają osobne testy uruchamiane ręcznie w zakładce Actions.
 - Na systemach innych niż Windows pomiń ustawienia magazynu certyfikatów Windows,
   przekazując `-Dorg.gradle.jvmargs=-Xmx3g` (skrypt Xcode już to robi).
 
