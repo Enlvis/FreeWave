@@ -1,7 +1,7 @@
 name: Build
 on:
   push:
-    branches: [main]
+    branches: [testy-w-buildzie]
     tags: ["v*"]
   # Ręczne uruchomienie podmienia pliki i opis w istniejącym wydaniu.
   workflow_dispatch:
@@ -102,32 +102,6 @@ jobs:
             python3 .github/tests/relaunch.py app.apk
             python3 .github/tests/android.py app.apk granie
 
-  ios:
-    runs-on: macos-26
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: "21", cache: gradle }
-      - name: Build IPA
-        run: |
-          set -o pipefail
-          brew install xcodegen
-          sed -i '' "s/CFBundleVersion: .*/CFBundleVersion: \"$GITHUB_RUN_NUMBER\"/" iosApp/project.yml
-          cd iosApp && xcodegen generate
-          xcodebuild -project FreeWave.xcodeproj -target FreeWave -configuration Release -sdk iphoneos \
-            SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | tee ../build.log
-          app=build/Release-iphoneos/FreeWave.app
-          test "$(plutil -extract CADisableMinimumFrameDurationOnPhone raw "$app/Info.plist")" = true
-          mkdir -p Payload ../out && cp -R "$app" Payload/
-          zip -qry ../out/FreeWave-$VERSION-unsigned.ipa Payload
-      - name: Show errors
-        if: failure()
-        run: |
-          grep -E '^e: |error:|What went wrong' -A3 build.log | head -40 | while IFS= read -r line; do echo "::error::$line"; done
-      - uses: actions/upload-artifact@v4
-        with: { name: ipa, path: out/*.ipa, if-no-files-found: error }
-
   desktop:
     strategy:
       fail-fast: false
@@ -136,7 +110,6 @@ jobs:
           - { os: windows-latest, name: windows }
           # Starsze Ubuntu, żeby paczka działała też na nowszych systemach.
           - { os: ubuntu-22.04, name: linux, task: packageDeb }
-          - { os: macos-15, name: mac-apple-silicon }
           - { os: macos-15-intel, name: mac-intel }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
@@ -215,64 +188,11 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: "${{ matrix.name }}", path: out/*, if-no-files-found: error }
 
-  release:
-    # GitHubowi czasem brakuje Maców. Reszta plików wychodzi wtedy bez nich, a brakujące dojdą po ponowieniu builda.
-    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.tests.result == 'success' && needs.android-app.result == 'success' }}
-    needs: [tests, android-app, ios, desktop]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { path: out, pattern: "{apk,ipa,windows,linux,mac-*}", merge-multiple: true }
-      - name: Publish
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SIGNED: ${{ secrets.ANDROID_KEYSTORE != '' && 'tak' || 'nie' }}
-        run: |
-          python3 desktop/latest.py out "$VERSION" "$GITHUB_RUN_NUMBER" "$SIGNED"
-          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release create "$GITHUB_REF_NAME" --verify-tag --title "FreeWave ${VERSION/-/ }" --notes-file RELEASE.md
-          fi
-          gh release upload "$GITHUB_REF_NAME" out/* --clobber
-          gh release edit "$GITHUB_REF_NAME" --title "FreeWave ${VERSION/-/ }" --notes-file RELEASE.md
-
-  attach:
-    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.tests.result == 'success' && needs.android-app.result == 'success' }}
+  proba:
+    if: ${{ !cancelled() }}
     needs: [tests, android-app, desktop]
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
-      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { path: out, pattern: "{apk,ipa,windows,linux,mac-*}", merge-multiple: true }
-      - name: Update the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SIGNED: ${{ secrets.ANDROID_KEYSTORE != '' && 'tak' || 'nie' }}
-        run: |
-          python3 desktop/latest.py out "$VERSION" "$GITHUB_RUN_NUMBER" "$SIGNED"
-          gh release upload "v$VERSION" out/* --clobber
-          gh release edit "v$VERSION" --notes-file RELEASE.md
-
-  # Na Maca do builda iPhone'a czeka się najdłużej, więc IPA dochodzi osobno.
-  attach-ios:
-    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.ios.result == 'success' && needs.attach.result == 'success' }}
-    needs: [ios, attach]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { path: out, pattern: "{apk,ipa,windows,linux,mac-*}", merge-multiple: true }
-      - name: Update the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SIGNED: ${{ secrets.ANDROID_KEYSTORE != '' && 'tak' || 'nie' }}
-        run: |
-          python3 desktop/latest.py out "$VERSION" "$GITHUB_RUN_NUMBER" "$SIGNED"
-          gh release upload "v$VERSION" out/* --clobber
-          gh release edit "v$VERSION" --notes-file RELEASE.md
+      - run: 'echo "::notice title=pliki::$(ls out | tr "\n" " ")"; echo "::notice title=wyniki::${{ needs.tests.result }} ${{ needs.android-app.result }} ${{ needs.desktop.result }}"'
