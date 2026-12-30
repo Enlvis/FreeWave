@@ -42,7 +42,7 @@ Lista telewizorów Chromecast pochodzi z Usług Google Play, które szukają ich
 
 ## Discord
 
-Na komputerze aplikacja przekazuje uruchomionemu Discordowi tytuł, artystę, album i okładkę utworu oraz liczbę osób w pokoju, a bez muzyki samą informację, że FreeWave jest włączony. Discord pokazuje to w Twoim statusie. Wyłączysz to w Ustawieniach. Bez Discorda nic nie jest wysyłane.
+Na komputerze aplikacja przekazuje uruchomionemu Discordowi tytuł, artystę i okładkę utworu oraz liczbę osób w pokoju, a bez muzyki samą informację, że FreeWave jest włączony. Discord pokazuje to w Twoim statusie. Wyłączysz to w Ustawieniach. Bez Discorda nic nie jest wysyłane.
 
 ## Aktualizacje
 

@@ -113,18 +113,18 @@ class Discord(private val places:()->List<File> = ::standardPlaces):Presence {
             // Discord wymaga od 2 do 128 znaków.
             fun fit(text:String)=text.trim().take(128).padEnd(2,'\u2800')
             put("type",2)
-            // Na liście znajomych widać tytuł utworu, a bez muzyki nazwę aplikacji.
-            put("status_display_type",if(song!=null && status.playing) 2 else 0)
-            put("details",fit(song?.name ?: t("Wybiera muzykę")))
-            // Kod pokoju zostaje tajemnicą, widać tylko liczbę osób.
-            val together=if(status.people>1) t("Słucha razem")+" (${status.people})" else ""
-            listOf(if(song==null) "" else if(status.playing) song.artist else t("Wstrzymano"),together).filter { it.isNotBlank() }.joinToString(", ").let { if(it.isNotEmpty()) put("state",fit(it)) }
+            // Tytuł jest zawsze ten sam, także na liście znajomych, a opis to nazwa piosenki.
+            put("status_display_type",0)
+            put("details","FreeWave")
+            put("state",fit(song?.name ?: t("Wybiera muzykę")))
             if(song==null || !status.playing) putJsonObject("timestamps") { put("start",born) }
             else if(status.total>0) putJsonObject("timestamps") { val start=now-(status.time*1000).toLong(); put("start",start); put("end",start+(status.total*1000).toLong()) }
             putJsonObject("assets") {
                 val cover=song!=null && song.art.startsWith("https://") && song.art.length<=256
                 put("large_image",if(cover) song!!.art else "logo")
-                put("large_text",fit(song?.album.orEmpty().ifBlank { "FreeWave" }))
+                // Trzecia linia statusu. Kod pokoju zostaje tajemnicą, widać tylko liczbę osób.
+                val together=if(status.people>1) t("Słucha razem")+" (${status.people})" else ""
+                put("large_text",fit(listOf(if(song!=null && !status.playing) t("Wstrzymano") else "",song?.artist.orEmpty(),together).filter { it.isNotBlank() }.joinToString(", ").ifEmpty { "FreeWave" }))
                 if(cover) { put("small_image","logo"); put("small_text","FreeWave") }
             }
             putJsonArray("buttons") { addJsonObject { put("label",t("Pobierz FreeWave")); put("url","https://github.com/Enlvis/FreeWave/releases") } }

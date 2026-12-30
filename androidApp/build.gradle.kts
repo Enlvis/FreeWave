@@ -11,7 +11,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toInt() ?: 3
-        versionName = "0.3.6-beta"
+        versionName = "0.3.7-beta"
     }
     buildFeatures { compose = true; buildConfig = true }
     // Osobny APK na telefony i tablety oraz osobny na telewizory.

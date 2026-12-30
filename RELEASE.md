@@ -1,15 +1,19 @@
-FreeWave 0.3.6 beta: Twoje pliki i muzyka z otwartych serwisów, na telefonie, tablecie, telewizorze i komputerze.
+FreeWave 0.3.7 beta: Twoje pliki i muzyka z otwartych serwisów, na telefonie, tablecie, telewizorze i komputerze.
 
 ## Który plik pobrać
 
-- **Telefon lub tablet z Androidem:** `FreeWave-0.3.6-beta-telefon-tablet.apk`
-- **Telewizor z Android TV lub Google TV:** `FreeWave-0.3.6-beta-telewizor.apk`
-- **iPhone lub iPad:** `FreeWave-0.3.6-beta-unsigned.ipa`
-- **Windows 10 lub 11:** `FreeWave-0.3.6-beta-windows.exe`
-- **Mac z procesorem Apple:** `FreeWave-0.3.6-beta-mac-apple-silicon.dmg`
-- **Mac z procesorem Intel:** `FreeWave-0.3.6-beta-mac-intel.dmg`
-- **Ubuntu i Debian:** `FreeWave-0.3.6-beta-linux.deb`
-- **Inny Linux:** `FreeWave-0.3.6-beta-linux.tar.gz`
+- **Telefon lub tablet z Androidem:** `FreeWave-0.3.7-beta-telefon-tablet.apk`
+- **Telewizor z Android TV lub Google TV:** `FreeWave-0.3.7-beta-telewizor.apk`
+- **iPhone lub iPad:** `FreeWave-0.3.7-beta-unsigned.ipa`
+- **Windows 10 lub 11:** `FreeWave-0.3.7-beta-windows.exe`
+- **Mac z procesorem Apple:** `FreeWave-0.3.7-beta-mac-apple-silicon.dmg`
+- **Mac z procesorem Intel:** `FreeWave-0.3.7-beta-mac-intel.dmg`
+- **Ubuntu i Debian:** `FreeWave-0.3.7-beta-linux.deb`
+- **Inny Linux:** `FreeWave-0.3.7-beta-linux.tar.gz`
+
+## Nowe w 0.3.7 beta
+
+- Status w Discordzie ma stały tytuł FreeWave, a pod nim nazwę piosenki i artystę
 
 ## Nowe w 0.3.6 beta
 
@@ -67,7 +71,7 @@ FreeWave 0.3.6 beta: Twoje pliki i muzyka z otwartych serwisów, na telefonie, t
 - **Telewizor:** wgraj APK z pendrive albo przez aplikację typu Send files to TV.
 - **Windows:** instalator nie ma płatnego podpisu, więc Windows może pokazać niebieskie okno SmartScreen. Kliknij „Więcej informacji”, a potem „Uruchom mimo to”.
 - **Mac:** przeciągnij FreeWave do folderu Programy. Aplikacja nie jest zatwierdzona przez Apple, więc po pierwszej próbie otwarcia zezwól na nią w Ustawieniach, w sekcji Prywatność i ochrona.
-- **Linux:** `sudo apt install ./FreeWave-0.3.6-beta-linux.deb`. Do dźwięku potrzebne są biblioteki FFmpeg.
+- **Linux:** `sudo apt install ./FreeWave-0.3.7-beta-linux.deb`. Do dźwięku potrzebne są biblioteki FFmpeg.
 - **iPhone i iPad, iOS 16 lub nowszy:** plik `.ipa` jest niepodpisany. Podpisz go własnym Apple ID, na przykład w AltStore lub Sideloadly.
 
 ## Ograniczenia

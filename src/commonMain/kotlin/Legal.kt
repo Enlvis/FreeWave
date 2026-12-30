@@ -5,7 +5,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 
-internal const val AppVersion="0.3.6-beta"
+internal const val AppVersion="0.3.7-beta"
 
 /** Te same dokumenty są w PRIVACY.md i TERMS.md. Zmieniaj je razem. */
 internal val PrivacyText get()=if(english) PrivacyEnglish else PrivacyPolish
@@ -22,7 +22,7 @@ private val PrivacyPolish=listOf(
     "Teksty utworów" to "Gdy otworzysz widok tekstu, a na telewizorze odtwarzacz, aplikacja wysyła tytuł i artystę do lrclib.net. Serwis widzi też Twój adres IP.",
     "YouTube, Spotify i Invidious" to "Linki YouTube, a także linki SoundCloud, których nie da się dodać do kolejki, grają w odtwarzaczach tych serwisów. Mogą one pokazywać reklamy i używać plików cookie. Odtwarzacz YouTube działa na YouTube API Services, według warunków youtube.com/t/terms i polityki policies.google.com/privacy. Linki do Spotify i YouTube otwierają te serwisy. Jeśli podasz serwer Invidious, dostanie on wyszukiwane frazy i Twój adres IP.",
     "Telewizory" to "Lista telewizorów Chromecast pochodzi z Usług Google Play, które szukają ich w Twojej sieci Wi-Fi i działają na zasadach Google. Do wybranego telewizora trafia adres utworu, tytuł, artysta i okładka. Na iPhonie robi to AirPlay.",
-    "Discord" to "Na komputerze aplikacja przekazuje uruchomionemu Discordowi tytuł, artystę, album i okładkę utworu oraz liczbę osób w pokoju, a bez muzyki samą informację, że FreeWave jest włączony. Discord pokazuje to w Twoim statusie. Wyłączysz to w Ustawieniach. Bez Discorda nic nie jest wysyłane.",
+    "Discord" to "Na komputerze aplikacja przekazuje uruchomionemu Discordowi tytuł, artystę i okładkę utworu oraz liczbę osób w pokoju, a bez muzyki samą informację, że FreeWave jest włączony. Discord pokazuje to w Twoim statusie. Wyłączysz to w Ustawieniach. Bez Discorda nic nie jest wysyłane.",
     "Aktualizacje" to "Po uruchomieniu aplikacja sprawdza na GitHubie, czy jest nowa wersja, i stamtąd ją pobiera. GitHub widzi wtedy Twój adres IP.",
     "Uprawnienia" to "Aplikacja korzysta z internetu. Na Androidzie prosi o dostęp do muzyki, gdy otwierasz okno dodawania, i trzyma usługę odtwarzania, żeby grać w tle. Zdjęcia otwiera tylko te, które sam wybierzesz.",
     "Kontakt" to "Pytania i zgłoszenia: github.com/Enlvis/FreeWave/issues. Nie wklejaj tam tokenów. Stan na 30 grudnia 2026.")
@@ -44,7 +44,7 @@ private val PrivacyEnglish=listOf(
     "Lyrics" to "When you open lyrics, or the player on a TV, the app sends the title and artist to lrclib.net. The service also sees your IP address.",
     "YouTube, Spotify and Invidious" to "YouTube links, and SoundCloud links that can't join the queue, play in those services' own players, which may show ads and use cookies. The YouTube player uses YouTube API Services, under youtube.com/t/terms and policies.google.com/privacy. Spotify and YouTube links open those services. If you add an Invidious server, it receives your searches and IP address.",
     "TVs" to "The list of Chromecast TVs comes from Google Play services, which look for them on your Wi-Fi under Google's terms. The TV you choose receives the song's address, title, artist and cover. On iPhone, AirPlay does this.",
-    "Discord" to "On a computer the app gives the running Discord app the title, artist, album and cover of the song and the number of people in the room, or just that FreeWave is open when no music plays. Discord shows this in your status. You can turn this off in Settings. Without Discord nothing is sent.",
+    "Discord" to "On a computer the app gives the running Discord app the title, artist and cover of the song and the number of people in the room, or just that FreeWave is open when no music plays. Discord shows this in your status. You can turn this off in Settings. Without Discord nothing is sent.",
     "Updates" to "When it starts, the app checks GitHub for a new version and downloads it from there. GitHub sees your IP address when it does.",
     "Permissions" to "The app uses the internet. On Android it asks for access to your music when you open the add music window, and keeps a playback service so it can play in the background. It opens only the pictures you choose.",
     "Contact" to "Questions and reports: github.com/Enlvis/FreeWave/issues. Don't paste tokens there. As of December 30, 2026.")
