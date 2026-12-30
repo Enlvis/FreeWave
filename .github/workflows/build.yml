@@ -1,7 +1,7 @@
 name: Build
 on:
   push:
-    branches: [main]
+    branches: [main, przestrzenny]
     # Zmiany samych opisów (README, regulamin itp.) nie uruchamiają budowania.
     paths-ignore: ["**.md", "LICENSE", "docs/**", ".github/ISSUE_TEMPLATE/**"]
     tags: ["v*"]
@@ -93,7 +93,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: python3 .github/tests/relaunch.py app.apk
+          script: python3 .github/tests/extras.py app.apk
 
   ios:
     runs-on: macos-26
