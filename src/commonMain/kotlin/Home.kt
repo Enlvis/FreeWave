@@ -5,20 +5,17 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
-import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 /** Jedna plansza dużego baneru na Starcie. */
 internal class Spot(val title:String,val button:String,val songs:List<Track>,val open:()->Unit)
@@ -47,7 +44,7 @@ internal fun HomeScreen(player:Player,nav:Nav) {
             }
             if(player.songs.isEmpty()) {
                 if(popular.isNotEmpty()) {
-                    item(key="hero") { Hero(player,spots(player,nav,recent,liked,popular,mine),inset.calculateTopPadding()) { if(state.firstVisibleItemIndex==0) state.firstVisibleItemScrollOffset.toFloat() else 0f } }
+                    item(key="hero") { Hero(player,nav,spots(player,nav,recent,liked,popular,mine),inset.calculateTopPadding()) { if(state.firstVisibleItemIndex==0) state.firstVisibleItemScrollOffset.toFloat() else 0f } }
                     forYou()
                     beside(rail) { Heading(t("Popularne na Audius")) { nav.open(Kind.Genre) } }
                     beside(rail) { Shelf(player,popular.take(15),156.dp) { player.play(popular,it,from=t("Popularne, Audius")) } }
@@ -56,7 +53,7 @@ internal fun HomeScreen(player:Player,nav:Nav) {
                 return@LazyColumn
             }
             item(key="hero") {
-                Hero(player,spots(player,nav,recent,liked,popular,mine),inset.calculateTopPadding()) { if(state.firstVisibleItemIndex==0) state.firstVisibleItemScrollOffset.toFloat() else 0f }
+                Hero(player,nav,spots(player,nav,recent,liked,popular,mine),inset.calculateTopPadding()) { if(state.firstVisibleItemIndex==0) state.firstVisibleItemScrollOffset.toFloat() else 0f }
             }
             forYou()
             val picks=picks(player,nav)
@@ -110,27 +107,22 @@ internal fun spots(player:Player,nav:Nav,recent:List<Track>,liked:List<Track>,po
     if(popular.isNotEmpty()) add(hits)
 }
 
-/** Baner ze stosem okładek. Tło bierze kolory z pierwszej z nich. */
+/** Baner ze stosem okładek. Tło bierze kolory z pierwszej z nich, a przy zmianie planszy przenika w następne. */
 @Composable
-private fun Hero(player:Player,spots:List<Spot>,top:Dp,scrolled:()->Float) {
-    val pager=rememberPagerState { spots.size }
-    val scope=rememberCoroutineScope()
-    val density=LocalDensity.current.density
-    var from by remember { mutableStateOf(0) }
+private fun Hero(player:Player,nav:Nav,spots:List<Spot>,top:Dp,scrolled:()->Float) {
+    val reel=nav.reel
+    val count=spots.size
+    val shown by remember(reel,count) { derivedStateOf { reel.current(count) } }
     val rail=LocalRail.current
     // Po wejściu na Start okładki rozkładają się jak wachlarz.
     val fan=remember { Animatable(0f) }
     LaunchedEffect(Unit) { fan.animateTo(1f,spring(.68f,130f)) }
-    Box(Modifier.fillMaxWidth().height(top+if(rail>0.dp) 400.dp else 452.dp).clipToBounds()) {
+    Box(Modifier.fillMaxWidth().height(top+if(rail>0.dp) 400.dp else 452.dp).clipToBounds().reel(reel,count,nav.player || nav.popup!=null)) {
         // Wszystkie strony są gotowe z góry, bo składanie ich w trakcie ruchu zacinało przewijanie.
-        HorizontalPager(pager,Modifier.fillMaxSize().grab(pager,{ from=pager.currentPage }) { moved ->
-            val step=if(moved<-40*density) 1 else if(moved>40*density) -1 else 0
-            pager.animateScrollToPage((from+step).coerceIn(0,spots.lastIndex),animationSpec=spring(.9f,320f))
-        },beyondViewportPageCount=spots.size) { number ->
-            val spot=spots[number]
+        spots.forEachIndexed { number,spot -> key(number) {
             val covers=spot.songs.distinctBy { it.album.ifEmpty { it.url } }.let { (it+spot.songs+player.newest).distinct() }.take(4)
-            // Tło strony jest szersze od niej, więc bez przycięcia wchodziłoby na sąsiednią.
-            BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
+            // Ukryta plansza odjeżdża na bok, żeby nie przejmowała dotyku i nie czytał jej czytnik ekranu.
+            BoxWithConstraints(Modifier.fillMaxSize().graphicsLayer { val seen=reel.cover(number,count); alpha=seen; if(seen==0f) translationX=size.width*2 }.then(if(number==shown) Modifier else Modifier.clearAndSetSemantics { })) {
                 // Na tablecie w poziomie okładki stoją obok tytułu, a w pionie za nim, jak na telefonie.
                 val room=maxWidth-rail
                 val apart=rail>0.dp && room>700.dp
@@ -138,35 +130,36 @@ private fun Hero(player:Player,spots:List<Spot>,top:Dp,scrolled:()->Float) {
                 val card=if(apart) 232.dp else w*.47f
                 fun left(deep:Int)=if(apart) maxWidth-520.dp+82.dp*deep else rail+w*(.25f+.165f*deep)
                 fun drop(deep:Int)=if(apart) 112.dp-30.dp*deep else w*(.45f-.125f*deep)-if(rail>0.dp) 36.dp else 0.dp
-                Mood(player,covers.first(),Modifier.fillMaxSize())
-                Icon(Glyph.logo,null,Modifier.offset(x=if(rail>0.dp) rail-40.dp else -w*.24f,y=top+w*(if(rail>0.dp) -.08f else .09f)).requiredSize(w*1.05f).graphicsLayer { translationY=scrolled()*.45f },tint=Color.White.copy(.20f))
+                Mood(player,covers.first(),Modifier.fillMaxSize().graphicsLayer { val grow=1f+.08f*abs(reel.away(number,count)).coerceAtMost(1f); scaleX=grow; scaleY=grow })
+                Icon(Glyph.logo,null,Modifier.offset(x=if(rail>0.dp) rail-40.dp else -w*.24f,y=top+w*(if(rail>0.dp) -.08f else .09f)).requiredSize(w*1.05f).graphicsLayer { translationY=scrolled()*.45f; translationX=reel.away(number,count).coerceIn(-1f,1f)*size.width*.12f },tint=Color.White.copy(.20f))
                 covers.asReversed().forEachIndexed { i,song ->
                     val deep=covers.lastIndex-i
                     val shape=RoundedCornerShape(26.dp)
                     Cover(player,song,Modifier.offset(x=left(deep),y=top+drop(deep)).size(card).graphicsLayer {
-                        // Dalsze okładki wolniej jadą z palcem, więc stos ma głębię.
-                        val away=(pager.currentPage-number)+pager.currentPageOffsetFraction
+                        // Dalsze okładki jadą dalej i dłużej, więc stos rozjeżdża się i składa z powrotem.
+                        val away=reel.away(number,count).coerceIn(-1f,1f)
                         val shut=1f-fan.value
-                        translationX=-away*size.width*.28f*deep-shut*size.width*.3f*deep
+                        translationX=away*size.width*(.45f+.22f*deep)-shut*size.width*.3f*deep
                         translationY=scrolled()*(.12f+.1f*deep)+shut*size.height*.22f*deep
-                        rotationZ=(-1.2f*deep*deep*.5f-.4f*deep)*fan.value
-                        val grow=1f-.12f*shut; scaleX=grow; scaleY=grow
+                        rotationZ=(-1.2f*deep*deep*.5f-.4f*deep)*fan.value+away*(5f+2f*deep)
+                        alpha=(1f-abs(away)*1.8f).coerceIn(0f,1f)
+                        val grow=(1f-.12f*shut)*(1f-.1f*abs(away)); scaleX=grow; scaleY=grow
                         shadowElevation=18.dp.toPx(); this.shape=shape; clip=true
                     })
                 }
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Transparent,.34f to Color.Transparent,.60f to Tone.base.copy(if(apart) .12f else .62f),.78f to Tone.base.copy(if(apart) .3f else .82f),1f to Tone.base)))
-                Column(Modifier.align(Alignment.BottomStart).padding(start=rail+if(apart) 34.dp else 22.dp,end=22.dp,bottom=if(apart) 78.dp else 22.dp)) {
+                Column(Modifier.align(Alignment.BottomStart).graphicsLayer { val away=reel.away(number,count).coerceIn(-1f,1f); alpha=(1f-abs(away)*2.1f).coerceIn(0f,1f); translationX=away*90.dp.toPx() }.padding(start=rail+if(apart) 34.dp else 22.dp,end=22.dp,bottom=if(apart) 78.dp else 22.dp)) {
                     Text(spot.title,Modifier.padding(bottom=16.dp).widthIn(max=if(apart) maxOf(room-600.dp,240.dp) else 330.dp).semantics { heading() },fontSize=if(apart) 40.sp else 33.sp,lineHeight=if(apart) 45.sp else 38.sp,letterSpacing=(-1).sp,fontWeight=FontWeight.Bold,color=Color.White,maxLines=2,overflow=TextOverflow.Ellipsis)
                     Row(Modifier.press(action=spot.open).height(44.dp).clip(CircleShape).background(Tone.accent).padding(horizontal=22.dp),verticalAlignment=Alignment.CenterVertically) {
                         Text(spot.button,fontSize=16.sp,fontWeight=FontWeight.SemiBold,color=Color.White)
                     }
                 }
             }
-        }
+        } }
         if(spots.size>1) Row(Modifier.align(Alignment.BottomEnd).padding(end=18.dp,bottom=28.dp).clearAndSetSemantics { }) {
             spots.indices.forEach { i ->
-                val wide by animateDpAsState(if(pager.currentPage==i) 20.dp else 7.dp)
-                Box(Modifier.height(32.dp).press { scope.launch { pager.animateScrollToPage(i,animationSpec=spring(.9f,320f)) } }.padding(horizontal=3.dp),contentAlignment=Alignment.Center) { Box(Modifier.size(wide,7.dp).clip(CircleShape).background(Color.White.copy(if(pager.currentPage==i) .95f else .4f))) }
+                val wide by animateDpAsState(if(shown==i) 20.dp else 7.dp)
+                Box(Modifier.height(32.dp).press { reel.show(i,count) }.padding(horizontal=3.dp),contentAlignment=Alignment.Center) { Box(Modifier.size(wide,7.dp).clip(CircleShape).background(Color.White.copy(if(shown==i) .95f else .4f))) }
             }
         }
     }

@@ -77,6 +77,9 @@ class PreviewTest {
     @Test fun screens() {
         shot("01-start")
         shot("02-pusta",false)
+        // Baner zatrzymany w trakcie przejścia, także między ostatnią a pierwszą planszą.
+        listOf(.2f,.5f,.8f,-.5f).forEachIndexed { i,part -> shot("baner-${i+1}") { _,n,_ -> n.reel.take(); n.reel.pull(-part) } }
+        shot("baner-5-tablet",size=2388 to 1668) { _,n,_ -> n.reel.take(); n.reel.pull(-.5f) }
         shot("03-biblioteka") { _,n,_ -> n.tab=Tab.Library }
         shot("04-zwinieta") { _,n,_ -> n.compact=true }
         shot("05-utwory") { _,n,_ -> n.tab=Tab.Library; n.open(Kind.Songs) }
