@@ -1,9 +1,9 @@
 ﻿; Instalator na Windows z własnym wyglądem. Buduje go build.yml:
 ;   python desktop/installer/scale.py out-img
-;   iscc /DVersion=0.4-beta /DApp=<folder aplikacji> /DImg=<folder obrazów> desktop/installer/FreeWave.iss
+;   iscc /DVersion=0.3.5-beta /DApp=<folder aplikacji> /DImg=<folder obrazów> desktop/installer/FreeWave.iss
 ; Tła rysuje src/desktopTest/kotlin/InstallerArt.kt.
 #ifndef Version
-  #define Version "0.4-beta"
+  #define Version "0.3.5-beta"
 #endif
 
 [Setup]
