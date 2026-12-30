@@ -50,6 +50,27 @@ FreeWave liczy polecane na urządzeniu, bez konta i bez wysyłania historii. Kod
 3. **Szuka:** bierze popularne utwory tylko z ulubionych gatunków i od ulubionych artystów. Muzyka klasyczna to nagrania [Musopen](https://archive.org/details/musopen-chopin) z domeny publicznej i utwory znanych kompozytorów z Audius.
 4. **Układa:** ocenia każdy utwór, odejmuje punkty za niedawno słuchane i pominięte, a potem dba o różnorodność: najwyżej dwa utwory jednego artysty i co piąte miejsce na nieznanego jeszcze artystę.
 
+## Dźwięk przestrzenny
+
+Włączysz go w Ustawieniach albo w menu odtwarzacza. Ma trzy siły i trzy zestawy:
+
+- **Słuchawki:** muzyka gra tak, jakby głośniki stały wokół głowy. Działa w zwykłych słuchawkach.
+- **Głośniki 5.1 i 7.1:** każdy głośnik dostaje własny kanał. Zestaw musi być włączony w ustawieniach dźwięku systemu, a gdy ma mniej głośników, muzyka gra na tych, które są.
+
+Nagrania 5.1 i 7.1 (na przykład M4A i WAV) grają tak, jak je zmiksowano. Zwykłe stereo FreeWave rozkłada sam: to, co wspólne dla obu kanałów, idzie na środek, a pogłos i szerokie dźwięki także do tyłu.
+Kod jest w Surround.kt, a jego wersja na iPhone'a w Surround.swift.
+
+| System | Słuchawki | 5.1 i 7.1 |
+| --- | :---: | :---: |
+| Android i Android TV | ✅ | ✅ |
+| Windows, macOS, Linux | ✅ | ✅ |
+| iPhone i iPad | ✅ (1) | tylko nagrania 5.1 i 7.1, przez AirPlay lub HDMI |
+
+1. W AirPods i innych słuchawkach z dźwiękiem przestrzennym Apple robi to system. W pozostałych liczy go FreeWave, ale nie na muzyce z SoundCloud.
+
+Na komputerze utwór z sieci najpierw się pobiera, więc z dźwiękiem przestrzennym rusza chwilę później. Linux potrzebuje programu `ffmpeg`, a bez niego gra zwyczajnie.
+Nie działa na YouTube i przez Chromecast. Test na prawdziwych dekoderach i wyjściach: .github/workflows/space-test.yml.
+
 ## Wyłącznik, korektor, kopia i import
 
 - **Wyłącznik czasowy** zatrzyma muzykę po wybranym czasie albo po bieżącym utworze. Może powoli ściszać i dograć piosenkę do końca. W pokoju wychodzisz sam, a inni słuchają dalej. Kod jest w Model.kt i Sleep.kt.

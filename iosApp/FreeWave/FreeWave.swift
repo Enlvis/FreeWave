@@ -36,6 +36,32 @@ final class Player: NSObject, ObservableObject, AppleAudio, UIDocumentPickerDele
         equalizer.set(gains.map { $0.doubleValue })
         if let item = player?.currentItem { equalizer.attach(to: item) }
     }
+    /// Siła dźwięku przestrzennego albo nic, gdy jest wyłączony.
+    private var depth: Int?
+    private var listening: NSObjectProtocol?
+    func surround(on: Bool, depth: Int32) {
+        self.depth = on ? Int(depth) : nil
+        if on, listening == nil {
+            listening = NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] _ in self?.wrap() }
+        }
+        wrap()
+    }
+    /// AirPods i inne słuchawki Apple mają własny dźwięk przestrzenny, który działa też na muzyce z SoundCloud. Dla pozostałych liczymy go sami.
+    /// Głośników nie ruszamy, a nagrania 5.1 idą na AirPlay i HDMI bez zmian.
+    private func wrap() {
+        let outputs = AVAudioSession.sharedInstance().currentRoute.outputs
+        let worn = outputs.contains { [.headphones, .bluetoothA2DP, .bluetoothLE, .usbAudio].contains($0.portType) }
+        let ready = outputs.contains { $0.isSpatialAudioEnabled }
+        equalizer.surround(worn && !ready ? depth ?? -1 : -1)
+        guard let item = player?.currentItem else { return }
+        spread(item)
+        equalizer.attach(to: item)
+    }
+    private func spread(_ item: AVPlayerItem) {
+        item.allowedAudioSpatializationFormats = depth == nil ? usual : .monoStereoAndMultichannel
+    }
+    /// To, na co system pozwala sam z siebie.
+    private let usual = AVPlayerItem(asset: AVMutableComposition()).allowedAudioSpatializationFormats
     @Published var video: Clip?
     /// Oficjalne odtwarzacze YouTube i SoundCloud. Innych adresów nie otwieramy.
     func showPage(address: String) {
@@ -124,12 +150,14 @@ final class Player: NSObject, ObservableObject, AppleAudio, UIDocumentPickerDele
         guard let source = url.hasPrefix("https://") ? URL(string: url) : Player.folder.appendingPathComponent(url) else { broken = true; return }
         do {
             try AVAudioSession.sharedInstance().setCategory(.playback)
+            try AVAudioSession.sharedInstance().setSupportsMultichannelContent(true)
             try AVAudioSession.sharedInstance().setActive(true)
         } catch { broken = true; return }
         let item = AVPlayerItem(url: source)
         finish = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
             self?.ended = true
         }
+        if depth != nil { spread(item) }
         equalizer.attach(to: item)
         let p = AVPlayer(playerItem: item)
         p.volume = gain

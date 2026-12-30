@@ -17,6 +17,11 @@ internal class FakeAudio:Audio {
     override val tunable=true
     var shaped=emptyList<Float>()
     override fun equalize(gains:List<Float>) { shaped=gains }
+    override var stages=Rig.entries.toList()
+    var space:Space?=null
+    override fun surround(space:Space?) { this.space=space }
+    var count=0
+    override fun speakers(done:(Int)->Unit)=done(count)
     val images=mutableMapOf<String,ByteArray>()
     override fun imageFile(name:String)=images[name]
     override fun putImage(name:String,data:ByteArray) { images[name]=data }

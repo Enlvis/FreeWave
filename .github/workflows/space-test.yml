@@ -1,0 +1,52 @@
+name: Dźwięk przestrzenny
+# Uruchamiany ręcznie: prawdziwe dekodery i wyjście dźwięku na Windows, macOS i Linuksie.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  files:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && sh .github/tests/space.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: proba, path: proba, retention-days: 1 }
+  play:
+    needs: files
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-15-intel, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run: { shell: bash }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21", cache: gradle }
+      - uses: actions/download-artifact@v4
+        with: { name: proba, path: proba }
+      # Serwery nie mają karty dźwiękowej, więc dostają udawaną.
+      - name: Karta dźwiękowa w Linuksie
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg pulseaudio libasound2-plugins
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=kino channels=6 channel_map=front-left,front-right,front-center,lfe,rear-left,rear-right
+          pactl set-default-sink kino
+          printf 'pcm.!default pulse\nctl.!default pulse\n' > ~/.asoundrc
+      - name: Karta dźwiękowa w Windows
+        if: runner.os == 'Windows'
+        run: |
+          git clone -q --depth 1 https://github.com/LABSN/sound-ci-helpers ../dzwiek
+          cd ../dzwiek && powershell -ExecutionPolicy Bypass -File windows/setup_sound.ps1
+      - name: Karta dźwiękowa na Macu
+        if: runner.os == 'macOS'
+        run: brew install --cask blackhole-16ch && sudo killall coreaudiod || true
+      - run: |
+          sh gradlew -Dorg.gradle.jvmargs=-Xmx4g -PskipAndroid desktopTest --tests SpaceSoundTest --tests SurroundTest --info --console=plain > log.txt 2>&1 && ok=0 || ok=1
+          grep -aE '::notice|FAILED|^e: |AssertionError|IllegalState' log.txt | sort -u | head -60 || true
+          exit $ok
+        env: { SPACE: "1" }

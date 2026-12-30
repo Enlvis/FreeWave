@@ -13,6 +13,7 @@ FreeWave 0.3.7 beta: Twoje pliki i muzyka z otwartych serwisów, na telefonie, t
 
 ## Nowe w 0.3.7 beta
 
+- Dźwięk przestrzenny w Ustawieniach i w menu odtwarzacza: w zwykłych słuchawkach albo na głośnikach 5.1 i 7.1. Nagrania 5.1 i 7.1 grają tak, jak je zmiksowano
 - Status w Discordzie ma stały tytuł FreeWave, a pod nim nazwę piosenki i artystę
 
 ## Nowe w 0.3.6 beta
@@ -80,4 +81,5 @@ FreeWave 0.3.7 beta: Twoje pliki i muzyka z otwartych serwisów, na telefonie, t
 - Utwory, z których SoundCloud udostępnia tylko fragment, nie pojawiają się w wynikach
 - W oknie logowania SoundCloud działa tylko e-mail i hasło. Przy koncie z Google, Apple lub Facebooka i na komputerze trzeba wkleić token
 - FreeWave łączy się z SoundCloud bez oficjalnego API, więc ta część może kiedyś przestać działać
+- Z dźwiękiem przestrzennym utwory z sieci na komputerze ruszają chwilę później, a Linux potrzebuje programu `ffmpeg`. Na iPhonie muzyka z SoundCloud brzmi przestrzennie tylko w słuchawkach z dźwiękiem przestrzennym Apple
 - Na komputerze długie miksy z SoundCloud ruszają z opóźnieniem

@@ -1,33 +1,43 @@
 import AVFoundation
 import os
 
-/// Korektor: dziesięć filtrów na każdy kanał. AVPlayer oddaje dźwięk tuż przed zagraniem, a my zmieniamy go w miejscu.
+/// Korektor i dźwięk przestrzenny: dziesięć filtrów na każdy kanał, a za nimi Surround.swift. AVPlayer oddaje dźwięk tuż przed zagraniem, a my zmieniamy go w miejscu.
 final class Equalizer {
     /// Te same pasma ma lista tones w Equalizer.kt.
     static let tones: [Double] = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]
     private var on = false
+    private var wide = false
     /// Wątek dźwięku nie może czekać, więc gdy zamek jest zajęty, bierze ustawienia przy następnej porcji.
-    fileprivate let wanted = OSAllocatedUnfairLock(uncheckedState: (gains: [Double](repeating: 0, count: Equalizer.tones.count), turn: 1))
+    fileprivate let wanted = OSAllocatedUnfairLock(uncheckedState: (gains: [Double](repeating: 0, count: Equalizer.tones.count), turn: 1, depth: -1))
 
     /// Pusta lista wyłącza korektor.
     func set(_ gains: [Double]) {
         on = gains.count == Equalizer.tones.count
         let next = on ? gains : [Double](repeating: 0, count: Equalizer.tones.count)
-        wanted.withLockUnchecked { $0 = (next, $0.turn + 1) }
+        wanted.withLockUnchecked { $0.gains = next; $0.turn += 1 }
+    }
+
+    /// Siła dźwięku przestrzennego: 0, 1 albo 2. Ujemna go wyłącza.
+    func surround(_ depth: Int) {
+        wide = depth >= 0
+        wanted.withLockUnchecked { $0.depth = min(depth, 2); $0.turn += 1 }
     }
 
     /// Podpina filtry do utworu. Ścieżkę dźwięku z sieci widać dopiero po chwili, dlatego dzieje się to w tle.
     func attach(to item: AVPlayerItem) {
-        guard on, item.audioMix == nil else { return }
+        guard on || wide, item.audioMix == nil else { return }
         Task { @MainActor [weak item, weak self] in
             guard let track = try? await item?.asset.loadTracks(withMediaType: .audio).first,
                   let self, let item, item.audioMix == nil else { return }
-            item.audioMix = self.mix(for: track)
+            let format = try? await track.load(.formatDescriptions).first
+            guard item.audioMix == nil else { return }
+            item.audioMix = self.mix(for: track, Seat.order(format))
         }
     }
 
-    func mix(for track: AVAssetTrack) -> AVAudioMix? {
-        let filters = Unmanaged.passRetained(Filters(self))
+    /// [seats] mówi, który kanał pliku jest którym głośnikiem.
+    func mix(for track: AVAssetTrack, _ seats: [Seat]) -> AVAudioMix? {
+        let filters = Unmanaged.passRetained(Filters(self, seats))
         var calls = MTAudioProcessingTapCallbacks(
             version: kMTAudioProcessingTapCallbacksVersion_0,
             clientInfo: filters.toOpaque(),
@@ -59,6 +69,9 @@ private final class Filters {
     private static let bands = Equalizer.tones.count
     private static let channels = 8
     private let source: Equalizer
+    private let seats: [Seat]
+    private var surround: Surround?
+    private var depth = -1
     private var turn = 0
     private var rate = 44100.0
     private var ready = false
@@ -68,8 +81,9 @@ private final class Filters {
     /// Dwie zapamiętane wartości na filtr w każdym kanale.
     private let memory = UnsafeMutablePointer<Double>.allocate(capacity: bands * channels * 2)
 
-    init(_ source: Equalizer) {
+    init(_ source: Equalizer, _ seats: [Seat]) {
         self.source = source
+        self.seats = seats
         used.initialize(repeating: false, count: Filters.bands)
         shape.initialize(repeating: 0, count: Filters.bands * 5)
         memory.initialize(repeating: 0, count: Filters.bands * Filters.channels * 2)
@@ -80,6 +94,7 @@ private final class Filters {
         ready = format.mFormatID == kAudioFormatLinearPCM && format.mFormatFlags & kAudioFormatFlagIsFloat != 0 && format.mBitsPerChannel == 32
         rate = format.mSampleRate
         turn = 0
+        surround = Surround(rate: rate, channels: Int(format.mChannelsPerFrame), seats: seats)
         memory.update(repeating: 0, count: Filters.bands * Filters.channels * 2)
     }
 
@@ -87,6 +102,8 @@ private final class Filters {
         _ = source.wanted.withLockIfAvailableUnchecked { now in
             guard now.turn != turn else { return }
             turn = now.turn
+            if depth < 0, now.depth >= 0 { surround?.clear() }
+            depth = now.depth
             for band in 0..<Filters.bands { build(band, now.gains[band]) }
         }
     }
@@ -137,5 +154,6 @@ private final class Filters {
                 channel += 1
             }
         }
+        if depth >= 0 { surround?.run(list, Int(frames), depth) }
     }
 }

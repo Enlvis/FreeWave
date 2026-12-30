@@ -114,6 +114,17 @@ class ExtrasTest {
         s.player.tune(false); assertTrue(s.audio.shaped.isEmpty()); assertEquals(1f,s.audio.level)
         s.player.tune(presets[2].gains); assertEquals(1f,s.audio.level)
     }
+    @Test fun spatialSoundIsRememberedAndMovesWithTheBackup() {
+        val s=Set(); assertNull(s.audio.space); assertFalse(s.player.spacious)
+        s.player.space(Rig.Five); s.player.space(2); assertEquals(Space(Rig.Five,2),s.audio.space)
+        val audio=FakeAudio(); assertTrue(Player(audio,s.store).spacious); assertEquals(Space(Rig.Five,2),audio.space)
+        // Telefon Apple zna tylko słuchawki.
+        val phone=FakeAudio().apply { stages=listOf(Rig.Headphones) }; Player(phone,MemoryStore()).adopt(Saved.read(s.player.backup(),true)!!)
+        assertEquals(Space(Rig.Headphones,2),phone.space)
+        s.player.space(false); assertNull(s.audio.space)
+        val broken=Saved.read("""{"songs":[],"stage":"Nic","depth":9}""",true)!!; assertEquals(Rig.Headphones,broken.stage); assertEquals(1,broken.depth)
+        assertTrue((Rig.entries.map { it.label }+depths).all { it in words })
+    }
     @Test fun curveAndPresets() {
         val gains=presets[1].gains
         assertEquals(6f,gainAt(gains,20.0)); assertEquals(4f,gainAt(gains,125.0)); assertEquals(0f,gainAt(gains,20000.0)); assertEquals(4.5f,gainAt(gains,88.4),.05f)

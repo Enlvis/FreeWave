@@ -161,6 +161,11 @@ class PreviewTest {
         shot("kor-2-pc",size=window) { p,n,_ -> n.open(Kind.Settings); p.tune(presets[1].gains); n.tuning=true }
         shot("kor-3-tv",tv=true) { p,n,_ -> n.open(Kind.Settings); p.tune(presets[1].gains) }
         shot("kor-4-maly",size=720 to 1280) { _,n,_ -> n.tuning=true }
+        shot("prz-1-telefon") { p,n,a -> n.player=true; a.playing=true; p.space(true); p.poll(); n.spacing=true }
+        shot("prz-2-pc",size=window) { p,n,a -> n.open(Kind.Settings); a.count=2; a.playing=true; p.space(Rig.Seven); p.poll(); n.spacing=true }
+        shot("prz-3-tv",tv=true) { p,n,_ -> n.open(Kind.Settings); p.space(Rig.Five) }
+        shot("prz-4-maly",size=720 to 1280) { _,n,_ -> n.spacing=true }
+        shot("prz-5-ustawienia") { p,n,_ -> n.open(Kind.Settings); p.space(Rig.Five) }
         shot("kopia-1-telefon") { _,n,_ -> n.open(Kind.Settings); n.popup="backup" }
         shot("import-1-telefon") { _,n,_ -> n.tab=Tab.Library; n.open(Kind.Playlists); n.popup="import" }
         shot("import-2-wynik",size=window) { p,n,_ ->

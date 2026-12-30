@@ -119,7 +119,7 @@ internal fun TubeWindow(player:Player,nav:Nav,rail:Dp) {
         val top=edges.calculateTopPadding()
         val stage=stage(maxWidth,maxHeight,top,edges.calculateLeftPadding(side))
         val sheet=nav.menu!=null || nav.popup!=null || nav.picking || nav.casting || nav.dressing!=null
-        val page=nav.rooming || nav.dozing || nav.tuning
+        val page=nav.rooming || nav.dozing || nav.tuning || nav.spacing
         val full=nav.player && !sheet && !page
         val corner=maxWidth-edges.calculateRightPadding(side)-tubeSmall-12.dp
         // Panele wysuwają się od dołu, więc okienko ucieka wtedy do góry.

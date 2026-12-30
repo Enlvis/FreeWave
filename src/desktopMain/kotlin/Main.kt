@@ -40,15 +40,16 @@ import kotlinx.coroutines.runBlocking
 
 class DesktopAudio : Audio {
     @Volatile private var player:MediaPlayer? = null
-    @Volatile override var ended = false
+    @Volatile private var over = false
     @Volatile override var failed = false
     /** Powód błędu dla --check. */
     @Volatile var problem=""
         private set
     private var gain=1f
-    override val playing get() = player?.status == MediaPlayer.Status.PLAYING
-    override val time get() = player?.currentTime?.toSeconds() ?: 0.0
-    override val duration get() = player?.totalDuration?.toSeconds() ?: 0.0
+    override val playing get() = room?.playing ?: (player?.status == MediaPlayer.Status.PLAYING)
+    override val time get() = room?.time ?: player?.currentTime?.toSeconds() ?: 0.0
+    override val duration get() = room?.duration ?: player?.totalDuration?.toSeconds() ?: 0.0
+    override val ended get() = over || room?.ended==true
 
     override fun pick(add:(List<Track>)->Unit)=read(choose(t("Dodaj muzykę"),sounds,true),add)
     override val files:Files=DesktopFiles(::describe)
@@ -99,7 +100,7 @@ class DesktopAudio : Audio {
     }
     override fun image(name:String):ImageBitmap?=javax.imageio.ImageIO.read(File(pictures,name))?.toComposeImageBitmap()
     override fun decode(data:ByteArray):ImageBitmap?=skiaImage(data)
-    override val loading get()=(finding || player?.status==MediaPlayer.Status.UNKNOWN) && !failed
+    override val loading get()=(finding || room?.started==false || player?.status==MediaPlayer.Status.UNKNOWN) && !failed
     override fun dropImage(name:String) { File(pictures,name).delete() }
     override fun imageFile(name:String):ByteArray?=runCatching { File(pictures,name).readBytes() }.getOrNull()
     override fun putImage(name:String,data:ByteArray) { runCatching { pictures.mkdirs(); File(pictures,name).writeBytes(data) } }
@@ -117,55 +118,120 @@ class DesktopAudio : Audio {
     }
     override val tunable=true
     @Volatile private var levels=emptyList<Float>()
-    override fun equalize(gains:List<Float>) { levels=gains; Platform.runLater { player?.let(::shape) } }
+    override fun equalize(gains:List<Float>) { levels=gains; room?.gains=gains; Platform.runLater { player?.let(::shape) } }
     /** JavaFX ma od razu dziesięć pasm z tymi samymi środkami co [tones]. */
     private fun shape(p:MediaPlayer) {
         p.audioEqualizer.bands.forEachIndexed { i,band -> band.gain=(levels.getOrNull(i) ?: 0f).toDouble().coerceIn(EqualizerBand.MIN_GAIN,EqualizerBand.MAX_GAIN) }
         p.audioEqualizer.isEnabled=levels.isNotEmpty()
     }
+    override val stages=Rig.entries
+    override fun speakers(done:(Int)->Unit) { Thread { val count=countSpeakers(); SwingUtilities.invokeLater { done(count) } }.apply { isDaemon=true }.start() }
+    /** Odtwarzacz dźwięku przestrzennego. Gdy gra, [player] jest pusty. */
+    @Volatile private var room:SpaceSound?=null
+    @Volatile private var space:Space?=null
+    /** Adres, z którego gra bieżący utwór, już po przekierowaniach i złożeniu. */
+    @Volatile private var opened:String?=null
+    /** Miejsce i stan, do których wraca utwór po zmianie odtwarzacza. Szybkie przełączanie go nie gubi. */
+    @Volatile private var resume:Pair<Double,Boolean>?=null
+    override fun surround(space:Space?) {
+        val old=this.space
+        this.space=space
+        if((old==null)==(space==null)) { if(space!=null) room?.space=space; return }
+        val address=opened ?: return
+        if(ended || failed) return
+        // Zmiana odtwarzacza w trakcie utworu: ten sam moment i ten sam stan.
+        val (at,go)=resume ?: (time to (playing || loading))
+        resume=at to go
+        val mine=turn.incrementAndGet()
+        finding=true
+        room?.close(); room=null
+        Platform.runLater { player?.dispose(); player=null }
+        work(mine) { enter(address,mine,at,go) }
+    }
     /** Numer ostatniego polecenia. Spóźniona odpowiedź sieci na starsze niczego już nie włączy. */
     private val turn=AtomicInteger()
     @Volatile private var finding=false
+    private fun work(mine:Int,job:()->Unit) {
+        Thread { try { job() } catch(e:Exception) { if(turn.get()==mine) { problem="$e"; failed=true; finding=false } } }.apply { isDaemon=true }.start()
+    }
     override fun start(url:String) {
         val mine=turn.incrementAndGet()
-        ended=false
+        over=false
         failed=false
         problem=""
         finding=true
+        opened=null
+        resume=null
+        room?.close(); room=null
         Platform.runLater { player?.dispose(); player=null }
-        Thread {
-            val address=try {
-                if(turn.get()==mine) sweep()
-                if(".m3u8" in url) {
-                    gather(url,music) { turn.get()==mine }?.toURI()?.toASCIIString() ?: return@Thread
-                } else if(url.startsWith("https://")) follow(url) else url
-            } catch(e:Exception) {
-                if(turn.get()==mine) { problem="$e"; failed=true; finding=false }
-                return@Thread
-            }
-            Platform.runLater { open(address,mine) }
-        }.apply { isDaemon=true }.start()
+        work(mine) {
+            if(turn.get()==mine) sweep()
+            val address=if(".m3u8" in url) gather(url,music) { turn.get()==mine }?.toURI()?.toASCIIString() ?: return@work
+                else if(url.startsWith("https://")) follow(url) else url
+            enter(address,mine)
+        }
     }
-    private fun open(address:String,mine:Int) {
+    /** Wybiera odtwarzacz: własny dla dźwięku przestrzennego, a poza tym JavaFX. */
+    private fun enter(address:String,mine:Int,at:Double=0.0,go:Boolean=true) {
+        val space=space
+        if(space==null) { Platform.runLater { open(address,mine,at,go) }; return }
+        val file=if(address.startsWith("https://")) fetch(address,mine) ?: return else File(URI(address))
+        synchronized(this) {
+            if(turn.get()!=mine) return
+            // Ktoś wyłączył dźwięk przestrzenny, zanim utwór się pobrał.
+            val now=this.space ?: run { Platform.runLater { open(address,mine,at,go) }; return }
+            opened=address
+            resume=null
+            room=SpaceSound(file,music,now,at,!go,{ why ->
+                // Bez kodeka albo wolnego wyjścia lepiej zagrać zwyczajnie niż wcale.
+                skipped=why
+                Platform.runLater { val was=synchronized(this) { room }; if(turn.get()==mine && was!=null) { val then=was.time; room=null; open(address,mine,then,was.going) } }
+            }).also { it.gains=levels; it.volume=gain }
+            finding=false
+        }
+    }
+    /** Powód, dla którego dźwięk przestrzenny nie zagrał. Widzi go --check. */
+    @Volatile var skipped=""
+        private set
+    /** Własny odtwarzacz czyta tylko z dysku, więc utwór z sieci najpierw trafia do pliku. */
+    private fun fetch(address:String,mine:Int):File? {
+        music.mkdirs()
+        val file=File.createTempFile("utwor",address.substringBefore('?').substringAfterLast('/').substringAfterLast('.',"mp3").filter(Char::isLetterOrDigit).take(5).let { ".${it.ifEmpty { "mp3" }}" },music)
+        val link=URI(address).toURL().openConnection().apply { connectTimeout=10000; readTimeout=15000 }
+        link.getInputStream().use { from -> file.outputStream().use { to ->
+            val part=ByteArray(65536)
+            while(true) {
+                if(turn.get()!=mine) { to.close(); file.delete(); return null }
+                val n=from.read(part)
+                if(n<0) break
+                to.write(part,0,n)
+            }
+        } }
+        return file
+    }
+    private fun open(address:String,mine:Int,at:Double=0.0,go:Boolean=true) {
         if(turn.get()!=mine) return
         finding=false
-        fun fail(why:String) { if(windows && address.startsWith("file:") && !address.endsWith(".wav")) decode(address,mine,why) else { problem=why; failed=true } }
+        opened=address
+        resume=null
+        fun fail(why:String) { if(windows && address.startsWith("file:") && !address.endsWith(".wav")) decode(address,mine,why,at,go) else { problem=why; failed=true } }
         try {
             val p=MediaPlayer(Media(address))
             player=p
-            p.setOnEndOfMedia { if(player===p) ended=true }
+            p.setOnEndOfMedia { if(player===p) over=true }
             p.setOnError { if(player===p) { player=null; p.dispose(); fail("${p.error}") } }
-            p.volume=gain.toDouble(); shape(p); p.play()
+            if(at>0) p.setOnReady { p.seek(Duration.seconds(at)) }
+            p.volume=gain.toDouble(); shape(p); if(go) p.play()
         } catch(e:Exception) { fail("$e") }
     }
     /** Druga próba na Windows bez dekodera AAC, z którego korzysta JavaFX. */
-    private fun decode(address:String,mine:Int,why:String) {
+    private fun decode(address:String,mine:Int,why:String,at:Double,go:Boolean) {
         finding=true
         Thread {
             val file=runCatching { music.mkdirs(); toWav(File(URI(address)),File.createTempFile("utwor",".wav",music)) { turn.get()==mine } }
             Platform.runLater {
                 if(turn.get()!=mine) return@runLater
-                file.getOrNull()?.let { open(it.toURI().toASCIIString(),mine) } ?: run { finding=false; problem="$why, ${file.exceptionOrNull()}"; failed=true }
+                file.getOrNull()?.let { open(it.toURI().toASCIIString(),mine,at,go) } ?: run { finding=false; problem="$why, ${file.exceptionOrNull()}"; failed=true }
             }
         }.apply { isDaemon=true }.start()
     }
@@ -179,10 +245,10 @@ class DesktopAudio : Audio {
         link.inputStream.use { }
         "${link.url}"
     }.getOrDefault(url)
-    override fun volume(level:Float) { gain=level; Platform.runLater { player?.volume=level.toDouble() } }
-    override fun toggle() = Platform.runLater { if(playing) player?.pause() else player?.play() }
-    override fun stop() { turn.incrementAndGet(); finding=false; ended=false; Platform.runLater { player?.dispose(); player=null } }
-    override fun seek(seconds:Double) = Platform.runLater { ended=false; player?.seek(Duration.seconds(seconds)) }
+    override fun volume(level:Float) { gain=level; room?.volume=level; Platform.runLater { player?.volume=level.toDouble() } }
+    override fun toggle() { room?.toggle() ?: Platform.runLater { if(playing) player?.pause() else player?.play() } }
+    override fun stop() { turn.incrementAndGet(); finding=false; over=false; opened=null; resume=null; room?.close(); room=null; Platform.runLater { player?.dispose(); player=null } }
+    override fun seek(seconds:Double) { room?.seek(seconds) ?: Platform.runLater { over=false; player?.seek(Duration.seconds(seconds)) } }
 }
 
 class FileStore(private val file:File) : Store {
@@ -345,7 +411,11 @@ private fun check(audio:DesktopAudio,report:File) {
         audio.start(quiet.toURI().toASCIIString())
         Thread.sleep(1000)
         for(i in 1..20) if(audio.time<.5 && !audio.failed) Thread.sleep(500)
-        report.writeText("okno: $window\npasek: $bar\nutwory: ${songs.getOrNull()?.size ?: songs.exceptionOrNull()}\ndźwięk z Audius: $net\ndźwięk z SoundCloud: $cloudy\ndźwięk z pliku: ${audio.time} s z ${audio.duration}, ${audio.problem.ifEmpty { "bez błędu" }}\n")
+        val plain="${audio.time} s z ${audio.duration}, ${audio.problem.ifEmpty { "bez błędu" }}"
+        audio.surround(Space(Rig.Headphones,1)); audio.start(quiet.toURI().toASCIIString())
+        for(i in 1..20) if(audio.time<.5 && !audio.failed) Thread.sleep(500)
+        val wide="${audio.time} s z ${audio.duration}, głośniki ${countSpeakers()}, ${audio.skipped.ifEmpty { "bez błędu" }}"
+        report.writeText("okno: $window\npasek: $bar\nutwory: ${songs.getOrNull()?.size ?: songs.exceptionOrNull()}\ndźwięk z Audius: $net\ndźwięk z SoundCloud: $cloudy\ndźwięk z pliku: $plain\ndźwięk przestrzenny: $wide\n")
         Runtime.getRuntime().halt(if(window && heard) 0 else 1)
     }.start()
 }
