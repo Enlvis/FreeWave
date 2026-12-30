@@ -107,7 +107,7 @@ internal fun cloudFormats(row:JsonObject):List<String> {
 }
 
 /** Zalogowana osoba. */
-internal data class Person(val id:String,val name:String)
+internal data class Member(val id:String,val name:String)
 /** To, na co wskazuje link: jeden utwór albo playlista lub profil w [disc]. */
 internal data class Opened(val disc:Disc?,val songs:List<Track>)
 
@@ -210,16 +210,16 @@ internal class Cloud(private val web:Web) {
         error("Brak dźwięku")
     }
 
-    suspend fun me(token:String):Person {
+    suspend fun me(token:String):Member {
         val row=get("/me",token).jsonObject
         val id=row.text("id")
         check(digits.matches(id))
-        return Person(id,row.text("username").trim().ifEmpty { "SoundCloud" })
+        return Member(id,row.text("username").trim().ifEmpty { "SoundCloud" })
     }
     /** Polubione od najnowszych. */
-    suspend fun likes(token:String,person:Person)=all("/users/${person.id}/track_likes?limit=100",token).mapNotNull { cloudTrack(it.child("track") ?: it) }.distinctBy { it.url }
+    suspend fun likes(token:String,person:Member)=all("/users/${person.id}/track_likes?limit=100",token).mapNotNull { cloudTrack(it.child("track") ?: it) }.distinctBy { it.url }
     /** Własne i polubione playlisty z utworami. Playlista, która nie odpowie, zostaje pominięta. */
-    suspend fun playlists(token:String,person:Person):List<Pair<Disc,List<Track>>> = coroutineScope {
+    suspend fun playlists(token:String,person:Member):List<Pair<Disc,List<Track>>> = coroutineScope {
         val sets=all("/users/${person.id}/playlists/liked_and_owned?limit=50",token,100).mapNotNull { cloudSet(it.child("playlist") ?: it) }.distinctBy { it.id }
         sets.chunked(4).flatMap { part -> part.map { async { runCatchingNetwork { set(it.id.removePrefix("set-"),token) } } }.awaitAll() }.filterNotNull()
     }
