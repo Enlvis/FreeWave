@@ -12,7 +12,7 @@ on:
         options: [android.py, extras.py, cloud.py]
         default: android.py
 permissions:
-  contents: read
+  contents: write
   actions: read
 jobs:
   emulator:
@@ -44,3 +44,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: ekrany, path: shots, retention-days: 3 }
+      - if: always()
+        run: |
+          cd shots && git init -q -b zrzuty-soundcloud-android . && git add -A && git -c user.name=ci -c user.email=ci@localhost commit -qm emulator
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" zrzuty-soundcloud-android
