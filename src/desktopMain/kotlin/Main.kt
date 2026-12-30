@@ -135,24 +135,37 @@ class DesktopAudio : Audio {
         Platform.runLater { player?.dispose(); player=null }
         Thread {
             val address=try {
+                if(turn.get()==mine) sweep()
                 if(".m3u8" in url) {
-                    if(turn.get()==mine) sweep()
                     gather(url,music) { turn.get()==mine }?.toURI()?.toASCIIString() ?: return@Thread
                 } else if(url.startsWith("https://")) follow(url) else url
             } catch(e:Exception) {
                 if(turn.get()==mine) { problem="$e"; failed=true; finding=false }
                 return@Thread
             }
+            Platform.runLater { open(address,mine) }
+        }.apply { isDaemon=true }.start()
+    }
+    private fun open(address:String,mine:Int) {
+        if(turn.get()!=mine) return
+        finding=false
+        fun fail(why:String) { if(windows && address.startsWith("file:") && !address.endsWith(".wav")) decode(address,mine,why) else { problem=why; failed=true } }
+        try {
+            val p=MediaPlayer(Media(address))
+            player=p
+            p.setOnEndOfMedia { if(player===p) ended=true }
+            p.setOnError { if(player===p) { player=null; p.dispose(); fail("${p.error}") } }
+            p.volume=gain.toDouble(); shape(p); p.play()
+        } catch(e:Exception) { fail("$e") }
+    }
+    /** Druga próba na Windows bez dekodera AAC, z którego korzysta JavaFX. */
+    private fun decode(address:String,mine:Int,why:String) {
+        finding=true
+        Thread {
+            val file=runCatching { music.mkdirs(); toWav(File(URI(address)),File.createTempFile("utwor",".wav",music)) { turn.get()==mine } }
             Platform.runLater {
                 if(turn.get()!=mine) return@runLater
-                finding=false
-                try {
-                    val p=MediaPlayer(Media(address))
-                    player=p
-                    p.setOnEndOfMedia { if(player===p) ended=true }
-                    p.setOnError { if(player===p) { problem="${p.error}"; failed=true } }
-                    p.volume=gain.toDouble(); shape(p); p.play()
-                } catch(e:Exception) { problem="$e"; failed=true }
+                file.getOrNull()?.let { open(it.toURI().toASCIIString(),mine) } ?: run { finding=false; problem="$why, ${file.exceptionOrNull()}"; failed=true }
             }
         }.apply { isDaemon=true }.start()
     }
