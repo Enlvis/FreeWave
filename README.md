@@ -1,6 +1,6 @@
-<p align="center"><img src="assets/logo_wo_bg.png" width="128" alt="Logo FreeWave"></p>
-
-<h1 align="center">FreeWave</h1>
+<h1 align="center">
+  <img src="assets/logo_wo_bg.png" width="62" align="absmiddle" alt="MetroWave"> FreeWave
+</h1>
 
 Odtwarzacz na telefon, tablet, telewizor i komputer: Twoje pliki oraz muzyka z otwartych serwisów, bez reklam. Wspólny interfejs w Kotlinie
 i Compose Multiplatform jest w src/commonMain. Kod jest na [licencji GNU GPL 3.0 z wyjątkiem dla Google Cast](#licencja).
