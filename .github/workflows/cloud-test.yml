@@ -2,6 +2,8 @@ name: SoundCloud test
 # Uruchamiany ręcznie: szuka i gra prawdziwe utwory z SoundCloud.
 on:
   workflow_dispatch:
+  push:
+    branches: [soundcloud]
 permissions:
   contents: read
 jobs:
