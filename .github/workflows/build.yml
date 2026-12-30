@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 env:
   JVM: "-Dorg.gradle.jvmargs=-Xmx4g"
-  VERSION: 0.3.5-beta
+  VERSION: 0.3.6-beta
 
 jobs:
   tests:

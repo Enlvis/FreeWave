@@ -52,7 +52,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Deb)
             packageName = "FreeWave"
-            packageVersion = "0.3.5"
+            packageVersion = "0.3.6"
             description = "Odtwarzacz muzyki FreeWave"
             vendor = "FreeWave"
             modules("java.logging", "java.management", "java.xml", "jdk.crypto.ec", "jdk.jfr", "jdk.unsupported")
@@ -68,7 +68,7 @@ compose.desktop {
                 iconFile.set(file("desktop/icon.icns"))
                 bundleID = "app.freewave.music"
                 // Mac nie przyjmuje numeru zaczynającego się od zera.
-                packageVersion = "1.0.4"
+                packageVersion = "1.0.5"
             }
         }
     }

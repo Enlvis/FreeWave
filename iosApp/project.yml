@@ -9,7 +9,7 @@ targets:
       path: FreeWave/Info.plist
       properties:
         CFBundleDisplayName: FreeWave
-        CFBundleShortVersionString: "0.3.5"
+        CFBundleShortVersionString: "0.3.6"
         CFBundleVersion: "3"
         CADisableMinimumFrameDurationOnPhone: true
         UIUserInterfaceStyle: Dark
