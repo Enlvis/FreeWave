@@ -172,6 +172,7 @@ internal class Importer(private val player:Player,private val catalog:Catalog,pr
         if(folder.isNotEmpty() && song.link.isNotEmpty()) runCatchingNetwork { player.audio.files?.find(folder,song.link) }?.let { return it }
         if(song.name.isEmpty() || song.artist.isEmpty()) return null
         val words=song.artist.split(',',';').first().trim()+" "+song.name
+        ask { catalog.cloud.search(words) }?.firstOrNull { matches(song,it,true) }?.let { return it }
         ask { catalog.audius(words) }?.firstOrNull { matches(song,it,true) }?.let { return it }
         return if(!validKey(player.jamendo)) null else ask { catalog.jamendo(words,player.jamendo) }?.firstOrNull { matches(song,it,true) }
     }
@@ -189,7 +190,7 @@ internal fun ColumnScope.ImportPopup(player:Player,nav:Nav,close:()->Unit) {
     if(job==null) {
         Note(t("Wybierz plik CSV albo M3U, na przykład playlistę ze Spotify zapisaną przez Exportify lub TuneMyMusic."))
         Spacer(Modifier.height(10.dp))
-        Note(t("Utwory szukają się w Twojej bibliotece, a potem w Audius i Jamendo. Duże wytwórnie rzadko tam są, więc część piosenek może się nie znaleźć."))
+        Note(t("Utwory szukają się w Twojej bibliotece, a potem w SoundCloud, Audius i Jamendo. Część piosenek może się nie znaleźć."))
         if(wrong) { Spacer(Modifier.height(12.dp)); Note(t("Nie widzę tu playlisty. Plik CSV potrzebuje w pierwszym wierszu nazw kolumn, na przykład Title i Artist."),true) }
         Spacer(Modifier.height(18.dp))
         PopupButton(t("Wybierz plik"),true,Modifier.fillMaxWidth()) {

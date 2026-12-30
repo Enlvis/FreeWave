@@ -145,7 +145,9 @@ internal suspend fun Catalog.similar(song:Track,taste:Taste,now:Long,known:Set<S
     val focus=(1..2).fold(taste) { sum,_ -> sum.learn(song,8.0,now) }
     // Radio trzyma się gatunku utworu, a gdy go nie zna, gatunków słuchacza.
     val own=song.tags.split(';').filter { it.startsWith("g:") }.map { it.drop(2) }
-    return suggest(pool(focus,now,own.ifEmpty { taste.genres(now) }).filter { it.url!=song.url && it.url !in known },focus,now,count,now)
+    // SoundCloud sam wie, co jest podobne do jego utworu.
+    val near=if(sourceOf(song.url)==Source.SoundCloud) runCatchingNetwork { cloud.related(song.url.removePrefix(Source.SoundCloud.prefix)) }.orEmpty() else emptyList()
+    return suggest(near.ifEmpty { pool(focus,now,own.ifEmpty { taste.genres(now) }) }.filter { it.url!=song.url && it.url !in known },focus,now,count,now)
 }
 
 /** Dokłada podobne utwory, gdy kolejka z muzyką z sieci dochodzi do końca. */

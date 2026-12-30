@@ -43,7 +43,7 @@ internal class Order(val name:String,val songs:List<Track> = emptyList(),val val
 internal data class Person(val id:String,val name:String,val since:Long,val seen:Long,val leads:Boolean)
 internal class Spark(val key:Long,val kind:Int,val name:String)
 
-private val addresses=mapOf(Source.Audius to Regex("[a-zA-Z0-9]{1,20}"),Source.Jamendo to Regex("[0-9]{1,12}"),Source.YouTube to Regex("[a-zA-Z0-9_-]{11}"),Source.Archive to Regex("[a-zA-Z0-9._-]{1,120}/[^\\\\?#<>\"]{1,300}"))
+private val addresses=mapOf(Source.Audius to Regex("[a-zA-Z0-9]{1,20}"),Source.Jamendo to Regex("[0-9]{1,12}"),Source.SoundCloud to Regex("[0-9]{1,18}"),Source.YouTube to Regex("[a-zA-Z0-9_-]{11}"),Source.Archive to Regex("[a-zA-Z0-9._-]{1,120}/[^\\\\?#<>\"]{1,300}"))
 /** Czy adres ma postać, jaką nadaje mu serwis. */
 internal fun knownAddress(url:String)=sourceOf(url)?.let { addresses.getValue(it).matches(url.removePrefix(it.prefix)) }==true
 /** Utwór od innej osoby. Adres trafia do odtwarzacza, więc przechodzi tylko w znanej postaci. */

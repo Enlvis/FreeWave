@@ -27,7 +27,18 @@ internal const val JamendoAlbumsSample="""{"headers":{"status":"success"},"resul
 internal const val JamendoAlbumSample="""{"headers":{"status":"success"},"results":[{"id":"104336","name":"Rock &amp; Night","artist_name":"Ola","image":"https://x.example/b.jpg","tracks":[
 {"id":"22","position":"2","name":"Drugi"},{"id":"11","position":"1","name":"Pierwszy"}]}]}"""
 
+internal const val CloudClient="abcdefghijABCDEFGHIJ0123456789xy"
+internal fun cloudRow(id:Int,title:String,policy:String="ALLOW",more:String="")="""{"kind":"track","id":$id,"title":"$title","policy":"$policy","streamable":true,"permalink_url":"https://soundcloud.com/mira/$id","artwork_url":"https://i1.sndcdn.com/a-$id-large.jpg","genre":"Hip-hop & Rap","user":{"username":"Mira Sol"}$more}"""
+internal val CloudSearchSample="""{"collection":[${cloudRow(101,"Night Bus")},${cloudRow(102,"Skrót","SNIP")}],"next_href":null}"""
+internal val CloudAlbumsSample="""{"collection":[{"kind":"playlist","id":501,"title":"Harbour Lights","track_count":2,"artwork_url":"https://i1.sndcdn.com/s-large.jpg","user":{"username":"Mira Sol"}}]}"""
 internal object FakeWeb:Web {
+    override suspend fun ask(url:String,token:String)=Answer(200,when {
+        url=="https://soundcloud.com/" -> """<script crossorigin src="https://a-v2.sndcdn.com/assets/0-app.js"></script>"""
+        "a-v2.sndcdn.com" in url -> "x={client_id:\"$CloudClient\"}"
+        "/search/tracks" in url || "/related" in url -> CloudSearchSample
+        "/search/albums" in url -> CloudAlbumsSample
+        else -> error("nieznany adres")
+    },url)
     override suspend fun text(url:String)=when {
         "genre=Rock" in url -> error("brak sieci")
         "kind=albums" in url -> AudiusAlbumsSample

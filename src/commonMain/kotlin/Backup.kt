@@ -35,6 +35,11 @@ internal class Saved private constructor(private val root:JsonObject,private val
     }.map { if(it.cover.startsWith("own:") && ownCover(it)==null) it.copy(cover="") else it }
     val lyrics=(root["lyrics"] as? JsonObject).orEmpty().mapNotNull { (url,text) -> (text as? JsonPrimitive)?.contentOrNull?.let { url to it } }.toMap()
     val lost=strings(root["lost"]).toSet()
+    /** Sesja z cudzego pliku mogłaby podłączyć obce konto, więc czytamy tylko własną. */
+    val cloud=if(foreign) "" else cloudToken(word("cloud"))
+    val cloudName=if(foreign) "" else word("cloudName")
+    val cloudSeen=strings(root["cloudSeen"]).toSet()
+    val cloudLists=(root["cloudLists"] as? JsonObject).orEmpty().mapNotNull { (id,name) -> (name as? JsonPrimitive)?.contentOrNull?.let { id to it } }.toMap()
     val host=word("host")
     val jamendo=word("jamendo")
     val nick=word("nick").take(20)

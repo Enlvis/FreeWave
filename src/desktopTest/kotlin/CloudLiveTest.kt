@@ -1,0 +1,50 @@
+import java.net.HttpURLConnection
+import java.net.URI
+import javafx.application.Platform
+import kotlin.test.*
+import kotlinx.coroutines.*
+import kotlinx.serialization.json.*
+
+/** Prawdziwy SoundCloud. Potrzebuje internetu, więc działa tylko z CLOUD=1. */
+class CloudLiveTest {
+    private fun note(text:String)=println("::notice::$text")
+    @Test fun playsFromSoundCloud() {
+        if(System.getenv("CLOUD")!="1") return
+        runBlocking {
+            val kinds=LinkedHashMap<String,Int>()
+            val spy=object:Web by Internet {
+                override suspend fun ask(url:String,token:String):Answer = Internet.ask(url,token).also { answer ->
+                    if(answer.status!=200) note("${answer.status} ${url.substringBefore('?')}")
+                    if(Regex(".*/tracks/\\d+\\?.*").matches(url)) Json.parseToJsonElement(answer.body).jsonObject.child("media")?.list("transcodings").orEmpty().forEach { row -> val name=row.text("preset")+" "+row.child("format")?.text("protocol"); kinds[name]=(kinds[name] ?: 0)+1 }
+                }
+            }
+            val cloud=Cloud(spy)
+            val songs=cloud.search("lofi")
+            note("utwory: ${songs.size}, pierwszy: ${songs.firstOrNull()}")
+            assertTrue(songs.size>5)
+            val discs=cloud.albums("night")
+            note("albumy: ${discs.size}, pierwszy z utworami: ${discs.firstOrNull()?.let { cloud.album(it.id).second.size }} z ${discs.firstOrNull()?.count}")
+            note("podobne: ${cloud.related(songs.first().url.removePrefix("sc:")).size}")
+            note("link: ${cloud.open(songs.first().link).songs.single().url==songs.first().url}")
+            var good=0
+            val links=songs.take(8).mapNotNull { song -> runCatching { cloud.stream(song.url.removePrefix("sc:")) }.onFailure { note("${song.link}: $it") }.getOrNull() }
+            for(link in links) {
+                val page=URI(link).toURL().openConnection() as HttpURLConnection
+                val size=page.inputStream.use { it.readNBytes(40000).size }
+                note("${page.responseCode} ${page.contentType} $size B, ${if(".m3u8" in link) "HLS" else "plik"}, ${URI(link).host}")
+                if(page.responseCode==200 && size>0) good++
+            }
+            note("formaty: $kinds")
+            assertEquals(8,good)
+            Platform.startup { Platform.setImplicitExit(false) }
+            val audio=DesktopAudio()
+            for(link in links.take(3)) {
+                audio.start(link)
+                for(i in 1..60) if(audio.time<1 && !audio.failed) delay(500)
+                note("gra ${audio.time} s z ${audio.duration}, ${audio.problem.ifEmpty { "bez błędu" }}")
+                assertTrue(audio.time>=1)
+            }
+            audio.stop()
+        }
+    }
+}

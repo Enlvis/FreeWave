@@ -78,6 +78,14 @@ class MainActivity : ComponentActivity(), Audio {
         }
     }
     override fun saveFile(name:String,text:String,done:(Boolean)->Unit) { saving=text to done; runCatching { saver.launch(name) }.onFailure { saving=null; done(false) } }
+    override val canLogin by lazy { BuildConfig.FLAVOR!="tv" && packageManager.hasSystemFeature(PackageManager.FEATURE_WEBVIEW) }
+    private var entering:((String)->Unit)?=null
+    private val entry=registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val done=entering
+        entering=null
+        result.data?.getStringExtra("token")?.let { done?.invoke(it) }
+    }
+    override fun login(done:(String)->Unit) { entering=done; entry.launch(Intent(this,CloudLoginActivity::class.java)) }
     private var opening:((Picked)->Unit)?=null
     private val opener=registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val done=opening

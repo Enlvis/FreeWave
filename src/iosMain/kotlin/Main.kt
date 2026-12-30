@@ -17,6 +17,8 @@ interface AppleAudio {
     fun volume(level:Float)
     fun choose()
     fun showPage(address:String)
+    /** Okno logowania SoundCloud. Kończy się wywołaniem [AppleBridge.loggedIn]. */
+    fun showLogin(close:String)
     /** Systemowe okno wyboru głośników i telewizorów AirPlay. */
     fun showRoutes()
     val route:String
@@ -143,6 +145,16 @@ class AppleBridge(private val native:AppleAudio):Audio {
     private var saving:((Boolean)->Unit)?=null
     override fun saveFile(name:String,text:String,done:(Boolean)->Unit) { saving=done; native.saveFile(name,text) }
     fun saved(ok:Boolean) { saving?.invoke(ok); saving=null }
+    override val canLogin=true
+    private var entering:((String)->Unit)?=null
+    override fun login(done:(String)->Unit) { entering=done; native.showLogin(t("Zamknij")) }
+    /** Sprawdza ciasteczko ze strony logowania. Prawda znaczy, że to sesja i okno można zamknąć. */
+    fun loggedIn(cookie:String):Boolean {
+        val token=cloudToken(cookie)
+        if(token.isEmpty()) return false
+        entering?.invoke(token); entering=null
+        return true
+    }
     private var opening:((Picked)->Unit)?=null
     override fun openFile(done:(Picked)->Unit) { opening=done; native.openFile() }
     fun opened(name:String,data:NSData?) { opening?.invoke(Picked(name,data?.takeIf { it.length<=FileLimit.toULong() }?.toBytes())); opening=null }

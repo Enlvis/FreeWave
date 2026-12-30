@@ -32,6 +32,10 @@ interface Audio {
     val files:Files? get()=null
     /** Oficjalny odtwarzacz YouTube. Brak, gdy system nie ma widoku przeglądarki, który go uniesie. */
     val tube:Tube? get()=null
+    /** Czy system ma okno logowania do SoundCloud. Bez niego sesję wkleja się ręcznie. */
+    val canLogin:Boolean get()=false
+    /** Otwiera okno logowania i oddaje sesję. Po zamknięciu okna nic się nie dzieje. */
+    fun login(done:(String)->Unit) {}
     /** Czy aplikacja jest w tle. Filmy z YouTube są wtedy pomijane. */
     val away:Boolean get()=false
     /** Opis utworu dla ekranu telewizora, podawany tuż przed [start]. */
@@ -106,6 +110,19 @@ class Player(val audio:Audio,private val store:Store=NoStore,internal val now:()
     var host by mutableStateOf(""); private set
     var jamendo by mutableStateOf(""); private set
     internal var taste by mutableStateOf(Taste()); private set
+    /** Sesja SoundCloud. Zostaje na urządzeniu i nie trafia do kopii zapasowej. */
+    internal var cloud by mutableStateOf(""); private set
+    internal var cloudName by mutableStateOf(""); private set
+    /** Polubione, które już kiedyś przyszły z konta. Zdjęte tutaj serce nie wraca przy następnej synchronizacji. */
+    private var cloudSeen=emptySet<String>()
+    /** Playlisty z konta: numer w SoundCloud i nazwa we FreeWave. */
+    private var cloudLists=emptyMap<String,String>()
+    /** Szuka adresu dźwięku w serwisie, który podaje go dopiero na pytanie. Ustawia go App. */
+    internal var finder:((Track,(String?)->Unit)->Unit)?=null
+    private var finding=false
+    /** Numer ostatniego polecenia. Spóźniony adres starszego utworu niczego już nie włączy. */
+    private var turn=0
+    private fun halt() { turn++; finding=false; audio.stop(); audio.tube?.stop(); video=false }
     /** Czy po ostatnim utworze z sieci grać dalej podobne. */
     var flowing by mutableStateOf(true); private set
     /** Utwór, którego odsłuch jeszcze nie został oceniony. */
@@ -167,6 +184,7 @@ class Player(val audio:Audio,private val store:Store=NoStore,internal val now:()
         !failed -> ""
         video && audio.tube?.error in listOf(101,150) -> t("YouTube nie pozwala zagrać tego filmu w aplikacji")
         video -> t("Nie można odtworzyć filmu")+" (${audio.tube?.error})"
+        blocked && current?.let { sourceOf(it.url) }==Source.SoundCloud -> t("SoundCloud nie podał tego utworu. Spróbuj ponownie")
         blocked -> t("Podaj klucz Jamendo w Ustawieniach")
         output.isNotEmpty() && current?.let { sourceOf(it.url) }==null && audio.outputs?.system==false -> t("Na telewizorze zagra tylko muzyka z sieci")
         current?.let { sourceOf(it.url) }!=null -> t("Nie można odtworzyć. Sprawdź internet")
@@ -214,7 +232,7 @@ class Player(val audio:Audio,private val store:Store=NoStore,internal val now:()
         val over=if(video) tube?.ended==true else audio.ended
         if(over || loading && !playing) {
             judge()
-            audio.stop(); audio.tube?.stop(); video=false; loaded=false; playing=false; loading=false; time=0.0; total=0.0
+            halt(); loaded=false; playing=false; loading=false; time=0.0; total=0.0
             // Rano gra następny utwór, a nie ten, który właśnie się skończył.
             if(over && loop!=Loop.One) after(index+1)?.let { index=it }
         } else if(playing) direct { toggle() }
@@ -258,13 +276,13 @@ class Player(val audio:Audio,private val store:Store=NoStore,internal val now:()
             if(loaded && film.ended) finished()
             return
         }
-        playing=audio.playing
-        loading=loaded && audio.loading
+        playing=audio.playing && !finding
+        loading=loaded && (finding || audio.loading)
         output=audio.outputs?.active.orEmpty()
         time=audio.time.takeIf { loaded && it.isFinite() } ?: 0.0
         total=audio.duration.takeIf { loaded && it.isFinite() && it>0 } ?: 0.0
-        failed=loaded && (audio.failed || blocked)
-        if(loaded && audio.ended) finished()
+        failed=loaded && !finding && (audio.failed || blocked)
+        if(loaded && !finding && audio.ended) finished()
     }
     private fun finished() {
         if(sleepFor==0) { tired=true; return }
@@ -296,14 +314,29 @@ class Player(val audio:Audio,private val store:Store=NoStore,internal val now:()
         val film=song.url.takeIf { it.startsWith(Source.YouTube.prefix) }?.removePrefix(Source.YouTube.prefix)
         if(video && film==null) audio.tube?.stop()
         video=film!=null && audio.tube!=null
+        turn++
+        finding=!video && sourceOf(song.url)==Source.SoundCloud
         val address=if(video) null else streamUrl(song.url,jamendo)
-        blocked=address==null && !video
+        blocked=address==null && !video && !finding
         if(video) { audio.tube?.start(film!!); audio.tube?.volume(volume*hush) }
         audio.describe(song)
         if(address!=null) audio.start(address) else audio.stop()
+        if(finding) find(song)
         recent=(listOf(song.url)+recent).distinct().take(24)
         guests=(listOf(song)+guests).distinctBy { it.url }.filter { it.url in recent && !owns(it) }
         save()
+    }
+
+    private fun find(song:Track) {
+        val mine=turn
+        val ask=finder ?: run { finding=false; blocked=true; return }
+        ask(song) { address ->
+            if(mine==turn) {
+                finding=false
+                blocked=address==null
+                if(address!=null) { audio.describe(song); audio.start(address) }
+            }
+        }
     }
 
     /** Gra listę w tej kolejności, w jakiej widać ją na ekranie. */
@@ -385,7 +418,7 @@ class Player(val audio:Audio,private val store:Store=NoStore,internal val now:()
         index-=before
         if(active) {
             val go=playing
-            audio.stop(); audio.tube?.stop(); video=false; loaded=false; playing=false; time=0.0; total=0.0
+            halt(); loaded=false; playing=false; time=0.0; total=0.0
             if(queue.isEmpty()) index=-1 else { index=index.coerceIn(0,queue.lastIndex); if(go) begin(index) }
         }
         save()
@@ -410,13 +443,34 @@ class Player(val audio:Audio,private val store:Store=NoStore,internal val now:()
         return true
     }
     /** Zakłada playlistę z gotowej listy i oddaje jej nazwę. Zajęta nazwa dostaje numer. */
-    internal fun collect(name:String,tracks:List<Track>):String {
+    internal fun collect(name:String,tracks:List<Track>,keep:Boolean=true):String {
         val base=name.trim().take(80).ifEmpty { t("Nowa playlista") }
         val title=generateSequence(1) { it+1 }.map { if(it==1) base else "$base $it" }.first { free -> playlists.none { it.name==free } }
         songs=(songs+tracks).distinctBy { it.url }
         guests=guests.filter { !owns(it) }
-        playlists=playlists+Playlist(title,tracks.map { it.url }.distinct(),"set:${playlists.size%PresetCount}"); save()
+        playlists=playlists+Playlist(title,tracks.map { it.url }.distinct(),"set:${playlists.size%PresetCount}"); if(keep) save()
         return title
+    }
+    internal fun joinCloud(token:String,name:String) { cloud=token; cloudName=name; save() }
+    /** Wylogowuje. Utwory i playlisty zostają, a po powrocie synchronizują się dalej te same. */
+    internal fun leaveCloud() { cloud=""; cloudName=""; save() }
+    /** Dokłada polubione od najnowszych i odświeża playlisty z konta. Tego, co usunięto tutaj, nie przywraca. */
+    internal fun bring(liked:List<Track>,lists:List<Pair<Disc,List<Track>>>) {
+        val fresh=liked.filter { it.url !in cloudSeen }.asReversed()
+        songs=(songs+fresh).distinctBy { it.url }
+        likes=likes+fresh.map { it.url }
+        cloudSeen=cloudSeen+liked.map { it.url }
+        for((disc,tracks) in lists) {
+            if(tracks.isEmpty()) continue
+            val name=cloudLists[disc.id]
+            if(name==null) { cloudLists=cloudLists+(disc.id to collect(disc.title,tracks,false)); continue }
+            if(playlists.none { it.name==name }) continue
+            songs=(songs+tracks).distinctBy { it.url }
+            // Utwory dołożone tutaj z innych źródeł zostają na końcu.
+            playlists=playlists.map { own -> if(own.name!=name) own else own.copy(urls=(tracks.map { it.url }+own.urls.filter { sourceOf(it)!=Source.SoundCloud }).distinct()) }
+        }
+        guests=guests.filter { !owns(it) }
+        save()
     }
     fun delete(list:String) { dress(list,""); playlists=playlists.filter { it.name!=list }; save() }
     fun dress(list:String,cover:String) {
@@ -434,7 +488,7 @@ class Player(val audio:Audio,private val store:Store=NoStore,internal val now:()
         return urls.mapNotNull(byUrl::get)
     }
 
-    private fun save()=store.write(data().toString())
+    private fun save()=store.write(data { put("cloud",cloud); put("cloudName",cloudName) }.toString())
     private fun data(extra:JsonObjectBuilder.()->Unit={})=buildJsonObject {
         fun rows(name:String,list:List<Track>)=putJsonArray(name) { list.forEach { s -> addJsonArray { listOf(s.url,s.name,s.artist,s.album,s.art,s.link,s.tags).forEach { add(it) } } } }
         rows("songs",songs)
@@ -455,6 +509,8 @@ class Player(val audio:Audio,private val store:Store=NoStore,internal val now:()
         put("tuned",tuned)
         putJsonArray("gains") { gains.forEach { add(it) } }
         putJsonArray("lost") { lost.forEach { add(it) } }
+        putJsonArray("cloudSeen") { cloudSeen.forEach { add(it) } }
+        putJsonObject("cloudLists") { cloudLists.forEach { (id,name) -> put(id,name) } }
         extra()
     }
 
@@ -478,6 +534,8 @@ class Player(val audio:Audio,private val store:Store=NoStore,internal val now:()
         playlists=playlists.map { own -> own.copy(urls=(own.urls+copy.playlists.firstOrNull { it.name==own.name }?.urls.orEmpty()).distinct()) }+
             fresh.map { list -> if(ownCover(list)?.let { it !in copy.pictures && audio.imageFile(it)==null }==true) list.copy(cover="") else list }
         lyrics=copy.lyrics+lyrics
+        cloudSeen=cloudSeen+copy.cloudSeen
+        cloudLists=copy.cloudLists+cloudLists
         if(host.isEmpty()) host=copy.host
         if(jamendo.isEmpty()) jamendo=copy.jamendo
         if(nick.isEmpty()) nick=copy.nick
@@ -492,6 +550,7 @@ class Player(val audio:Audio,private val store:Store=NoStore,internal val now:()
         songs=old.songs; guests=old.guests; likes=old.likes; recent=old.recent; playlists=old.playlists; lyrics=old.lyrics; lost=old.lost
         host=old.host; jamendo=old.jamendo; nick=old.nick; language=old.language
         flowing=old.flowing; sharing=old.sharing; taste=old.taste
+        cloud=old.cloud; cloudName=old.cloudName; cloudSeen=old.cloudSeen; cloudLists=old.cloudLists
         fading=old.fading; finishing=old.finishing; gains=old.gains; tuned=old.tuned
         recall()
     }

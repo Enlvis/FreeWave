@@ -12,14 +12,14 @@ import kotlinx.serialization.json.*
 
 /** Serwisy, których utwory grają w zwykłym odtwarzaczu. Przedrostek zapisuje się w adresie utworu. */
 internal enum class Source(val label:String,val prefix:String) {
-    Audius("Audius","audius:"),Archive("Internet Archive","ia:"),Jamendo("Jamendo","jamendo:"),
+    Audius("Audius","audius:"),Archive("Internet Archive","ia:"),Jamendo("Jamendo","jamendo:"),SoundCloud("SoundCloud","sc:"),
     /** Gra tylko w oficjalnym odtwarzaczu z Tube.kt. */
     YouTube("YouTube","yt:")
 }
 internal fun albumsFrom(source:Source)=(if(english) "Albums from " else "Albumy z ")+source.label
 internal fun sourceOf(url:String)=Source.entries.firstOrNull { url.startsWith(it.prefix) }
 
-/** Adres, z którego da się odtworzyć utwór. Pliki z urządzenia zostają bez zmian. */
+/** Adres, z którego da się odtworzyć utwór. Pliki z urządzenia zostają bez zmian, a o SoundCloud pyta [Cloud.stream]. */
 internal fun streamUrl(url:String,jamendoKey:String):String? {
     val source=sourceOf(url) ?: return url
     val id=url.removePrefix(source.prefix)
@@ -27,12 +27,15 @@ internal fun streamUrl(url:String,jamendoKey:String):String? {
         Source.Audius -> "https://api.audius.co/v1/tracks/$id/stream?app_name=FreeWave"
         Source.Archive -> "https://archive.org/download/$id"
         Source.Jamendo -> if(validKey(jamendoKey)) "https://api.jamendo.com/v3.0/tracks/file/?client_id=$jamendoKey&id=$id&action=stream&audioformat=mp32" else null
-        Source.YouTube -> null
+        Source.YouTube,Source.SoundCloud -> null
     }
 }
 internal fun validKey(key:String)=Regex("[a-zA-Z0-9]{6,64}").matches(key)
 
+internal class Answer(val status:Int,val body:String,val url:String)
 internal interface Web {
+    /** Pyta o stronę i oddaje też kod odpowiedzi. [token] to sesja SoundCloud, z którą nie wolno iść za przekierowaniem. */
+    suspend fun ask(url:String,token:String=""):Answer=Answer(200,text(url),url)
     suspend fun text(url:String):String
     suspend fun bytes(url:String):ByteArray
 }
@@ -45,6 +48,15 @@ internal object Internet:Web {
         return response
     }
     override suspend fun text(url:String)=open(url).bodyAsText()
+    private val strict by lazy { HttpClient { followRedirects=false; install(HttpTimeout) { requestTimeoutMillis=20000; connectTimeoutMillis=10000 } } }
+    override suspend fun ask(url:String,token:String):Answer {
+        require(url.startsWith("https://"))
+        val response=(if(token.isEmpty()) client else strict).get(url) {
+            header(HttpHeaders.UserAgent,"FreeWave/$AppVersion (https://github.com/Enlvis/FreeWave)")
+            if(token.isNotEmpty()) header(HttpHeaders.Authorization,"OAuth $token")
+        }
+        return Answer(response.status.value,response.bodyAsText(),response.request.url.toString())
+    }
     override suspend fun bytes(url:String)=open(url).readRawBytes()
 }
 internal val LocalWeb=staticCompositionLocalOf<Web> { Internet }
@@ -56,13 +68,13 @@ internal data class Disc(val id:String,val title:String,val artist:String,val so
     val cover get()=if(source==Source.Archive) archiveArt(id) else art
 }
 
-private fun JsonObject.text(key:String)=when(val value=this[key]) {
+internal fun JsonObject.text(key:String)=when(val value=this[key]) {
     is JsonPrimitive -> value.contentOrNull.orEmpty()
     is JsonArray -> value.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.joinToString(", ")
     else -> ""
 }
-private fun JsonObject.child(key:String)=this[key] as? JsonObject
-private fun JsonObject.list(key:String)=(this[key] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+internal fun JsonObject.child(key:String)=this[key] as? JsonObject
+internal fun JsonObject.list(key:String)=(this[key] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
 private fun root(body:String)=Json.parseToJsonElement(body).jsonObject
 private fun plain(text:String)=text.replace("&quot;","\"").replace("&#039;","'").replace("&#39;","'").replace("&lt;","<").replace("&gt;",">").replace("&amp;","&").trim()
 private fun safe(url:String)=url.takeIf { it.startsWith("https://") }.orEmpty()
@@ -150,7 +162,7 @@ private val modern=Regex("remix|\\btrap\\b|type beat|lo-?fi|techno|\\bedm\\b|dub
 internal fun trueClassics(found:List<Track>,composer:String)=found.filter { composer.lowercase() in it.name.lowercase() && "g:Classical" in it.tags && !modern.containsMatchIn(it.name+" "+it.tags) }
 
 /** Zapytania do serwisów. Ostatnie odpowiedzi zostają w pamięci, żeby powrót na ekran nie pobierał ich od nowa. */
-internal class Catalog(private val web:Web) {
+internal class Catalog(private val web:Web,val cloud:Cloud=Cloud(web)) {
     private val memory=LinkedHashMap<String,Any>()
     @Suppress("UNCHECKED_CAST")
     private suspend fun <T:Any> once(url:String,parse:(String)->T):T {
@@ -204,6 +216,7 @@ internal class Catalog(private val web:Web) {
             }
             Source.Jamendo -> once("https://api.jamendo.com/v3.0/albums/tracks/?client_id=$jamendo&format=json&imagesize=400&id=$id") { parseJamendoAlbum(it) ?: error("Jamendo") }
             Source.YouTube -> error("YouTube")
+            Source.SoundCloud -> cloud.album(id)
             Source.Archive -> once("https://archive.org/metadata/$id") { parseArchiveAlbum(id,it) }
         }
     }
@@ -233,12 +246,7 @@ internal fun <T:Any> rememberFetch(vararg keys:Any?,load:suspend ()->T):Fetch<T>
 
 /** Link do utworu, playlisty lub profilu, który zagra oficjalny odtwarzacz SoundCloud. */
 internal fun soundCloudPlayer(input:String):String? {
-    val raw=input.trim()
-    if("soundcloud.com" !in raw || raw.any { it.isWhitespace() }) return null
-    val url=runCatching { Url(if("://" in raw) raw else "https://$raw") }.getOrNull() ?: return null
-    if(url.host.lowercase() !in listOf("soundcloud.com","www.soundcloud.com","m.soundcloud.com")) return null
-    val path=url.encodedPath.trim('/')
-    if(path.isEmpty()) return null
-    return "https://w.soundcloud.com/player/?url=${"https://soundcloud.com/$path".encodeURLParameter()}&color=%23fd037a&auto_play=true&visual=true"
+    val link=cloudLink(input)?.takeIf { it.startsWith("https://soundcloud.com/") } ?: return null
+    return "https://w.soundcloud.com/player/?url=${link.encodeURLParameter()}&color=%23fd037a&auto_play=true&visual=true"
 }
 internal fun youtubePlayer(id:String)="https://www.youtube.com/embed/$id?playsinline=1"

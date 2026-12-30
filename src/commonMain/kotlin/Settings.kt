@@ -54,9 +54,9 @@ internal fun Settings(player:Player,nav:Nav) {
             Split()
             Line(Brand.youtube.icon,Brand.youtube.color,"YouTube",true,if(validHost(player.host)) t("Wyszukiwanie włączone") else t("Tylko linki"),{ popup("youtube") })
             Split()
-            Line(Brand.soundCloud.icon,Brand.soundCloud.color,"SoundCloud",true,t("Tylko linki"),{ popup("soundcloud") })
+            Line(Brand.soundCloud.icon,Brand.soundCloud.color,"SoundCloud",true,if(player.cloud.isNotEmpty()) player.cloudName.let { if(it.length>18) it.take(17)+"…" else it } else t("Bez konta"),{ popup("soundcloud") })
         }
-        Text(t("Audius i Internet Archive grają od razu, bez konta i klucza."),Modifier.padding(start=16.dp,top=9.dp,end=16.dp),color=Tone.muted,fontSize=13.sp,lineHeight=18.sp)
+        Text(t("SoundCloud, Audius i Internet Archive grają od razu, bez konta i klucza."),Modifier.padding(start=16.dp,top=9.dp,end=16.dp),color=Tone.muted,fontSize=13.sp,lineHeight=18.sp)
         Group(t("Polecane")) {
             Line(Glyph.playNext,Tone.accent,t("Graj dalej podobne"),false,action={ player.flow(!player.flowing) }) { Toggle(player.flowing) }
             Split()
@@ -154,11 +154,7 @@ internal fun BoxScope.SettingsPopup(player:Player,nav:Nav,rail:Dp) {
                 if(player.host.isNotBlank() && !validHost(player.host)) { Spacer(gap); Note(t("Adres musi zaczynać się od https:// i nie może mieć ścieżki."),true) }
                 Spacer(Modifier.height(18.dp)); PopupButton(t("Gotowe"),true,Modifier.fillMaxWidth(),action=close)
             }
-            "soundcloud" -> {
-                PopupTitle(Brand.soundCloud.icon,Brand.soundCloud.color,"SoundCloud",close)
-                Note(t("Wklej link do utworu lub playlisty w zakładce Przeglądaj. Zagra bez logowania, w oficjalnym odtwarzaczu SoundCloud."))
-                Spacer(Modifier.height(18.dp)); PopupButton(t("Gotowe"),true,Modifier.fillMaxWidth(),action=close)
-            }
+            "soundcloud" -> CloudPopup(player,nav,close)
             "backup" -> BackupPopup(player,close)
             "import" -> ImportPopup(player,nav,close)
             "reset" -> {

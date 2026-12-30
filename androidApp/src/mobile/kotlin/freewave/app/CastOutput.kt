@@ -101,7 +101,7 @@ class CastOutput(context:Context,private val cast:CastContext,private val linked
             putString(MediaMetadata.KEY_ARTIST,song?.artist.orEmpty())
             if(song!=null && song.art.isNotEmpty()) addImage(WebImage(Uri.parse(song.art)))
         }
-        val media=MediaInfo.Builder(url).setStreamType(MediaInfo.STREAM_TYPE_BUFFERED).setContentType("audio/mpeg").setMetadata(about).build()
+        val media=MediaInfo.Builder(url).setStreamType(MediaInfo.STREAM_TYPE_BUFFERED).setContentType(if(".m3u8" in url) "application/x-mpegurl" else "audio/mpeg").setMetadata(about).build()
         remote.load(MediaLoadRequestData.Builder().setMediaInfo(media).setAutoplay(play).setCurrentTime((at*1000).toLong()).build())
             .setResultCallback { result -> waiting=false; if(!result.status.isSuccess) broken=true }
     }
