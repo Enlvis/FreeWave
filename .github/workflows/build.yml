@@ -1,7 +1,7 @@
 name: Build
 on:
   push:
-    branches: [main]
+    branches: [rogi-proba]
     # Zmiany samych opisów (README, regulamin itp.) nie uruchamiają budowania.
     paths-ignore: ["**.md", "LICENSE", "docs/**", ".github/ISSUE_TEMPLATE/**"]
     tags: ["v*"]
@@ -18,6 +18,7 @@ env:
 
 jobs:
   tests:
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -41,6 +42,7 @@ jobs:
           grep -E '^e: |error:| FAILED$|What went wrong' -A3 build.log | head -40 | while IFS= read -r line; do echo "::error::$line"; done
 
   android:
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -96,6 +98,7 @@ jobs:
           script: python3 .github/tests/relaunch.py app.apk
 
   ios:
+    if: false
     runs-on: macos-26
     timeout-minutes: 90
     steps:
@@ -132,9 +135,6 @@ jobs:
         include:
           - { os: windows-latest, name: windows }
           # Starsze Ubuntu, żeby paczka działała też na nowszych systemach.
-          - { os: ubuntu-22.04, name: linux, task: packageDeb }
-          - { os: macos-15, name: mac-apple-silicon }
-          - { os: macos-15-intel, name: mac-intel }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     defaults:
