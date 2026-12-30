@@ -1,28 +1,27 @@
-FreeWave 0.3 beta: Twoje pliki i muzyka z otwartych serwisów, na telefonie, tablecie, telewizorze i komputerze.
-
-## Nowa licencja
-
-Od tej wersji FreeWave jest na licencji [GNU GPL 3.0 z wyjątkiem dla Google Cast](https://github.com/Enlvis/FreeWave#licencja) zamiast MIT.
-Możesz dalej używać aplikacji za darmo, a także zmieniać i rozpowszechniać jej kod. Kto rozpowszechnia zmienioną wersję, musi udostępnić jej kod na tej samej licencji.
-Regulamin w aplikacji jest zaktualizowany. Wersja 0.2 beta zostaje na MIT.
+FreeWave 0.4 beta: Twoje pliki i muzyka z otwartych serwisów, na telefonie, tablecie, telewizorze i komputerze.
 
 ## Który plik pobrać
 
-- **Telefon lub tablet z Androidem:** `FreeWave-0.3-beta-telefon-tablet.apk`
-- **Telewizor z Android TV lub Google TV:** `FreeWave-0.3-beta-telewizor.apk`
-- **iPhone lub iPad:** `FreeWave-0.3-beta-unsigned.ipa`
-- **Windows 10 lub 11:** `FreeWave-0.3-beta-windows.exe`
-- **Mac z procesorem Apple:** `FreeWave-0.3-beta-mac-apple-silicon.dmg`
-- **Mac z procesorem Intel:** `FreeWave-0.3-beta-mac-intel.dmg`
-- **Ubuntu i Debian:** `FreeWave-0.3-beta-linux.deb`
-- **Inny Linux:** `FreeWave-0.3-beta-linux.tar.gz`
+- **Telefon lub tablet z Androidem:** `FreeWave-0.4-beta-telefon-tablet.apk`
+- **Telewizor z Android TV lub Google TV:** `FreeWave-0.4-beta-telewizor.apk`
+- **iPhone lub iPad:** `FreeWave-0.4-beta-unsigned.ipa`
+- **Windows 10 lub 11:** `FreeWave-0.4-beta-windows.exe`
+- **Mac z procesorem Apple:** `FreeWave-0.4-beta-mac-apple-silicon.dmg`
+- **Mac z procesorem Intel:** `FreeWave-0.4-beta-mac-intel.dmg`
+- **Ubuntu i Debian:** `FreeWave-0.4-beta-linux.deb`
+- **Inny Linux:** `FreeWave-0.4-beta-linux.tar.gz`
 
-## Naprawione od 0.2 beta
+## Nowe od 0.3 beta
 
-- Windows: przerwana aktualizacja nie usuwa już działającej aplikacji. Jeśli FreeWave 0.2 przestał się otwierać, zainstaluj 0.3 ręcznie. Biblioteka zostanie
-- Mac: Cmd+Q i „Zakończ” zamykają aplikację
-- Na komputerze włącza się prostszy tryb rysowania, gdy okno się nie pokaże
-- Usunięte logowanie do SoundCloud, które nie mogło działać. Linki dalej grają bez logowania
+- SoundCloud w wyszukiwarce, razem z albumami. Działa bez konta
+- Utwory z SoundCloud grają w zwykłej kolejce, na playlistach, w pokojach i w tle
+- Wklejony link do utworu, playlisty lub profilu z SoundCloud dodasz do kolejki
+- Logowanie do SoundCloud w Ustawieniach. Polubione i playlisty z konta trafiają do Biblioteki
+- „Graj podobne” i granie po końcu kolejki dobierają utwory z SoundCloud, gdy gra coś stamtąd
+- Import playlist szuka też w SoundCloud
+- Android ma nowy odtwarzacz (ExoPlayer)
+- Windows odtwarza pliki M4A także bez systemowego dekodera AAC
+- Zaktualizowana polityka prywatności i regulamin
 
 ## Co jest w środku
 
@@ -54,8 +53,8 @@ Regulamin w aplikacji jest zaktualizowany. Wersja 0.2 beta zostaje na MIT.
 - Granie na telewizorze przez Chromecast (Android) i AirPlay (iPhone)
 - Nowe animacje, strona pokoju i strona wyboru telewizora
 - Teksty utworów z czasem, pobierane z LRCLIB
-- Muzyka z Audius i Internet Archive bez konta, a z Jamendo po wklejeniu darmowego klucza
-- Linki z YouTube i SoundCloud w ich oficjalnych odtwarzaczach, które mogą pokazywać reklamy
+- Muzyka z SoundCloud, Audius i Internet Archive bez konta, a z Jamendo po wklejeniu darmowego klucza
+- Linki z YouTube w oficjalnym odtwarzaczu, który może pokazywać reklamy
 
 ## Instalacja
 
@@ -63,10 +62,13 @@ Regulamin w aplikacji jest zaktualizowany. Wersja 0.2 beta zostaje na MIT.
 - **Telewizor:** wgraj APK z pendrive albo przez aplikację typu Send files to TV.
 - **Windows:** instalator nie ma płatnego podpisu, więc Windows może pokazać niebieskie okno SmartScreen. Kliknij „Więcej informacji”, a potem „Uruchom mimo to”.
 - **Mac:** przeciągnij FreeWave do folderu Programy. Aplikacja nie jest zatwierdzona przez Apple, więc po pierwszej próbie otwarcia zezwól na nią w Ustawieniach, w sekcji Prywatność i ochrona.
-- **Linux:** `sudo apt install ./FreeWave-0.3-beta-linux.deb`. Do dźwięku potrzebne są biblioteki FFmpeg.
+- **Linux:** `sudo apt install ./FreeWave-0.4-beta-linux.deb`. Do dźwięku potrzebne są biblioteki FFmpeg.
 - **iPhone i iPad, iOS 16 lub nowszy:** plik `.ipa` jest niepodpisany. Podpisz go własnym Apple ID, na przykład w AltStore lub Sideloadly.
 
 ## Ograniczenia
 
 - Przez Chromecast nie zagrają pliki z telefonu, tylko muzyka z sieci
-- SoundCloud gra tylko z linków, poza kolejką i playlistami.
+- Utwory, z których SoundCloud udostępnia tylko fragment, nie pojawiają się w wynikach
+- W oknie logowania SoundCloud działa tylko e-mail i hasło. Przy koncie z Google, Apple lub Facebooka i na komputerze trzeba wkleić token
+- FreeWave łączy się z SoundCloud bez oficjalnego API, więc ta część może kiedyś przestać działać
+- Na komputerze długie miksy z SoundCloud ruszają z opóźnieniem
