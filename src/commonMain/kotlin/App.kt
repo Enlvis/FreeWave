@@ -63,6 +63,8 @@ internal class Nav {
     var casting by mutableStateOf(false)
     /** Szklane okno w Ustawieniach: jamendo, youtube, soundcloud, reset, backup albo import. */
     var popup by mutableStateOf<String?>(null)
+    /** Baner na Starcie. Pamięta planszę po powrocie z innej zakładki. */
+    val reel=Reel()
     /** Konto SoundCloud. Podglądy ekranów go nie mają. */
     var account by mutableStateOf<Account?>(null)
     /** Import playlisty, który trwa także po zamknięciu okna. */
