@@ -1,0 +1,21 @@
+name: Zrzuty
+on:
+  push:
+    branches: [karuzela]
+permissions:
+  contents: write
+jobs:
+  okna:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env: { SHOTS: "^(01-|baner-|tab-1)" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21", cache: gradle }
+      - run: |
+          sh gradlew -Dorg.gradle.jvmargs=-Xmx4g -PskipAndroid desktopTest --console=plain > log.txt 2>&1 && ok=0 || ok=1
+          grep -E 'FAILED|^e: |Error' -A2 log.txt | head -30 || true
+          mkdir /tmp/z; cp screenshots/redesign/*.png /tmp/z/ || true
+          cd /tmp/z && git init -q -b zrzuty-soundcloud . && git add -A && git -c user.name=ci -c user.email=ci@localhost commit -qm okna && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" zrzuty-soundcloud
+          exit $ok
