@@ -52,7 +52,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Deb)
             packageName = "FreeWave"
-            packageVersion = "0.3.7"
+            packageVersion = "0.3.8"
             description = "Odtwarzacz muzyki FreeWave"
             vendor = "FreeWave"
             modules("java.logging", "java.management", "java.xml", "jdk.crypto.ec", "jdk.jfr", "jdk.unsupported")

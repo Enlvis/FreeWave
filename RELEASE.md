@@ -1,15 +1,22 @@
-FreeWave 0.3.7 beta: your files and music from open services, on your phone, tablet, TV and computer.
+FreeWave 0.3.8 beta: your files and music from open services, on your phone, tablet, TV and computer.
 
 ## Which file to download
 
-- **Android phone or tablet:** `FreeWave-0.3.7-beta-telefon-tablet.apk`
-- **Android TV or Google TV:** `FreeWave-0.3.7-beta-telewizor.apk`
-- **iPhone or iPad:** `FreeWave-0.3.7-beta-unsigned.ipa`
-- **Windows 10 or 11:** `FreeWave-0.3.7-beta-windows.exe`
-- **Mac with Apple silicon:** `FreeWave-0.3.7-beta-mac-apple-silicon.dmg`
-- **Mac with an Intel processor:** `FreeWave-0.3.7-beta-mac-intel.dmg`
-- **Ubuntu and Debian:** `FreeWave-0.3.7-beta-linux.deb`
-- **Other Linux:** `FreeWave-0.3.7-beta-linux.tar.gz`
+- **Android phone or tablet:** `FreeWave-0.3.8-beta-telefon-tablet.apk`
+- **Android TV or Google TV:** `FreeWave-0.3.8-beta-telewizor.apk`
+- **iPhone or iPad:** `FreeWave-0.3.8-beta-unsigned.ipa`
+- **Windows 10 or 11:** `FreeWave-0.3.8-beta-windows.exe`
+- **Mac with Apple silicon:** `FreeWave-0.3.8-beta-mac-apple-silicon.dmg`
+- **Mac with an Intel processor:** `FreeWave-0.3.8-beta-mac-intel.dmg`
+- **Ubuntu and Debian:** `FreeWave-0.3.8-beta-linux.deb`
+- **Other Linux:** `FreeWave-0.3.8-beta-linux.tar.gz`
+
+## New in 0.3.8 beta
+
+- Fixed a crash on computers that could happen while one song was closing and the next one was starting
+- One interrupted start no longer switches the Windows version to simplified drawing, and the window keeps its rounded corners in that mode
+- When checking for updates fails, the app tries again after 10 minutes instead of 6 hours
+- New default playlist covers: white icons on a colored background
 
 ## New in 0.3.7 beta
 
@@ -72,7 +79,7 @@ FreeWave 0.3.7 beta: your files and music from open services, on your phone, tab
 - **TV:** copy the APK from a USB drive or use an app such as Send files to TV.
 - **Windows:** the installer has no paid signature, so Windows may show a blue SmartScreen window. Click "More info", then "Run anyway".
 - **Mac:** drag FreeWave to the Applications folder. The app is not notarized by Apple, so after the first attempt to open it, allow it in System Settings under Privacy & Security.
-- **Linux:** `sudo apt install ./FreeWave-0.3.7-beta-linux.deb`. Sound needs the FFmpeg libraries.
+- **Linux:** `sudo apt install ./FreeWave-0.3.8-beta-linux.deb`. Sound needs the FFmpeg libraries.
 - **iPhone and iPad, iOS 16 or later:** the `.ipa` file is unsigned. Sign it with your own Apple ID, for example in AltStore or Sideloadly.
 
 ## Limitations

@@ -5,7 +5,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 
-internal const val AppVersion="0.3.7-beta"
+internal const val AppVersion="0.3.8-beta"
 
 /** Te same dokumenty są w PRIVACY.md i TERMS.md. Zmieniaj je razem. */
 internal val PrivacyText get()=if(english) PrivacyEnglish else PrivacyPolish
