@@ -1,7 +1,7 @@
 name: Build
 on:
   push:
-    branches: [main]
+    branches: [main, soundcloud]
     tags: ["v*"]
   # Ręczne uruchomienie podmienia pliki i opis w istniejącym wydaniu.
   workflow_dispatch:

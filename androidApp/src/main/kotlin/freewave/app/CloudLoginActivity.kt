@@ -46,7 +46,7 @@ class CloudLoginActivity:ComponentActivity() {
         enableEdgeToEdge(bars,bars)
         super.onCreate(state)
         // Na zrzutach i w podglądzie ostatnich aplikacji nie widać hasła.
-        window.setFlags(WindowManager.LayoutParams.FLAG_SECURE,WindowManager.LayoutParams.FLAG_SECURE)
+        //TEST window.setFlags(WindowManager.LayoutParams.FLAG_SECURE,WindowManager.LayoutParams.FLAG_SECURE)
         setContent {
             BackHandler { val page=web; if(page?.canGoBack()==true) page.goBack() else finish() }
             Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
