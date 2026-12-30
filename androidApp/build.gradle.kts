@@ -40,6 +40,8 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.12.2")
     implementation("androidx.compose.material3:material3:1.4.0")
     "mobileImplementation"("com.google.android.gms:play-services-cast-framework:22.1.0")
+    implementation("androidx.media3:media3-exoplayer:1.8.0")
+    implementation("androidx.media3:media3-exoplayer-hls:1.8.0")
     implementation("io.ktor:ktor-client-okhttp:3.3.3")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
 }

@@ -44,6 +44,9 @@ final class Player: NSObject, ObservableObject, AppleAudio, UIDocumentPickerDele
         player?.pause()
         video = Clip(url: url)
     }
+    /// Tytuł przycisku zamykającego okno logowania SoundCloud. Brak oznacza, że okna nie ma.
+    @Published var login: Entrance?
+    func showLogin(close: String) { login = Entrance(close: close) }
     /// System nie ma polecenia otwierającego okno AirPlay, więc naciskamy jego przycisk za użytkownika.
     private lazy var routes = AVRoutePickerView(frame: CGRect(x: -80, y: -80, width: 44, height: 44))
     func showRoutes() {
@@ -169,6 +172,23 @@ struct Content: View {
             .background(Color("AccentBackground").ignoresSafeArea())
             .tint(Color("AccentColor"))
         }
+        .sheet(item: $player.login) { entrance in
+            VStack(spacing: 12) {
+                HStack {
+                    Text("SoundCloud").font(.headline)
+                    Spacer()
+                    Button(entrance.close) { player.login = nil }.fontWeight(.semibold)
+                }.padding(.horizontal, 20)
+                LoginPage { cookie in
+                    guard bridge?.loggedIn(cookie: cookie) == true else { return false }
+                    player.login = nil
+                    return true
+                }
+            }
+            .padding(.top, 18)
+            .background(Color("AccentBackground").ignoresSafeArea())
+            .tint(Color("AccentColor"))
+        }
         .photosPicker(isPresented: $player.choosingImage, selection: $photo, matching: .images)
         .onChange(of: photo) { item in
             guard let item else { return }
@@ -204,6 +224,55 @@ struct Content: View {
 struct Clip: Identifiable {
     let url: URL
     var id: String { url.absoluteString }
+}
+
+struct Entrance: Identifiable {
+    let close: String
+    var id: String { close }
+}
+
+/// Logowanie na stronie SoundCloud, tak jak w MetroWave. Hasło zna tylko strona, a aplikacja bierze z niej ciasteczko sesji.
+struct LoginPage: UIViewRepresentable {
+    let found: (String) -> Bool
+    func makeCoordinator() -> Guard { Guard(found: found) }
+    func makeUIView(context: Context) -> WKWebView {
+        let config = WKWebViewConfiguration()
+        // Nic z tego okna nie zostaje po jego zamknięciu.
+        config.websiteDataStore = .nonPersistent()
+        let view = WKWebView(frame: .zero, configuration: config)
+        view.navigationDelegate = context.coordinator
+        view.load(URLRequest(url: URL(string: "https://soundcloud.com/signin")!))
+        context.coordinator.watch(view)
+        return view
+    }
+    func updateUIView(_ view: WKWebView, context: Context) {}
+    static func dismantleUIView(_ view: WKWebView, coordinator: Guard) {
+        coordinator.stop()
+        view.stopLoading()
+    }
+    final class Guard: NSObject, WKNavigationDelegate {
+        private static let hosts: Set<String> = ["soundcloud.com", "www.soundcloud.com", "m.soundcloud.com", "secure.soundcloud.com"]
+        private let found: (String) -> Bool
+        private var timer: Timer?
+        init(found: @escaping (String) -> Bool) { self.found = found }
+        func stop() { timer?.invalidate(); timer = nil }
+        func watch(_ view: WKWebView) {
+            timer = Timer.scheduledTimer(withTimeInterval: 0.7, repeats: true) { [weak self, weak view] _ in
+                guard let self, let view, let page = view.url, page.scheme == "https", Guard.hosts.contains(page.host ?? "") else { return }
+                view.configuration.websiteDataStore.httpCookieStore.getAllCookies { cookies in
+                    guard self.timer != nil, let cookie = cookies.first(where: {
+                        $0.name == "oauth_token" && Guard.hosts.contains($0.domain.trimmingCharacters(in: CharacterSet(charactersIn: ".")))
+                    }) else { return }
+                    if self.found(cookie.value) { self.stop() }
+                }
+            }
+        }
+        func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+            let url = action.request.url
+            let known = url?.scheme == "https" && Guard.hosts.contains(url?.host ?? "")
+            decisionHandler(known || action.targetFrame?.isMainFrame == false ? .allow : .cancel)
+        }
+    }
 }
 
 struct WebPlayer: UIViewRepresentable {

@@ -64,7 +64,8 @@ private fun TvIcon(icon:ImageVector,label:String,size:Dp=46.dp,on:Boolean=false,
 @Composable
 internal fun TvShell(player:Player,nav:Nav) = FreeWaveTheme {
     val web=LocalWeb.current
-    val catalog=remember(web) { Catalog(web) }
+    val cloud=LocalCloud.current
+    val catalog=remember(web,cloud) { Catalog(web,cloud ?: Cloud(web)) }
     // Tło całego ekranu bierze kolory z zaznaczonego utworu.
     var lit by remember { mutableStateOf<Track?>(null) }
     val keys=Modifier.onPreviewKeyEvent { press ->
@@ -241,8 +242,10 @@ private fun TvSearch(player:Player,nav:Nav,light:(Track)->Unit) {
         } else {
             val mine=player.newest.filter { s -> listOf(s.name,s.artist,s.album).any { it.contains(asked,true) } }
             if(mine.isNotEmpty()) item { TvSongs(player,nav,t("W Twojej bibliotece"),mine,t("Wyniki wyszukiwania"),light) }
+            item(key="soundcloud") { TvFound(asked,"SoundCloud",{ catalog.cloud.search(asked) }) { TvSongs(player,nav,"SoundCloud",it,"SoundCloud",light) } }
             item(key="audius") { TvFound(asked,"Audius",{ catalog.audius(asked) }) { TvSongs(player,nav,"Audius",it,"Audius",light) } }
             if(validKey(player.jamendo)) item(key="jamendo") { TvFound(asked,"Jamendo",{ catalog.jamendo(asked,player.jamendo) }) { TvSongs(player,nav,"Jamendo",it,"Jamendo",light) } }
+            item(key="soundcloud-albums") { TvFound(asked,albumsFrom(Source.SoundCloud),{ catalog.cloud.albums(asked) }) { TvDiscs(player,nav,Source.SoundCloud,it) } }
             item(key="audius-albums") { TvFound(asked,albumsFrom(Source.Audius),{ catalog.audiusAlbums(asked) }) { TvDiscs(player,nav,Source.Audius,it) } }
             if(validKey(player.jamendo)) item(key="jamendo-albums") { TvFound(asked,albumsFrom(Source.Jamendo),{ catalog.jamendoAlbums(asked,player.jamendo) }) { TvDiscs(player,nav,Source.Jamendo,it) } }
             item(key="archive") { TvFound(asked,"Internet Archive",{ catalog.archive(asked) }) { found ->
@@ -365,7 +368,7 @@ private fun TvPage(player:Player,page:Page,light:(Track)->Unit) {
 @Composable
 private fun TvAbout(player:Player,nav:Nav) {
     val start=rememberStart(Unit)
-    val parts=listOf("FreeWave $AppVersion" to t("Audius i Internet Archive grają od razu, bez konta. Własne pliki i klucz Jamendo dodasz wygodniej w wersji na telefon."))+PrivacyText+TermsText
+    val parts=listOf("FreeWave $AppVersion" to t("SoundCloud, Audius i Internet Archive grają od razu, bez konta. Własne pliki i klucz Jamendo dodasz wygodniej w wersji na telefon."))+PrivacyText+TermsText
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(start=edge,end=edge,top=92.dp,bottom=40.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
         item {
             Row(Modifier.padding(horizontal=18.dp).padding(bottom=10.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {

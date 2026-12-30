@@ -107,7 +107,7 @@ adb("shell", "wm", "dismiss-keyguard")
 adb("shell", "am", "start", "-W", "-n", f"{PKG}/freewave.app.MainActivity")
 time.sleep(3)
 tap("Przeglądaj")
-tap("Utwór, artysta lub link YouTube")
+tap("Utwór, artysta lub link")
 good = False
 for film in ("jNQXAc9IVRw", "M7lc1UVf-VE", "aqz-KE-bpKQ"):
     adb("shell", "input", "text", "https://youtu.be/" + film)
@@ -122,7 +122,7 @@ for film in ("jNQXAc9IVRw", "M7lc1UVf-VE", "aqz-KE-bpKQ"):
     shot("youtube-" + film)
     if good or film == "aqz-KE-bpKQ": break
     tap("Wyczyść")
-    tap("Utwór, artysta lub link YouTube", "Szukaj muzyki")
+    tap("Utwór, artysta lub link", "Szukaj muzyki")
 # YouTube pyta serwerownie, czy nie są botem, i zgłasza to jak zakaz właściciela. To nie jest błąd aplikacji.
 refused = any("YouTube nie pozwala zagrać" in w for w in words(nodes()))
 if refused and not good: note("warning", "YouTube odmówił temu serwerowi. Granie filmów trzeba sprawdzić na prawdziwym urządzeniu")

@@ -1,0 +1,32 @@
+name: SoundCloud test
+# Uruchamiany ręcznie: szuka i gra prawdziwe utwory z SoundCloud.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cloud:
+    strategy:
+      fail-fast: false
+      matrix: { os: [ubuntu-22.04, windows-latest, macos-15-intel] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      CLOUD: "1"
+      SHOTS: none
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21", cache: gradle }
+      - shell: bash
+        run: |
+          screen=
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo apt-get update -qq; sudo apt-get install -y -qq xvfb libgtk-3-0 libavcodec58 libavformat58 >/dev/null
+            printf 'pcm.!default { type null }\nctl.!default { type null }\n' > ~/.asoundrc
+            screen="xvfb-run -a"
+          fi
+          $screen sh gradlew -PskipAndroid desktopTest --tests CloudLiveTest -i -Dorg.gradle.jvmargs=-Xmx4g > log.txt 2>&1 && ok=0 || ok=1
+          grep -E '::notice|FAILED|error:|Assertion|BUILD|^e: ' log.txt | sed 's/^ *//'
+          grep -A8 'went wrong' log.txt || true
+          exit $ok

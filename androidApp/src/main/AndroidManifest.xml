@@ -9,6 +9,7 @@
     <application android:label="FreeWave" android:icon="@mipmap/icon" android:theme="@style/FreeWave" android:allowBackup="false">
         <service android:name=".PlaybackService" android:foregroundServiceType="mediaPlayback" android:exported="false"/>
         <activity android:name=".WebPlayerActivity" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection" android:exported="false"/>
+        <activity android:name=".CloudLoginActivity" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection" android:exported="false"/>
         <activity android:name=".MainActivity" android:launchMode="singleTop" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>

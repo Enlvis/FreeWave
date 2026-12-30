@@ -141,6 +141,10 @@ class PreviewTest {
         shot("yt-7-link") { p,n,a -> film(p,n,a); n.tab=Tab.Search; n.query="https://youtu.be/abcdEFG-123" }
         shot("yt-8-tablet",size=flat) { p,n,a -> film(p,n,a); n.player=true; n.view=View.Queue }
         shot("okno-1-telefon") { _,n,_ -> n.open(Kind.Settings); n.popup="jamendo" }
+        shot("okno-4-soundcloud") { _,n,_ -> n.open(Kind.Settings); n.popup="soundcloud" }
+        shot("okno-5-soundcloud",size=window) { p,n,_ -> p.joinCloud("2-123456-789-abcdefXYZ","Ada Fala"); n.open(Kind.Settings); n.popup="soundcloud" }
+        shot("szukaj-1-soundcloud") { _,n,_ -> n.tab=Tab.Search; n.query="night" }
+        shot("szukaj-2-link") { _,n,_ -> n.tab=Tab.Search; n.query="https://soundcloud.com/mira/101" }
         shot("okno-2-pc",size=window) { _,n,_ -> n.open(Kind.Settings); n.popup="youtube" }
         shot("sen-1-wybor") { _,n,_ -> n.dozing=true }
         shot("sen-2-odlicza",outputs=true) { p,n,_ -> n.player=true; p.sleep(30); n.dozing=true }

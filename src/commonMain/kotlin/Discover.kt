@@ -76,7 +76,7 @@ internal fun SearchScreen(player:Player,nav:Nav,embed:((String)->Unit)?) {
     val tube=player.audio.tube!=null
     fun watch(id:String) { if(embed!=null) embed(youtubePlayer(id)) else open("https://www.youtube.com/watch?v=$id") }
     val video=remember(query) { youtubeId(query).takeIf { "youtu" in query } }
-    val sound=remember(query) { soundCloudPlayer(query) }
+    val sound=remember(query) { cloudLink(query) }
     // Serwisy pytamy dopiero, gdy użytkownik przestanie pisać.
     var asked by remember { mutableStateOf("") }
     LaunchedEffect(query) { if(query.length<2 || video!=null || sound!=null) asked="" else { delay(450); asked=query } }
@@ -116,13 +116,17 @@ internal fun SearchScreen(player:Player,nav:Nav,embed:((String)->Unit)?) {
             }
             return@Screen
         }
-        if(video!=null || sound!=null) {
-            val service=if(video!=null) "YouTube" else "SoundCloud"
+        if(sound!=null) {
+            item(key="sound") { Sound(player,nav,sound,embed) }
+            return@Screen
+        }
+        if(video!=null) {
+            val service="YouTube"
             item {
                 Column(Modifier.padding(horizontal=20.dp,vertical=16.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Tone.raised).padding(22.dp)) {
                     Text(t("Link z")+" $service",fontWeight=FontWeight.Bold,fontSize=20.sp)
                     Text(if(embed!=null) (if(english) "Plays in a window with the official $service player, outside the queue." else "Zagra w oknie z oficjalnym odtwarzaczem $service, poza kolejką.") else t("Otworzy się w przeglądarce."),Modifier.padding(top=4.dp,bottom=18.dp),color=Tone.muted,lineHeight=22.sp)
-                    Pill(t("Odtwórz"),Glyph.play,true,Modifier.fillMaxWidth()) { if(video!=null) watch(video) else if(sound!=null) { if(embed!=null) embed(sound) else open(sound) } }
+                    Pill(t("Odtwórz"),Glyph.play,true,Modifier.fillMaxWidth()) { watch(video) }
                     if(note.isNotEmpty()) Text(note,Modifier.padding(top=12.dp),color=Tone.accentSoft)
                 }
             }
@@ -138,6 +142,9 @@ internal fun SearchScreen(player:Player,nav:Nav,embed:((String)->Unit)?) {
                 items(if(single) mine else mine.take(4),key={it.url}) { song -> SongRow(player,nav,song) { player.play(mine,song,from=t("Wyniki wyszukiwania")) } }
             } else if(single) item { Text(t("Nie masz takiego utworu."),Modifier.padding(horizontal=20.dp,vertical=24.dp),color=Tone.muted) }
         }
+        if(nav.filter=="SoundCloud") item(key="soundcloud-albums") { Discs(player,nav,Source.SoundCloud,asked) { catalog.cloud.albums(asked) } }
+        if(shows("SoundCloud")) item(key="soundcloud") { Songs(player,nav,Source.SoundCloud,asked,single) { catalog.cloud.search(asked) } }
+        if(!single) item(key="soundcloud-albums") { Discs(player,nav,Source.SoundCloud,asked) { catalog.cloud.albums(asked) } }
         if(nav.filter=="Audius") item(key="audius-albums") { Discs(player,nav,Source.Audius,asked) { catalog.audiusAlbums(asked) } }
         if(shows("Audius")) item(key="audius") {
             Songs(player,nav,Source.Audius,asked,single) { catalog.audius(asked) }
@@ -157,12 +164,41 @@ internal fun SearchScreen(player:Player,nav:Nav,embed:((String)->Unit)?) {
     }
 }
 
+/** Wklejony link SoundCloud. Gdy nie da się go zagrać w kolejce, zostaje oficjalny odtwarzacz. */
+@Composable
+private fun Sound(player:Player,nav:Nav,link:String,embed:((String)->Unit)?) {
+    val catalog=LocalCatalog.current
+    val handler=LocalUriHandler.current
+    val found=rememberFetch(link) { catalog.cloud.open(link) }
+    val disc=found.value?.disc
+    val songs=found.value?.songs.orEmpty()
+    Column(Modifier.padding(top=12.dp)) {
+        if(songs.isEmpty()) {
+            if(found.busy) { Waiting(found,""); return@Column }
+            Column(Modifier.padding(horizontal=20.dp,vertical=4.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Tone.raised).padding(22.dp)) {
+                Text(t("Link z")+" SoundCloud",fontWeight=FontWeight.Bold,fontSize=20.sp)
+                Text(t("SoundCloud nie oddaje tego linku w całości, więc otworzy się w jego odtwarzaczu, poza kolejką."),Modifier.padding(top=4.dp,bottom=18.dp),color=Tone.muted,lineHeight=22.sp)
+                val page=soundCloudPlayer(link)
+                Pill(t("Odtwórz"),Glyph.play,true,Modifier.fillMaxWidth()) { if(embed!=null && page!=null) embed(page) else runCatching { handler.openUri(link) } }
+            }
+            return@Column
+        }
+        val title=disc?.title ?: "SoundCloud"
+        if(disc!=null) GroupRow({ Picture(player,disc.cover,disc.title,it) },disc.title,songCount(songs.size),RoundedCornerShape(10.dp)) { nav.open(Kind.Online,disc.key) }
+        else SongRow(player,nav,songs.first()) { player.play(songs,songs.first(),from=title) }
+        Row(Modifier.padding(horizontal=20.dp,vertical=16.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+            Pill(t("Odtwórz"),Glyph.play,true,Modifier.weight(1f)) { player.play(songs,songs.first(),from=title) }
+            Pill(t("Do kolejki"),Glyph.queue,false,Modifier.weight(1f)) { songs.forEach(player::enqueue) }
+        }
+    }
+}
+
 /** Wybór serwisu nad wynikami. */
 @Composable
 private fun Filters(nav:Nav) {
     val row=rememberLazyListState()
     LazyRow(Modifier.padding(top=16.dp).grab(row),row,contentPadding=PaddingValues(horizontal=20.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        items(listOf("Wszystko","Biblioteka","Audius","Internet Archive","Jamendo","YouTube")) { name ->
+        items(listOf("Wszystko","Biblioteka","SoundCloud","Audius","Internet Archive","Jamendo","YouTube")) { name ->
             val value=if(name=="Wszystko") "" else name
             val on=nav.filter==value
             Box(Modifier.heightIn(min=38.dp).semantics { selected=on }.press { nav.filter=value }.clip(CircleShape).background(if(on) Tone.accent else Color.White.copy(.10f)).padding(horizontal=16.dp),contentAlignment=Alignment.Center) {

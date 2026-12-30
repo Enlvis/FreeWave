@@ -63,6 +63,8 @@ internal class Nav {
     var casting by mutableStateOf(false)
     /** Szklane okno w Ustawieniach: jamendo, youtube, soundcloud, reset, backup albo import. */
     var popup by mutableStateOf<String?>(null)
+    /** Konto SoundCloud. Podglądy ekranów go nie mają. */
+    var account by mutableStateOf<Account?>(null)
     /** Import playlisty, który trwa także po zamknięciu okna. */
     var importer by mutableStateOf<Importer?>(null)
     /** Otwarte strony wyłącznika czasowego i korektora. */
@@ -108,8 +110,13 @@ internal data class Menu(val song:Track,val list:String?=null,val choosing:Boole
 @Composable
 fun App(audio:Audio,store:Store,embed:((String)->Unit)?=null,blur:Boolean=true,tv:Boolean=false,glass:((Lens)->RenderEffect)?=null,desk:Desk?=null,updater:Updater?=null,presence:Presence?=null,remote:Remote?=null,bar:Dp=0.dp,lights:Boolean=false,back:@Composable (Boolean,()->Unit)->Unit={ _,_ -> }) {
     val player=remember { Player(audio,store).also { english=(it.language.ifEmpty { Locale.current.language })!="pl" } }
-    val nav=remember { Nav() }
+    val web=LocalWeb.current
+    val cloud=remember(web) { Cloud(web) }
+    val account=remember(player,cloud) { Account(player,cloud) }
+    val nav=remember { Nav() }.also { it.account=account }
+    LaunchedEffect(account) { account.live() }
     LaunchedEffect(player) {
+        player.finder={ song,done -> launch { done(runCatchingNetwork { cloud.stream(song.url.removePrefix(Source.SoundCloud.prefix)) }) } }
         remote?.press={ obey(player,it) }
         while(true) {
             player.poll()
@@ -123,7 +130,6 @@ fun App(audio:Audio,store:Store,embed:((String)->Unit)?=null,blur:Boolean=true,t
     // Pokój działa ponad ekranami, więc nie rozłącza się przy ich zmianie ani w tle.
     LaunchedEffect(nav.room) { nav.room?.live() }
     LaunchedEffect(nav.importer) { nav.importer?.run() }
-    val web=LocalWeb.current
     // Okładka na ekran blokady wczytuje się także wtedy, gdy aplikacji nie widać.
     if(remote!=null) LaunchedEffect(player) { snapshotFlow { player.current }.collectLatest { if(it!=null) loadCover(player,web,it) } }
     val updates=remember(updater) { updater?.let { Updates(it,Internet) } }
@@ -132,7 +138,7 @@ fun App(audio:Audio,store:Store,embed:((String)->Unit)?=null,blur:Boolean=true,t
     if(!fresh && !nav.asking) back(nav.canGoBack,nav::back)
     if(desk!=null) SideEffect { desk.key={ shortcut(player,nav,it) }; desk.drop=player::add }
     if(presence!=null) Share(player,nav,presence)
-    CompositionLocalProvider(LocalPresence provides presence,LocalUpdates provides updates,LocalBar provides bar,LocalLights provides lights,LocalBlur provides blur,LocalGlass provides glass) {
+    CompositionLocalProvider(LocalCloud provides cloud,LocalPresence provides presence,LocalUpdates provides updates,LocalBar provides bar,LocalLights provides lights,LocalBlur provides blur,LocalGlass provides glass) {
         Crossfade(if(fresh) 0 else if(nav.asking) 1 else 2,animationSpec=tween(500)) { part -> if(part==0) Welcome(player,tv=tv,back=back,done=player::speak) else if(part==1) Welcome(player,2,tv,true,back) { nav.asking=false } else if(tv) TvShell(player,nav) else Shell(player,nav,embed) }
     }
 }
@@ -140,7 +146,8 @@ fun App(audio:Audio,store:Store,embed:((String)->Unit)?=null,blur:Boolean=true,t
 @Composable
 internal fun Shell(player:Player,nav:Nav,embed:((String)->Unit)?=null) = FreeWaveTheme {
     val web=LocalWeb.current
-    val catalog=remember(web) { Catalog(web) }
+    val cloud=LocalCloud.current
+    val catalog=remember(web,cloud) { Catalog(web,cloud ?: Cloud(web)) }
     val scroll=remember {
         object:NestedScrollConnection {
             override fun onPreScroll(available:Offset,source:NestedScrollSource):Offset {
@@ -291,7 +298,7 @@ private fun Tabs(nav:Nav,modifier:Modifier) {
 }
 
 @Composable
-internal fun SearchField(nav:Nav,modifier:Modifier,hint:String=t("Utwór, artysta lub link YouTube")) {
+internal fun SearchField(nav:Nav,modifier:Modifier,hint:String=t("Utwór, artysta lub link")) {
     val focus=LocalFocusManager.current
     val target=remember { FocusRequester() }
     LaunchedEffect(nav.typing) { if(nav.typing) { nav.typing=false; runCatching { target.requestFocus() } } }
@@ -468,7 +475,7 @@ private fun BoxScope.OutputPage(player:Player,nav:Nav) {
             Spacer(Modifier.height(12.dp))
             Strip(Glyph.tv,device.name,"",if(on==device.name) Glyph.check else null,turn=4+i,busy=wanted==device.name) { if(on!=device.name) { missed=false; wanted=device.name; outputs.choose(device) } }
         } }
-        Text(t("Na telewizorze zagra muzyka z Audius, Internet Archive i Jamendo. Pliki z telefonu grają tylko tutaj."),Modifier.fillMaxWidth().padding(top=16.dp,start=8.dp,end=8.dp),color=Color.White.copy(.55f),fontSize=13.sp,lineHeight=18.sp,textAlign=TextAlign.Center)
+        Text(t("Na telewizorze zagra muzyka z SoundCloud, Audius, Internet Archive i Jamendo. Pliki z telefonu grają tylko tutaj."),Modifier.fillMaxWidth().padding(top=16.dp,start=8.dp,end=8.dp),color=Color.White.copy(.55f),fontSize=13.sp,lineHeight=18.sp,textAlign=TextAlign.Center)
     }
 }
 
