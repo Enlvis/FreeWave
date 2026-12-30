@@ -17,6 +17,13 @@ Regulamin w aplikacji jest zaktualizowany. Wersja 0.2 beta zostaje na MIT.
 - **Ubuntu i Debian:** `FreeWave-0.3-beta-linux.deb`
 - **Inny Linux:** `FreeWave-0.3-beta-linux.tar.gz`
 
+## Naprawione od 0.2 beta
+
+- Windows: przerwana aktualizacja nie usuwa już działającej aplikacji. Jeśli FreeWave 0.2 przestał się otwierać, zainstaluj 0.3 ręcznie. Biblioteka zostanie
+- Mac: Cmd+Q i „Zakończ” zamykają aplikację
+- Na komputerze włącza się prostszy tryb rysowania, gdy okno się nie pokaże
+- Usunięte logowanie do SoundCloud, które nie mogło działać. Linki dalej grają bez logowania
+
 ## Co jest w środku
 
 - Ciemny wygląd z magentą, dużym banerem na Starcie i okładką na całą szerokość odtwarzacza
@@ -45,6 +52,7 @@ Regulamin w aplikacji jest zaktualizowany. Wersja 0.2 beta zostaje na MIT.
 - Osobna wersja na Android TV i Google TV, sterowana pilotem
 - Nowy układ na tablety z panelem bocznym i odtwarzaczem w dwóch kolumnach
 - Granie na telewizorze przez Chromecast (Android) i AirPlay (iPhone)
+- Nowe animacje, strona pokoju i strona wyboru telewizora
 - Teksty utworów z czasem, pobierane z LRCLIB
 - Muzyka z Audius i Internet Archive bez konta, a z Jamendo po wklejeniu darmowego klucza
 - Linki z YouTube i SoundCloud w ich oficjalnych odtwarzaczach, które mogą pokazywać reklamy
