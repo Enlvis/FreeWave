@@ -264,7 +264,7 @@ private class PresetArt(shape:String,val edge:Float,val main:Color,val light:Col
     val shape=PathParser().parsePathString(shape).toPath()
     val ink=PathParser().parsePathString(ink).toPath()
 }
-private val presets by lazy { listOf(
+private val presetArts by lazy { listOf(
     PresetArt("M36 31L74 22V63H66V39.5L44 44.7V71H36ZM21 71a11.5 9.5 0 1 1 23 0a11.5 9.5 0 1 1 -23 0M51 63a11.5 9.5 0 1 1 23 0a11.5 9.5 0 1 1 -23 0",4f,Color(0xFFFF2E93),Color(0xFFFF9AC8),Color(0xFF7A1BD6)),
     PresetArt("M53 19A32 32 0 1 0 81 62A27 27 0 0 1 53 19ZM74 20C75.6 28 78 30.4 86 32C78 33.6 75.6 36 74 44C72.4 36 70 33.6 62 32C70 30.4 72.4 28 74 20Z",3f,Color(0xFF7B5CFF),Color(0xFFC9B8FF),Color(0xFF1E5BFF)),
     PresetArt("M53 15C56 30 76 38 76 60C76 76 64 85 50 85C36 85 24 76 24 60C24 49 30 41 37 35C38 42 40 45 44 46C42 34 45 23 53 15ZM52 53C49 60 40 62 40 70C40 76 44.5 79 50 79C56 79 60.5 75.5 60.5 69.5C60.5 62.5 54 60 52 53Z",3f,Color(0xFFFF6A2B),Color(0xFFFFD08A),Color(0xFFF0146E)),
@@ -279,7 +279,7 @@ private val presets by lazy { listOf(
 /** Gotowe okładki playlist: biała ikonka na żywym kolorze. */
 @Composable
 internal fun Preset(index:Int,modifier:Modifier) {
-    val art=presets[index.mod(PresetCount)]
+    val art=presetArts[index.mod(PresetCount)]
     Canvas(modifier.clipToBounds()) {
         val all=Size(100f,100f)
         fun glow(color:Color,x:Float,y:Float,r:Float,a:Float)=drawRect(Brush.radialGradient(0f to color.copy(alpha=a),.5f to color.copy(alpha=a*.45f),1f to color.copy(alpha=0f),center=Offset(x,y),radius=r),Offset.Zero,all)
