@@ -43,6 +43,10 @@ internal fun Settings(player:Player,nav:Nav) {
                 Split()
                 Line(Glyph.sliders,Color(0xFFE0592A),t("Korektor"),true,tuneName(player),{ nav.tuning=true })
             }
+            if(player.audio.stages.isNotEmpty()) {
+                Split()
+                Line(Glyph.space,Tone.accent,t("Dźwięk przestrzenny"),true,spaceName(player),{ nav.spacing=true })
+            }
         }
         Group(t("Biblioteka")) {
             Line(Glyph.box,Color(0xFF2F9E8F),t("Kopia zapasowa"),true,"",{ popup("backup") })

@@ -51,6 +51,9 @@ internal class Saved private constructor(private val root:JsonObject,private val
     val finishing=word("finishing")=="true"
     val tuned=word("tuned")=="true"
     val gains=strings(root["gains"]).mapNotNull { it.toFloatOrNull()?.takeIf(Float::isFinite)?.coerceIn(-ToneRange,ToneRange) }.takeIf { it.size==tones.size } ?: flat
+    val spacious=word("spacious")=="true"
+    val stage=Rig.entries.firstOrNull { it.name==word("stage") } ?: Rig.Headphones
+    val depth=word("depth").toIntOrNull()?.takeIf { it in 0..2 } ?: 1
     val pictures:Map<String,ByteArray> =(root["pictures"] as? JsonObject).orEmpty().mapNotNull { (name,data) ->
         val code=(data as? JsonPrimitive)?.contentOrNull
         if(code==null || !pictureName.matches(name)) null else runCatching { name to Base64.decode(code) }.getOrNull()

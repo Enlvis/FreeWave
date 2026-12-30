@@ -69,10 +69,11 @@ internal class Nav {
     var account by mutableStateOf<Account?>(null)
     /** Import playlisty, który trwa także po zamknięciu okna. */
     var importer by mutableStateOf<Importer?>(null)
-    /** Otwarte strony wyłącznika czasowego i korektora. */
+    /** Otwarte strony wyłącznika czasowego, korektora i dźwięku przestrzennego. */
     var dozing by mutableStateOf(false)
     var tuning by mutableStateOf(false)
-    fun expand() { dozing=false; tuning=false; view=View.Cover; player=true }
+    var spacing by mutableStateOf(false)
+    fun expand() { dozing=false; tuning=false; spacing=false; view=View.Cover; player=true }
     /** Pokój, w którym jesteś, i otwarte okno pokoju. */
     var room by mutableStateOf<Room?>(null)
     var rooming by mutableStateOf(false)
@@ -85,9 +86,9 @@ internal class Nav {
     val writing=mutableStateOf(false)
     /** Wybrana półka Biblioteki na telewizorze. */
     var shelf by mutableStateOf(Kind.Songs)
-    fun open(kind:Kind,key:String="") { rooming=false; dozing=false; tuning=false; stacks[tab]=stacks[tab].orEmpty()+Page(kind,key); compact=false }
-    fun choose(next:Tab) { rooming=false; dozing=false; tuning=false; if(tab==next) stacks[next]=emptyList(); tab=next; compact=false }
-    val canGoBack get()=dozing || tuning || rooming || popup!=null || picking || casting || menu!=null || dressing!=null || player || depth>0 || tab!=Tab.Home
+    fun open(kind:Kind,key:String="") { rooming=false; dozing=false; tuning=false; spacing=false; stacks[tab]=stacks[tab].orEmpty()+Page(kind,key); compact=false }
+    fun choose(next:Tab) { rooming=false; dozing=false; tuning=false; spacing=false; if(tab==next) stacks[next]=emptyList(); tab=next; compact=false }
+    val canGoBack get()=dozing || tuning || spacing || rooming || popup!=null || picking || casting || menu!=null || dressing!=null || player || depth>0 || tab!=Tab.Home
     /** Strony wybierane z menu bocznego, które na szerokim ekranie nie potrzebują strzałki cofania. */
     val fromRail get()=depth==1 && page.kind in setOf(Kind.Songs,Kind.Liked,Kind.Albums,Kind.Artists,Kind.Playlists,Kind.List,Kind.Settings)
     fun upIf(wide:Boolean):(()->Unit)?=if(wide && fromRail) null else ::back
@@ -95,6 +96,7 @@ internal class Nav {
         when {
             dozing -> dozing=false
             tuning -> tuning=false
+            spacing -> spacing=false
             rooming -> rooming=false
             popup!=null -> popup=null
             picking -> picking=false
@@ -231,6 +233,7 @@ private fun BoxScope.Pages(player:Player,nav:Nav,rail:Dp) {
     RoomPage(player,nav,rail)
     SleepPage(player,nav,rail)
     if(player.audio.tunable) TunePage(player,nav,rail)
+    if(player.audio.stages.isNotEmpty()) SpacePage(player,nav,rail)
 }
 
 private fun mix(a:Dp,b:Dp,t:Float)=a+(b-a)*t
@@ -407,6 +410,7 @@ private fun BoxScope.SongMenu(player:Player,nav:Nav) {
             if(nav.player && song.url==player.current?.url) {
                 MenuRow(Glyph.moon,t("Wyłącznik czasowy")) { done { nav.dozing=true } }
                 if(player.audio.tunable) MenuRow(Glyph.sliders,t("Korektor")) { done { nav.tuning=true } }
+                if(player.audio.stages.isNotEmpty()) MenuRow(Glyph.space,t("Dźwięk przestrzenny")) { done { nav.spacing=true } }
             }
             if(player.owns(song)) MenuRow(Glyph.trash,t("Usuń z biblioteki"),Tone.accentSoft) { done { player.remove(song) } }
             else MenuRow(Glyph.plus,t("Dodaj do biblioteki"),Tone.accentSoft) { done { player.add(listOf(song)) } }

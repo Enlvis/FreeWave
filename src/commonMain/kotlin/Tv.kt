@@ -401,6 +401,21 @@ private fun TvAbout(player:Player,nav:Nav) {
                 }
             }
         }
+        if(player.audio.stages.isNotEmpty()) item {
+            Column(Modifier.padding(horizontal=18.dp).padding(bottom=10.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                Text(t("Dźwięk przestrzenny"),fontSize=18.sp,fontWeight=FontWeight.Bold)
+                Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                    (listOf<Rig?>(null)+player.audio.stages).forEach { stage ->
+                        val on=if(stage==null) !player.spacious else player.spacious && player.stage==stage
+                        TvButton(t(stage?.label ?: "Wyłączony"),if(on) Glyph.check else null,on=on) { if(stage==null) player.space(false) else player.space(stage) }
+                    }
+                }
+                if(player.spacious) Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                    depths.forEachIndexed { i,name -> TvButton(t(name),if(player.depth==i) Glyph.check else null,on=player.depth==i) { player.space(i) } }
+                }
+                spaceNote(player)?.let { Text(it,color=Color.White.copy(.74f),fontSize=14.sp) }
+            }
+        }
         items(parts) { (title,text) ->
             var on by remember { mutableStateOf(false) }
             Column(Modifier.widthIn(max=700.dp).onFocusChanged { on=it.isFocused }.focusable().clip(RoundedCornerShape(18.dp)).background(Color.White.copy(if(on) .13f else 0f)).padding(horizontal=18.dp,vertical=13.dp)) {

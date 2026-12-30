@@ -35,6 +35,8 @@ interface AppleAudio {
     fun openFile()
     /** Pusta lista wyłącza korektor. */
     fun equalize(gains:List<Float>)
+    /** Dźwięk przestrzenny w słuchawkach. [depth] to siła: 0, 1 albo 2. */
+    fun surround(on:Boolean,depth:Int)
     val loading:Boolean
     val playing:Boolean
     val ended:Boolean
@@ -160,6 +162,9 @@ class AppleBridge(private val native:AppleAudio):Audio {
     fun opened(name:String,data:NSData?) { opening?.invoke(Picked(name,data?.takeIf { it.length<=FileLimit.toULong() }?.toBytes())); opening=null }
     override val tunable=true
     override fun equalize(gains:List<Float>)=native.equalize(gains)
+    // Na głośniki przez AirPlay i HDMI nagrania 5.1 idą same, bez naszego udziału.
+    override val stages=listOf(Rig.Headphones)
+    override fun surround(space:Space?)=native.surround(space!=null,space?.depth ?: 1)
     override fun start(url:String)=native.start(url)
     override fun volume(level:Float)=native.volume(level)
     override fun toggle()=native.toggle()

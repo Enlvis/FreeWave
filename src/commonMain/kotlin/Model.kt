@@ -63,6 +63,12 @@ interface Audio {
     val tunable:Boolean get()=false
     /** Poziomy z [tones] w decybelach. Pusta lista wyłącza korektor. */
     fun equalize(gains:List<Float>) {}
+    /** Zestawy głośników, na które system umie rozłożyć muzykę. Pusta lista oznacza brak dźwięku przestrzennego. */
+    val stages:List<Rig> get()=emptyList()
+    /** Brak ustawienia wyłącza dźwięk przestrzenny. */
+    fun surround(space:Space?) {}
+    /** Sprawdza, ile kanałów ma teraz wyjście. Zero oznacza, że nie wiadomo. */
+    fun speakers(done:(Int)->Unit)=done(0)
     /** Zamienia pobrany plik graficzny na obraz. */
     fun decode(data:ByteArray):ImageBitmap?=null
     val loading:Boolean get()=false
@@ -249,6 +255,16 @@ class Player(val audio:Audio,private val store:Store=NoStore,internal val now:()
     /** Zapas na podbite tony, żeby dźwięk nie trzeszczał. */
     private val spare get()=if(!tuned || !audio.tunable) 1f else 10f.pow(-gains.max().coerceAtLeast(0f)/20)
 
+    /** Dźwięk przestrzenny: czy działa, na czym słuchasz i jak mocny jest (0, 1 albo 2). */
+    var spacious by mutableStateOf(false); private set
+    var stage by mutableStateOf(Rig.Headphones); private set
+    var depth by mutableStateOf(1); private set
+    fun space(value:Boolean) { spacious=value; surround(); save() }
+    fun space(value:Rig) { stage=value; spacious=true; surround(); save() }
+    fun space(value:Int) { depth=value.coerceIn(0,2); spacious=true; surround(); save() }
+    /** Kopia z komputera może mieć zestaw, którego telefon nie zna. Wtedy zostają słuchawki. */
+    private fun surround() { if(stage !in audio.stages) stage=Rig.Headphones; audio.surround(if(spacious && audio.stages.isNotEmpty()) Space(stage,depth) else null) }
+
     private var sent=1f
     private var sentFilm=1f
     /** Podaje głośność odtwarzaczom. Telewizor ma własną głośność, której ściszanie ani korektor nie ruszają. */
@@ -260,7 +276,7 @@ class Player(val audio:Audio,private val store:Store=NoStore,internal val now:()
         if(level!=sent) { sent=level; audio.volume(level) }
     }
 
-    init { restore(); if(tuned) shape() }
+    init { restore(); if(tuned) shape(); if(spacious) surround() }
 
     fun poll() { look(); doze() }
     private fun look() {
@@ -508,6 +524,9 @@ class Player(val audio:Audio,private val store:Store=NoStore,internal val now:()
         put("finishing",finishing)
         put("tuned",tuned)
         putJsonArray("gains") { gains.forEach { add(it) } }
+        put("spacious",spacious)
+        put("stage",stage.name)
+        put("depth",depth)
         putJsonArray("lost") { lost.forEach { add(it) } }
         putJsonArray("cloudSeen") { cloudSeen.forEach { add(it) } }
         putJsonObject("cloudLists") { cloudLists.forEach { (id,name) -> put(id,name) } }
@@ -541,6 +560,7 @@ class Player(val audio:Audio,private val store:Store=NoStore,internal val now:()
         if(nick.isEmpty()) nick=copy.nick
         if(taste.events==0) taste=copy.taste
         if(gains==flat && copy.gains!=flat) { gains=copy.gains; tuned=copy.tuned; shape() }
+        if(!spacious && copy.spacious) { spacious=true; stage=copy.stage; depth=copy.depth; surround() }
         save()
         if(current==null) recall()
     }
@@ -551,7 +571,7 @@ class Player(val audio:Audio,private val store:Store=NoStore,internal val now:()
         host=old.host; jamendo=old.jamendo; nick=old.nick; language=old.language
         flowing=old.flowing; sharing=old.sharing; taste=old.taste
         cloud=old.cloud; cloudName=old.cloudName; cloudSeen=old.cloudSeen; cloudLists=old.cloudLists
-        fading=old.fading; finishing=old.finishing; gains=old.gains; tuned=old.tuned
+        fading=old.fading; finishing=old.finishing; gains=old.gains; tuned=old.tuned; spacious=old.spacious; stage=old.stage; depth=old.depth
         recall()
     }
     /** Ostatni utwór wraca do miniodtwarzacza, ale nie gra bez kliknięcia. */

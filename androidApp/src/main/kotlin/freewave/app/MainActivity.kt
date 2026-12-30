@@ -5,15 +5,19 @@ import App
 import Audio
 import FileLimit
 import Picked
+import Space
+import Rig
 import Store
 import Track
 import Tube
 import gainAt
 import trackOf
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
+import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.audiofx.Equalizer
 import android.net.Uri
@@ -25,7 +29,10 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import android.view.ViewGroup
 import android.webkit.*
 import androidx.compose.ui.viewinterop.AndroidView
@@ -177,7 +184,11 @@ class MainActivity : ComponentActivity(), Audio {
     override fun onNewIntent(intent:Intent) { super.onNewIntent(intent); updater.answer(intent) }
     /** ExoPlayer z Media3, jak w MetroWave, bo systemowy MediaPlayer nie zna strumieni SoundCloud. */
     private val built=lazy {
-        ExoPlayer.Builder(this).build().apply {
+        val outputs=object:DefaultRenderersFactory(this) {
+            override fun buildAudioSink(context:Context,enableFloatOutput:Boolean,enableAudioTrackPlaybackParams:Boolean):AudioSink =
+                DefaultAudioSink.Builder(context).setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams).setAudioProcessors(arrayOf(spatial)).build()
+        }
+        ExoPlayer.Builder(this,outputs).build().apply {
             if(sound>0) audioSessionId=sound
             // O ustępowanie rozmowom dba LockScreen.
             setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),false)
@@ -208,6 +219,19 @@ class MainActivity : ComponentActivity(), Audio {
             }
             tool.enabled=true
         }
+    }
+    private val spatial=SpaceProcessor()
+    override val stages=Rig.entries.toList()
+    override fun surround(space:Space?) {
+        spatial.space=space
+        val url=address
+        if(url!=null && loaded && !broken && !over && !spatial.fits(space)) begin(url,player.currentPosition/1000.0,player.playWhenReady)
+    }
+    /** Telefon i słuchawki mają dwa kanały, a wzmacniacz pod HDMI lub USB mówi sam, ile ich ma. */
+    override fun speakers(done:(Int)->Unit) {
+        val wide=setOf(AudioDeviceInfo.TYPE_HDMI,AudioDeviceInfo.TYPE_HDMI_ARC,AudioDeviceInfo.TYPE_HDMI_EARC,AudioDeviceInfo.TYPE_USB_DEVICE,AudioDeviceInfo.TYPE_DOCK,AudioDeviceInfo.TYPE_LINE_DIGITAL)
+        val found=getSystemService(AudioManager::class.java).getDevices(AudioManager.GET_DEVICES_OUTPUTS).filter { it.type in wide }
+        done(if(found.isEmpty()) 2 else if(found.any { it.channelCounts.isEmpty() }) 0 else found.maxOf { it.channelCounts.max() })
     }
     /** Czy odtwarzacz ma utwór i czy zdążył go otworzyć. */
     private var loaded=false

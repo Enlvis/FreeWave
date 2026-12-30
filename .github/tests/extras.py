@@ -119,6 +119,31 @@ time.sleep(12)
 check("następny utwór gra z korektorem", sounding() and "qualizer" in adb("shell", "dumpsys", "media.audio_flinger"), session()[1])
 tap("Wróć")
 
+def masks():
+    """Układy kanałów, w których gra teraz aplikacja. 3F to 5.1, a 3 to stereo."""
+    pid = adb("shell", "pidof", PKG).strip()
+    all_rows = adb("shell", "dumpsys", "media.audio_flinger").splitlines()
+    rows = [l for l in all_rows if re.search(rf"\byes\s+{pid}\b", l)]
+    found = {m.upper().lstrip("0") for l in rows for m in re.findall(r"\b0{4,7}[0-9A-Fa-f]{1,4}\b", l)} & {"3", "3F", "63F"}
+    if not found: note("warning", f"tory {pid}: {rows[:3]} {[l for l in all_rows if pid in l or 'mask' in l][:12]}")
+    return found
+
+tap("Dźwięk przestrzenny")
+tap("Włączony")
+time.sleep(4)
+shot("przestrzenny")
+check("dźwięk przestrzenny w słuchawkach gra", sounding(), session()[1])
+tap("5.1")
+time.sleep(8)
+check("5.1 gra na sześciu kanałach", sounding() and "3F" in masks(), str(masks()))
+adb("shell", "cmd", "media_session", "dispatch", "next")
+time.sleep(12)
+check("następny utwór gra w 5.1", sounding(), session()[1])
+tap("Słuchawki")
+time.sleep(8)
+check("powrót na słuchawki", sounding() and masks() == {"3"}, str(masks()))
+tap("Wróć")
+
 tap("Wyłącznik czasowy")
 tap("15 min")
 time.sleep(2)
