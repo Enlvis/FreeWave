@@ -134,7 +134,15 @@ class DesktopAudio : Audio {
         finding=true
         Platform.runLater { player?.dispose(); player=null }
         Thread {
-            val address=if(url.startsWith("https://")) follow(url) else url
+            val address=try {
+                if(".m3u8" in url) {
+                    if(turn.get()==mine) sweep()
+                    gather(url,music) { turn.get()==mine }?.toURI()?.toASCIIString() ?: return@Thread
+                } else if(url.startsWith("https://")) follow(url) else url
+            } catch(e:Exception) {
+                if(turn.get()==mine) { problem="$e"; failed=true; finding=false }
+                return@Thread
+            }
             Platform.runLater {
                 if(turn.get()!=mine) return@runLater
                 finding=false
@@ -148,6 +156,9 @@ class DesktopAudio : Audio {
             }
         }.apply { isDaemon=true }.start()
     }
+    /** Złożone utwory z SoundCloud. Potrzebny jest tylko bieżący. */
+    private val music=File(System.getProperty("java.io.tmpdir"),"freewave-music")
+    fun sweep() { music.listFiles()?.forEach { it.delete() } }
     /** Audius i Internet Archive przekierowują na inny serwer, a JavaFX w Windows milknie na przekierowaniu. */
     private fun follow(url:String):String = runCatching {
         val link=URI(url).toURL().openConnection() as HttpURLConnection
@@ -198,7 +209,7 @@ fun main(args:Array<String>) {
     // Mac ma jedną pętlę okien, więc JavaFX musi wiedzieć, że dzieli ją z AWT.
     if(mac) System.setProperty("macosx.embedded","true")
     Platform.startup { Platform.setImplicitExit(false) }
-    val audio=DesktopAudio()
+    val audio=DesktopAudio().apply { sweep() }
     val store=FileStore(File(System.getProperty("user.home"),".freewave/library.json"))
     val desk=Desk()
     val icon=ImageIO.read(DesktopAudio::class.java.getResource("/icon.png")).toComposeImageBitmap()
@@ -307,15 +318,21 @@ private fun check(audio:DesktopAudio,report:File) {
             audio.start(streamUrl(song.url,"")!!)
             for(i in 1..60) if(audio.time<.5 && !audio.failed) Thread.sleep(500)
         }
-        val heard=audio.time>0
-        val online="${audio.time} s z ${audio.duration}, ${audio.problem.ifEmpty { "bez błędu" }}"
+        val first=audio.time>0
+        // Drugi serwis, żeby awaria jednego nie wyglądała jak błąd aplikacji. Sprawdza też składanie strumienia SoundCloud.
+        val stream=runCatching { runBlocking { val cloud=Cloud(Internet); cloud.search("lofi").take(5).firstNotNullOf { song -> runCatchingNetwork { cloud.stream(song.url.removePrefix(Source.SoundCloud.prefix)) } } } }
+        val net="${audio.time} s z ${audio.duration}, ${audio.problem.ifEmpty { "bez błędu" }}"
+        stream.getOrNull()?.let { audio.start(it); for(i in 1..80) if(audio.time<.5 && !audio.failed) Thread.sleep(500) else break }
+        val second=stream.isSuccess && audio.time>0
+        val heard=first || second
+        val cloudy=stream.exceptionOrNull()?.toString() ?: "${audio.time} s z ${audio.duration}, ${audio.problem.ifEmpty { "bez błędu" }}"
         // Cichy plik WAV odróżnia brak karty dźwiękowej od kłopotu z siecią albo z MP3.
         val quiet=File.createTempFile("freewave",".wav")
         AudioSystem.write(AudioInputStream(ByteArrayInputStream(ByteArray(44100*4*5)),AudioFormat(44100f,16,2,true,false),44100L*5),AudioFileFormat.Type.WAVE,quiet)
         audio.start(quiet.toURI().toASCIIString())
         Thread.sleep(1000)
         for(i in 1..20) if(audio.time<.5 && !audio.failed) Thread.sleep(500)
-        report.writeText("okno: $window\npasek: $bar\nutwory: ${songs.getOrNull()?.size ?: songs.exceptionOrNull()}\ndźwięk z sieci: $online\ndźwięk z pliku: ${audio.time} s z ${audio.duration}, ${audio.problem.ifEmpty { "bez błędu" }}\n")
+        report.writeText("okno: $window\npasek: $bar\nutwory: ${songs.getOrNull()?.size ?: songs.exceptionOrNull()}\ndźwięk z Audius: $net\ndźwięk z SoundCloud: $cloudy\ndźwięk z pliku: ${audio.time} s z ${audio.duration}, ${audio.problem.ifEmpty { "bez błędu" }}\n")
         Runtime.getRuntime().halt(if(window && heard) 0 else 1)
     }.start()
 }

@@ -72,7 +72,7 @@ internal fun BoxScope.TunePage(player:Player,nav:Nav,rail:Dp)=GlassPage(player,n
             row.forEach { preset -> Choice(t(preset.label),player.tuned && player.gains==preset.gains,Modifier.weight(1f)) { player.tune(preset.gains) } }
         }
     }
-    Text(t("Podbite tony potrzebują zapasu, więc całość gra trochę ciszej. Korektor nie działa na filmach z YouTube i na telewizorze przez Chromecast."),Modifier.fillMaxWidth().padding(top=8.dp,start=8.dp,end=8.dp),color=Color.White.copy(.55f),fontSize=13.sp,lineHeight=18.sp,textAlign=TextAlign.Center)
+    Text(t("Podbite tony potrzebują zapasu, więc całość gra trochę ciszej. Korektor nie działa na filmach z YouTube, na telewizorze przez Chromecast, a na iPhonie także na muzyce z SoundCloud."),Modifier.fillMaxWidth().padding(top=8.dp,start=8.dp,end=8.dp),color=Color.White.copy(.55f),fontSize=13.sp,lineHeight=18.sp,textAlign=TextAlign.Center)
 }
 
 /** Pionowy suwak, który wypełnia się od środka. Drugi argument [change] mówi, że palec już puścił. */

@@ -323,7 +323,7 @@ internal val words=mapOf(
     "Jasno" to "Bright",
     "Miękko" to "Soft",
     "Akustycznie" to "Acoustic",
-    "Podbite tony potrzebują zapasu, więc całość gra trochę ciszej. Korektor nie działa na filmach z YouTube i na telewizorze przez Chromecast." to "Boosted tones need headroom, so everything plays a little quieter. The equalizer doesn't affect YouTube videos or a TV over Chromecast.",
+    "Podbite tony potrzebują zapasu, więc całość gra trochę ciszej. Korektor nie działa na filmach z YouTube, na telewizorze przez Chromecast, a na iPhonie także na muzyce z SoundCloud." to "Boosted tones need headroom, so everything plays a little quieter. The equalizer doesn't affect YouTube videos, a TV over Chromecast or, on iPhone, music from SoundCloud.",
     "Kopia zapasowa" to "Backup",
     "W pliku są utwory, ulubione, playlisty z okładkami, teksty i ustawienia. Samej muzyki z urządzenia w nim nie ma." to "The file holds your songs, favorites, playlists with covers, lyrics and settings. It doesn't contain the music files themselves.",
     "Przywracanie niczego nie usuwa, tylko dokłada to, czego brakuje." to "Restoring removes nothing. It only adds what is missing.",

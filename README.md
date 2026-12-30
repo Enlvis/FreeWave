@@ -21,15 +21,15 @@ Dane zostają na urządzeniu. Zobacz [politykę prywatności](PRIVACY.md) i [reg
 | [Internet Archive](https://archive.org/developers/) | ✅ | ✅ | ✅ |
 | [Jamendo](https://developer.jamendo.com/v3.0) (1) | ✅ | ✅ | ✅ |
 | YouTube (2) | ✅ | ❌ | ✅ |
-| SoundCloud (3) | ❌ | ❌ | ✅ |
+| [SoundCloud](https://soundcloud.com) (3) | ✅ | ✅ | ✅ |
 | Spotify (4) | ❌ | ❌ | ❌ |
 
 1. Po wklejeniu darmowego Client ID w Ustawieniach. Bezpłatny plan jest dla aplikacji niekomercyjnych.
 2. Szuka przez podany serwer Invidious. Na telefonie i tablecie gra w oficjalnym odtwarzaczu, razem z kolejką i playlistami, czasem z reklamami. Film musi być widoczny, więc nie gra w tle. Na komputerze otwiera przeglądarkę.
-3. Gra z wklejonego linku w oficjalnym odtwarzaczu, poza kolejką.
+3. Bez konta, w zwykłej kolejce i w tle. Utwory, z których SoundCloud daje tylko 30 sekund albo nic, nie pojawiają się w wynikach.
 4. Tylko otwiera wyszukiwarkę Spotify.
 
-Utwory z sieci zapisują się w bibliotece jako adresy w stylu `audius:x5dg3`, a kod jest w Sources.kt.
+Utwory z sieci zapisują się w bibliotece jako adresy w stylu `audius:x5dg3`, a kod jest w Sources.kt i Cloud.kt.
 FreeWave nie pobiera dźwięku z YouTube poza oficjalnym odtwarzaczem.
 
 Teksty utworów pochodzą z otwartej bazy [LRCLIB](https://lrclib.net). Zapytanie z tytułem
@@ -53,9 +53,9 @@ FreeWave liczy polecane na urządzeniu, bez konta i bez wysyłania historii. Kod
 ## Wyłącznik, korektor, kopia i import
 
 - **Wyłącznik czasowy** zatrzyma muzykę po wybranym czasie albo po bieżącym utworze. Może powoli ściszać i dograć piosenkę do końca. W pokoju wychodzisz sam, a inni słuchają dalej. Kod jest w Model.kt i Sleep.kt.
-- **Korektor** ma dziesięć pasm i gotowe ustawienia. Android używa wbudowanego Equalizer, komputer JavaFX, a iPhone własnych filtrów z Equalizer.swift. Nie działa na YouTube i przez Chromecast.
+- **Korektor** ma dziesięć pasm i gotowe ustawienia. Android używa wbudowanego Equalizer, komputer JavaFX, a iPhone własnych filtrów z Equalizer.swift. Nie działa na YouTube i przez Chromecast, a na iPhonie także na muzyce z SoundCloud.
 - **Kopia zapasowa** to jeden plik JSON z biblioteką, playlistami, okładkami i ustawieniami. Przywracanie dokłada brakujące rzeczy i niczego nie usuwa. Plik z urządzenia dodany ponownie wraca na swoje playlisty.
-- **Import playlist** czyta CSV (na przykład z Exportify, TuneMyMusic i MetroWave) oraz M3U. Szuka w bibliotece, na dysku, a potem w Audius i Jamendo. Linki YouTube działają na telefonie i tablecie.
+- **Import playlist** czyta CSV (na przykład z Exportify, TuneMyMusic i MetroWave) oraz M3U. Szuka w bibliotece, na dysku, a potem w SoundCloud, Audius i Jamendo. Linki YouTube działają na telefonie i tablecie.
 
 ## Słuchanie razem
 
@@ -90,7 +90,7 @@ przejmuje osoba, która jest w pokoju najdłużej. Pliki z urządzenia słyszy t
 - Okno ma własny pasek. Podwójne kliknięcie je powiększa, a przeciągnięcie do krawędzi ekranu ustawia na całym ekranie lub połowie.
 - Discord pokazuje w Twoim statusie grany utwór z okładką. Wyłączysz to w Ustawieniach.
 - Skróty: spacja odtwarza i zatrzymuje, Ctrl i strzałki zmieniają utwór, Ctrl+F szuka, a Esc cofa. Na Macu zamiast Ctrl jest Cmd.
-- Linki YouTube i SoundCloud otwierają się w przeglądarce. Rzucania na telewizor na komputerze nie ma.
+- Linki YouTube otwierają się w przeglądarce. Do SoundCloud logujesz się, wklejając token z przeglądarki. Rzucania na telewizor na komputerze nie ma.
 
 Okno jest w src/desktopMain, a instalatory w desktop/installer.
 
@@ -104,7 +104,7 @@ Okno jest w src/desktopMain, a instalatory w desktop/installer.
 
 - **Android TV i Google TV:** osobny APK z układem sterowanym pilotem. Kod jest w Tv.kt, a wariant pakietu w androidApp/src/tv.
 - **Chromecast:** przycisk telewizora w odtwarzaczu na Androidzie pokazuje urządzenia z tej samej sieci Wi-Fi.
-  Zagra tam muzyka z Audius, Internet Archive i Jamendo. Telewizor sam pobiera dźwięk, więc pliki z telefonu grają tylko na telefonie.
+  Zagra tam muzyka z SoundCloud, Audius, Internet Archive i Jamendo. Telewizor sam pobiera dźwięk, więc pliki z telefonu grają tylko na telefonie.
   Korzysta z zamkniętej biblioteki Google Cast i wymaga Usług Google Play.
 - **iPhone:** ten sam przycisk otwiera AirPlay, który działa także z plikami.
 - Podgląd wersji na telewizor na komputerze: `.\gradlew.bat -PskipAndroid run --args="--tv"`. Strzałki i Enter działają jak pilot.
@@ -124,7 +124,7 @@ Na tablety z Androidem jest ten sam APK co na telefony, a IPA działa też na iP
 
 - Android: JDK 21 lub 25, Android SDK 36, ANDROID_HOME lub sdk.dir w local.properties.
   Uruchom `.\gradlew.bat :androidApp:assembleMobileDebug` (telefon i tablet) albo `:androidApp:assembleTvDebug` w katalogu projektu.
-  Moduł androidApp kompiluje wspólny kod razem z adapterem MediaPlayer. Na iOS gra AVPlayer.
+  Moduł androidApp kompiluje wspólny kod razem z odtwarzaczem ExoPlayer z Media3. Na iOS gra AVPlayer.
 - iOS: na macOS z Xcode, JDK 21 i XcodeGen wykonaj `cd iosApp && xcodegen generate && open FreeWave.xcodeproj`.
   Wybierz symulator lub skonfiguruj podpis na urządzeniu. Skrypt Xcode buduje framework Shared.
 - Komputer: `.\gradlew.bat -PskipAndroid run`, a gotowy folder aplikacji robi `createDistributable`.
@@ -134,8 +134,15 @@ Na tablety z Androidem jest ten sam APK co na telefony, a IPA działa też na iP
 
 ## Usługi zewnętrzne
 
-SoundCloud gra z wklejonych linków w oficjalnym odtwarzaczu. Logowania nie ma, bo SoundCloud odrzuca tokeny ze swojej strony,
-a klucz do API daje tylko płatnym kontom Artist Pro.
+Obsługa SoundCloud pochodzi z [MetroWave](https://github.com/metrowave-app/metrowave) i jest w Cloud.kt. FreeWave pyta to samo API co strona soundcloud.com
+i czyta z niej publiczny identyfikator, a gdy się zmieni, pobiera nowy. To nie jest oficjalne API dla programistów, więc po zmianach w SoundCloud może przestać działać.
+
+- **Logowanie** jest w Ustawieniach. Na telefonie i tablecie otwiera się strona SoundCloud i wpisujesz tam e-mail i hasło. Logowanie przez Google, Apple i Facebooka
+  w tym oknie nie działa. Możesz wtedy zalogować się w przeglądarce i wkleić ciasteczko `oauth_token`. Tak samo jest na komputerze.
+- **Synchronizacja** dokłada do Biblioteki polubione (najnowsze 2000) i do 100 playlist z konta, po zalogowaniu i po każdym uruchomieniu. Działa w jedną stronę: FreeWave niczego na koncie nie zmienia.
+- **Dźwięk** to strumień HLS z AAC. Android odtwarza go w ExoPlayerze, iPhone w AVPlayerze, a komputer najpierw składa go w plik M4A (Gather.kt), więc długie miksy ruszają z opóźnieniem.
+- **Sesja** zostaje na urządzeniu i nie trafia do kopii zapasowej.
+- Test na prawdziwym serwisie: .github/workflows/cloud-test.yml.
 
 W zakładce Przeglądaj podaj frazę. W Ustawieniach wpisz adres HTTPS zaufanej instancji
 [Invidious](https://docs.invidious.io/api/) z aktywnym API. Serwer otrzyma wyszukiwaną frazę.

@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.mediarouter.media.MediaRouteSelector
 import androidx.mediarouter.media.MediaRouter
 import com.google.android.gms.cast.CastMediaControlIntent
+import com.google.android.gms.cast.HlsSegmentFormat
 import com.google.android.gms.cast.MediaInfo
 import com.google.android.gms.cast.MediaLoadRequestData
 import com.google.android.gms.cast.MediaMetadata
@@ -101,7 +102,10 @@ class CastOutput(context:Context,private val cast:CastContext,private val linked
             putString(MediaMetadata.KEY_ARTIST,song?.artist.orEmpty())
             if(song!=null && song.art.isNotEmpty()) addImage(WebImage(Uri.parse(song.art)))
         }
-        val media=MediaInfo.Builder(url).setStreamType(MediaInfo.STREAM_TYPE_BUFFERED).setContentType(if(".m3u8" in url) "application/x-mpegurl" else "audio/mpeg").setMetadata(about).build()
+        // SoundCloud wysyła kawałki MP4, a pozostałe serwisy zwykły plik.
+        val stream=".m3u8" in url
+        val media=MediaInfo.Builder(url).setStreamType(MediaInfo.STREAM_TYPE_BUFFERED).setContentType(if(stream) "application/x-mpegurl" else "audio/mpeg").setMetadata(about)
+            .apply { if(stream) setHlsSegmentFormat(HlsSegmentFormat.FMP4) }.build()
         remote.load(MediaLoadRequestData.Builder().setMediaInfo(media).setAutoplay(play).setCurrentTime((at*1000).toLong()).build())
             .setResultCallback { result -> waiting=false; if(!result.status.isSuccess) broken=true }
     }

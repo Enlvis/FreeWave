@@ -35,6 +35,10 @@ class CloudLiveTest {
                 if(page.responseCode==200 && size>0) good++
             }
             note("formaty: $kinds")
+            note("lista: "+URI(links.first()).toURL().readText().lines().take(9).joinToString(" ") { it.replace(Regex("https://\\S+")) { m -> m.value.substringBefore('?').takeLast(40) } })
+            // Telewizor z Google Cast pobiera strumień z innej strony, więc serwer musi mu na to pozwolić.
+            val far=URI(links.first()).toURL().openConnection() as HttpURLConnection
+            note("dla Chromecast: ${far.apply { setRequestProperty("Origin","https://www.gstatic.com") }.getHeaderField("Access-Control-Allow-Origin")}")
             assertEquals(8,good)
             Platform.startup { Platform.setImplicitExit(false) }
             val audio=DesktopAudio()

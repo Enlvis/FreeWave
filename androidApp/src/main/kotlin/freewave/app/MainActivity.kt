@@ -15,11 +15,17 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.media.AudioManager
-import android.media.MediaPlayer
 import android.media.audiofx.Equalizer
 import android.net.Uri
 import android.os.Build
 import android.content.pm.PackageManager
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
 import android.view.ViewGroup
 import android.webkit.*
 import androidx.compose.ui.viewinterop.AndroidView
@@ -169,7 +175,23 @@ class MainActivity : ComponentActivity(), Audio {
     }
     private val updater by lazy { AppUpdater(this) }
     override fun onNewIntent(intent:Intent) { super.onNewIntent(intent); updater.answer(intent) }
-    private var player:MediaPlayer?=null
+    /** ExoPlayer z Media3, jak w MetroWave, bo systemowy MediaPlayer nie zna strumieni SoundCloud. */
+    private val built=lazy {
+        ExoPlayer.Builder(this).build().apply {
+            if(sound>0) audioSessionId=sound
+            // O ustępowanie rozmowom dba LockScreen.
+            setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),false)
+            addListener(object:Player.Listener {
+                override fun onPlaybackStateChanged(state:Int) {
+                    if(!loaded) return
+                    if(state==Player.STATE_READY) ready=true
+                    if(state==Player.STATE_ENDED) over=true
+                }
+                override fun onPlayerError(error:PlaybackException) { if(loaded) { broken=true; ready=false } }
+            })
+        }
+    }
+    private val player by built
     private var gain=1f
     /** Wszystkie utwory grają w jednej sesji, dzięki czemu wystarcza jeden korektor. */
     private val sound by lazy { getSystemService(AudioManager::class.java).generateAudioSessionId() }
@@ -187,10 +209,12 @@ class MainActivity : ComponentActivity(), Audio {
             tool.enabled=true
         }
     }
+    /** Czy odtwarzacz ma utwór i czy zdążył go otworzyć. */
+    private var loaded=false
     private var ready=false
     private var broken=false
     private var over=false
-    private val here get()=ready && player?.isPlaying==true
+    private val here get()=ready && !over && player.playWhenReady
 
     // Gdy wybrany jest telewizor, wszystkie polecenia idą do niego zamiast do telefonu.
     private var cast by mutableStateOf<Television?>(null)
@@ -200,34 +224,29 @@ class MainActivity : ComponentActivity(), Audio {
     private var address:String?=null
     override fun describe(song:Track) { this.song=song }
 
-    override fun volume(level:Float) { gain=level; far?.volume(level) ?: run { if(ready) player?.setVolume(level,level) } }
+    override fun volume(level:Float) { gain=level; far?.volume(level) ?: run { if(loaded) player.volume=level } }
     override val playing get()=far?.playing ?: here
-    override val loading get()=far?.loading ?: (player!=null && !ready && !broken)
+    override val loading get()=far?.loading ?: (loaded && !ready && !broken)
     override val failed get()=far?.failed ?: broken
     override val ended get()=far?.ended ?: over
-    override val time get()=far?.time ?: if(ready) player!!.currentPosition/1000.0 else 0.0
-    override val duration get()=far?.duration ?: if(ready) player!!.duration/1000.0 else 0.0
+    override val time get()=far?.time ?: if(ready) player.currentPosition/1000.0 else 0.0
+    override val duration get()=far?.duration ?: if(ready && player.duration!=C.TIME_UNSET) player.duration/1000.0 else 0.0
     override fun start(url:String) {
         address=url
         val tv=far
         if(tv!=null) { release(); tv.load(url,song,0.0,true) } else begin(url,0.0,true)
     }
-    private fun release() { ready=false; broken=false; over=false; player?.release(); player=null }
+    private fun release() { val busy=loaded; loaded=false; ready=false; broken=false; over=false; if(busy) { player.stop(); player.clearMediaItems() } }
     private fun begin(url:String,at:Double,play:Boolean) {
         release()
-        val p=MediaPlayer()
-        player=p
-        try {
-            if(sound>0) p.audioSessionId=sound
-            p.setDataSource(this,Uri.parse(url))
-            p.setOnErrorListener { _,_,_ -> if(player===p) { broken=true; ready=false }; true }
-            p.setOnPreparedListener { ready=true; it.setVolume(gain,gain); if(at>0) it.seekTo((at*1000).toInt()); if(play) it.start() }
-            p.setOnCompletionListener { if(player===p) over=true }
-            p.prepareAsync()
-        } catch(_:Exception) { broken=true }
+        loaded=true
+        player.volume=gain
+        player.setMediaItem(MediaItem.Builder().setUri(url).apply { if(".m3u8" in url) setMimeType(MimeTypes.APPLICATION_M3U8) }.build(),(at*1000).toLong())
+        player.playWhenReady=play
+        player.prepare()
     }
-    override fun toggle() { far?.toggle() ?: run { if(ready) { if(here) player?.pause() else player?.start() } } }
-    override fun seek(seconds:Double) { far?.seek(seconds) ?: run { if(ready) { over=false; player?.seekTo((seconds*1000).toInt()) } } }
+    override fun toggle() { far?.toggle() ?: run { if(ready) player.playWhenReady=!player.playWhenReady } }
+    override fun seek(seconds:Double) { far?.seek(seconds) ?: run { if(ready) { over=false; player.seekTo((seconds*1000).toLong()) } } }
     override fun stop() { far?.stop(); address=null; release() }
 
     // Jeden widok YouTube na całe życie aplikacji, żeby film nie zaczynał się od nowa przy zmianie ekranu.
@@ -265,11 +284,11 @@ class MainActivity : ComponentActivity(), Audio {
 
     private fun moveToTelevision() {
         val url=address ?: return
-        val at=if(ready) player!!.currentPosition/1000.0 else 0.0
+        val at=if(ready) player.currentPosition/1000.0 else 0.0
         val play=here
         release()
         cast?.load(url,song,at,play)
     }
     private fun moveToPhone(at:Double) { address?.let { begin(it,at,false) } }
-    override fun onDestroy() { screen?.close(); cast?.release(); release(); runCatching { equalizer?.release() }; film?.destroy(); film=null; super.onDestroy() }
+    override fun onDestroy() { screen?.close(); cast?.release(); release(); if(built.isInitialized()) player.release(); runCatching { equalizer?.release() }; film?.destroy(); film=null; super.onDestroy() }
 }
