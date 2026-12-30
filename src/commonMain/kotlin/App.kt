@@ -88,6 +88,9 @@ internal class Nav {
     fun open(kind:Kind,key:String="") { rooming=false; dozing=false; tuning=false; stacks[tab]=stacks[tab].orEmpty()+Page(kind,key); compact=false }
     fun choose(next:Tab) { rooming=false; dozing=false; tuning=false; if(tab==next) stacks[next]=emptyList(); tab=next; compact=false }
     val canGoBack get()=dozing || tuning || rooming || popup!=null || picking || casting || menu!=null || dressing!=null || player || depth>0 || tab!=Tab.Home
+    /** Strony wybierane z menu bocznego, które na szerokim ekranie nie potrzebują strzałki cofania. */
+    val fromRail get()=depth==1 && page.kind in setOf(Kind.Songs,Kind.Liked,Kind.Albums,Kind.Artists,Kind.Playlists,Kind.List,Kind.Settings)
+    fun upIf(wide:Boolean):(()->Unit)?=if(wide && fromRail) null else ::back
     fun back() {
         when {
             dozing -> dozing=false

@@ -189,14 +189,14 @@ internal fun LibraryPage(player:Player,nav:Nav,page:Page) {
         Kind.Liked -> SongList(player,nav,t("Ulubione"),player.newest.filter(player::liked),t("Brak ulubionych"),t("Dotknij serca w odtwarzaczu, a utwór pojawi się tutaj."))
         Kind.Artists -> {
             val all=player.songs.filter { it.artist.isNotEmpty() }.groupBy { it.artist }.toList().sortedBy { it.first.lowercase() }
-            Screen(t("Artyści"),nav::back) {
+            Screen(t("Artyści"),nav.upIf(wide)) {
                 if(all.isEmpty()) item { Empty(t("Brak artystów"),t("Pojawią się, gdy dodasz pliki z zapisanym wykonawcą.")) }
                 items(all,key={it.first}) { (name,songs) -> GroupRow({ Cover(player,songs.first(),it) },name,songCount(songs.size),CircleShape) { nav.open(Kind.Artist,name) } }
             }
         }
         Kind.Albums -> {
             val all=player.songs.filter { it.album.isNotEmpty() }.groupBy { it.album }.toList().sortedBy { it.first.lowercase() }
-            Screen(t("Albumy"),nav::back) {
+            Screen(t("Albumy"),nav.upIf(wide)) {
                 if(all.isEmpty()) item { Empty(t("Brak albumów"),t("Pojawią się, gdy dodasz pliki z zapisaną nazwą albumu.")) }
                 tiles(all,columns) { (name,songs) ->
                     Column(Modifier.press { nav.open(Kind.Album,name) }) {
@@ -211,7 +211,7 @@ internal fun LibraryPage(player:Player,nav:Nav,page:Page) {
         Kind.Album -> Collection(player,nav,page.key,player.songs.filter { it.album==page.key },null)
         Kind.List -> Collection(player,nav,page.key,player.resolve(player.playlists.firstOrNull { it.name==page.key }?.urls.orEmpty()),page.key)
         Kind.Playlists -> Playlists(player,nav)
-        Kind.Settings -> Screen(t("Ustawienia"),nav::back) { item { Settings(player,nav) } }
+        Kind.Settings -> Screen(t("Ustawienia"),nav.upIf(wide)) { item { Settings(player,nav) } }
         Kind.Genre -> GenrePage(player,nav,page.key)
         Kind.Online -> OnlinePage(player,nav,page.key)
         Kind.Privacy -> Reading(t("Polityka prywatności"),PrivacyText,nav::back)
@@ -223,7 +223,7 @@ internal fun artists(songs:List<Track>)=songs.map { it.artist }.filter { it.isNo
 
 @Composable
 private fun SongList(player:Player,nav:Nav,title:String,songs:List<Track>,empty:String,hint:String) {
-    Screen(title,nav::back) {
+    Screen(title,nav.upIf(wide)) {
         if(songs.isEmpty()) { item { Empty(empty,hint) }; return@Screen }
         item { PlayButtons(player,songs,title) }
         items(songs,key={it.url}) { song -> SongRow(player,nav,song) { player.play(songs,song,from=title) } }
@@ -246,7 +246,7 @@ internal fun GroupRow(cover:@Composable (Modifier)->Unit,name:String,info:String
 @Composable
 private fun Playlists(player:Player,nav:Nav) {
     var naming by remember { mutableStateOf(false) }
-    Screen(t("Playlisty"),nav::back,actions={ GlassTap(Glyph.bring,t("Import playlisty")) { nav.popup="import" }; GlassTap(if(naming) Glyph.close else Glyph.plus,if(naming) t("Anuluj") else t("Nowa playlista")) { naming=!naming } }) {
+    Screen(t("Playlisty"),nav.upIf(wide),actions={ GlassTap(Glyph.bring,t("Import playlisty")) { nav.popup="import" }; GlassTap(if(naming) Glyph.close else Glyph.plus,if(naming) t("Anuluj") else t("Nowa playlista")) { naming=!naming } }) {
         if(naming) item { NameField(t("Nazwa playlisty")) { if(player.create(it)) naming=false } }
         if(player.playlists.isEmpty() && !naming) item { Empty(t("Brak playlist"),t("Utwórz pierwszą przyciskiem plus u góry.")) }
         items(player.playlists,key={it.name}) { list ->
@@ -261,7 +261,7 @@ private fun Playlists(player:Player,nav:Nav) {
 private fun Collection(player:Player,nav:Nav,title:String,songs:List<Track>,list:String?,note:String="") {
     var asking by remember { mutableStateOf(false) }
     val wide=wide
-    Screen(title,nav::back,large=false,actions={ if(list!=null) { GlassTap(Glyph.image,t("Zmień okładkę")) { nav.dressing=list }; GlassTap(Glyph.trash,t("Usuń playlistę")) { asking=true } } }) {
+    Screen(title,nav.upIf(wide),large=false,actions={ if(list!=null) { GlassTap(Glyph.image,t("Zmień okładkę")) { nav.dressing=list }; GlassTap(Glyph.trash,t("Usuń playlistę")) { asking=true } } }) {
         val own=player.playlists.firstOrNull { it.name==list }
         val by=if(list!=null) t("Playlista") else artists(songs)
         if(wide) item {
@@ -306,7 +306,7 @@ private fun GenrePage(player:Player,nav:Nav,key:String) {
     val title=t(genre?.label ?: t("Popularne"))
     val found=rememberFetch(key) { catalog.trending(genre?.audius.orEmpty()) }
     val songs=found.value.orEmpty()
-    Screen(title,nav::back) {
+    Screen(title,nav.upIf(wide)) {
         if(songs.isEmpty()) { item { Waiting(found,t("Nic tu teraz nie ma")) }; return@Screen }
         item { Text(t("Najczęściej słuchane w tym tygodniu na Audius"),Modifier.padding(horizontal=side).padding(bottom=12.dp),color=Tone.muted,fontSize=15.sp) }
         item { PlayButtons(player,songs,"$title, Audius") }
@@ -320,7 +320,7 @@ private fun OnlinePage(player:Player,nav:Nav,id:String) {
     val found=rememberFetch(id) { catalog.album(id,player.jamendo) }
     val album=found.value
     if(album!=null && album.second.isNotEmpty()) Collection(player,nav,album.first.title,album.second,null,(if(english) " from " else " z ")+album.first.source.label)
-    else Screen("Album",nav::back) { item { Waiting(found,t("Tego albumu nie da się teraz odtworzyć."),album!=null) } }
+    else Screen("Album",nav.upIf(wide)) { item { Waiting(found,t("Tego albumu nie da się teraz odtworzyć."),album!=null) } }
 }
 
 /** Kółko, błąd z ponowieniem albo informacja, że nic nie ma. */
