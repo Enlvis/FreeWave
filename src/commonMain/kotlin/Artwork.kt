@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
+import androidx.compose.ui.graphics.vector.PathParser
 import kotlin.math.*
 
 internal val accents=listOf(Color(0xFFFF594B),Color(0xFF6689FF),Color(0xFFEC4D91),Color(0xFF47CDC4),Color(0xFFFFA74F),Color(0xFFA988FF))
@@ -258,49 +259,38 @@ internal fun PlaylistCover(player:Player,list:Playlist,modifier:Modifier) {
 }
 
 internal const val PresetCount=9
-private val presetShade=listOf(
-    Color(0xFFFD037A) to Color(0xFF3A0636),Color(0xFF7B4DFF) to Color(0xFF150B3B),Color(0xFFFF7A3D) to Color(0xFF4A0D3F),
-    Color(0xFF16C7A7) to Color(0xFF062B3A),Color(0xFFFFC23D) to Color(0xFFB02A1E),Color(0xFF2E8BFF) to Color(0xFF0A1547),
-    Color(0xFFFF5FA8) to Color(0xFF5B2BE0),Color(0xFFFD037A) to Color(0xFFFD037A),Color(0xFFE9E4F5) to Color(0xFF8E84B5))
+/** Ikonka na siatce 100x100. [edge] to grubość obrysu, który zaokrągla rogi, a [ink] to linie na jej wierzchu. */
+private class PresetArt(shape:String,val edge:Float,val main:Color,val light:Color,val deep:Color,ink:String="") {
+    val shape=PathParser().parsePathString(shape).toPath()
+    val ink=PathParser().parsePathString(ink).toPath()
+}
+private val presets by lazy { listOf(
+    PresetArt("M36 31L74 22V63H66V39.5L44 44.7V71H36ZM21 71a11.5 9.5 0 1 1 23 0a11.5 9.5 0 1 1 -23 0M51 63a11.5 9.5 0 1 1 23 0a11.5 9.5 0 1 1 -23 0",4f,Color(0xFFFF2E93),Color(0xFFFF9AC8),Color(0xFF7A1BD6)),
+    PresetArt("M53 19A32 32 0 1 0 81 62A27 27 0 0 1 53 19ZM74 20C75.6 28 78 30.4 86 32C78 33.6 75.6 36 74 44C72.4 36 70 33.6 62 32C70 30.4 72.4 28 74 20Z",3f,Color(0xFF7B5CFF),Color(0xFFC9B8FF),Color(0xFF1E5BFF)),
+    PresetArt("M53 15C56 30 76 38 76 60C76 76 64 85 50 85C36 85 24 76 24 60C24 49 30 41 37 35C38 42 40 45 44 46C42 34 45 23 53 15ZM52 53C49 60 40 62 40 70C40 76 44.5 79 50 79C56 79 60.5 75.5 60.5 69.5C60.5 62.5 54 60 52 53Z",3f,Color(0xFFFF6A2B),Color(0xFFFFD08A),Color(0xFFF0146E)),
+    PresetArt("M19 50a31 31 0 1 1 62 0a31 31 0 1 1 -62 0M55 50a5 5 0 1 0 -10 0a5 5 0 1 0 10 0",2f,Color(0xFF12C9A6),Color(0xFFA6FFE6),Color(0xFF1277D6),"M29 50A21 21 0 0 1 50 29M71 50A21 21 0 0 1 50 71M36.5 50A13.5 13.5 0 0 1 50 36.5M63.5 50A13.5 13.5 0 0 1 50 63.5"),
+    PresetArt("M50.0 21.0L59.7 38.7L79.5 42.4L65.7 57.1L68.2 77.1L50.0 68.5L31.8 77.1L34.3 57.1L20.5 42.4L40.3 38.7Z",8f,Color(0xFFFFB52E),Color(0xFFFFE9A3),Color(0xFFF0443A)),
+    PresetArt("M59 15L27 54H46L40 85L73 44H54Z",6f,Color(0xFF2E8BFF),Color(0xFFB5DBFF),Color(0xFF6B35F0)),
+    PresetArt("M50 82C30 68 19 56 19 41C19 29 28 21 38 21C43.5 21 47.5 23.5 50 28C52.5 23.5 56.5 21 62 21C72 21 81 29 81 41C81 56 70 68 50 82Z",3f,Color(0xFFFF5FA8),Color(0xFFFFC2DE),Color(0xFF7A35F0)),
+    PresetArt("M22.8 61.1L29.9 41C32.6 32.8 39.7 26.8 48.8 26.8H69.9C74.9 26.8 79 25.6 82.7 23.5L79.8 30.2C76.3 38.6 71.4 41.2 63.9 41.2H45.6C36.4 41.2 27.8 49.1 22.8 61.1ZM17.3 76.5L21 66.2C26.8 54.5 34 48.7 43.9 48.7H58.3C62.5 48.7 66.5 47.6 69.5 45.6L66.6 52.2C63.8 59.6 58.7 62.7 51.3 62.7H39.7C31.4 62.7 24.3 68.2 17.3 76.5Z",2f,Color(0xFFFD037A),Color(0xFFFFB3D6),Color(0xFF8A0A78)),
+    PresetArt("M21 58V49A29 29 0 0 1 79 49V58H69V49A19 19 0 0 0 31 49V58ZM24 52H30A6 6 0 0 1 36 58V75A6 6 0 0 1 30 81H24A8 8 0 0 1 16 73V60A8 8 0 0 1 24 52ZM70 52H76A8 8 0 0 1 84 60V73A8 8 0 0 1 76 81H70A6 6 0 0 1 64 75V58A6 6 0 0 1 70 52Z",2f,Color(0xFF5A5470),Color(0xFFDCD6EE),Color(0xFFFD037A))
+) }
 
-/** Gotowe okładki playlist, każda z innym motywem. */
+/** Gotowe okładki playlist: biała ikonka na żywym kolorze. */
 @Composable
 internal fun Preset(index:Int,modifier:Modifier) {
-    val logo=remember { androidx.compose.ui.graphics.vector.PathParser().parsePathString(LogoPath).toPath() }
-    Canvas(modifier) {
-        val w=size.width
-        val h=size.height
-        val pick=index.mod(PresetCount)
-        val (light,dark)=presetShade[pick]
-        drawRect(Brush.linearGradient(listOf(light,dark),Offset.Zero,Offset(w,h)))
-        when(pick) {
-            0 -> repeat(7) { i -> // fale
-                val p=Path().apply { moveTo(0f,h) }
-                for(j in 0..60) { val x=j/60f; p.lineTo(x*w,(.34f+.1f*i+.07f*sin(6.3f*x+i*.7f))*h) }
-                p.lineTo(w,h); p.close()
-                drawPath(p,lerp(light,dark,.15f+i*.13f).copy(alpha=.75f))
-            }
-            1 -> repeat(9) { i -> drawCircle(Color.White.copy(alpha=.85f-.085f*i),w*(.08f+.095f*i),Offset(w*.5f,h*.5f),style=Stroke(w*.016f)) }
-            2 -> { // zachód słońca z pasami
-                drawCircle(Brush.verticalGradient(listOf(Color(0xFFFFE27A),Color(0xFFFF4D8D)),h*.2f,h*.8f),w*.31f,Offset(w*.5f,h*.5f))
-                repeat(6) { i -> drawRect(lerp(light,dark,.62f+.05f*i),Offset(w*.15f,h*(.53f+.052f*i)),Size(w*.7f,h*(.008f+.004f*i))) }
-            }
-            3 -> repeat(5) { i -> // zorza
-                rotate(-24f+i*7f) { drawOval(Brush.verticalGradient(listOf(Color.Transparent,Color(0xFFB6FFE4).copy(alpha=.38f),Color.Transparent)),Offset(w*(-.1f+.24f*i),-h*.2f),Size(w*.24f,h*1.4f)) }
-            }
-            4 -> repeat(10) { x -> repeat(10) { y -> // raster
-                val far=hypot(x-7.2f,y-2.2f)/9f
-                drawCircle(Color(0xFF5E0E14).copy(alpha=.9f),w*.046f*(1f-far).coerceAtLeast(.06f)*1.25f,Offset(w*(.05f+.1f*x),h*(.05f+.1f*y)))
-            } }
-            5 -> repeat(9) { i -> // korektor
-                val tall=h*(.16f+.5f*abs(sin(i*1.27f+.6f)))
-                drawRoundRect(Color.White.copy(alpha=.92f-.05f*i),Offset(w*(.115f+.088f*i),h*.5f-tall/2),Size(w*.05f,tall),CornerRadius(w*.025f))
-            }
-            6 -> rotate(-35f) { repeat(6) { i -> drawRect(Color.White.copy(alpha=.10f+.1f*i),Offset(-w*.4f,h*(-.02f+.19f*i)),Size(w*1.8f,h*.095f)) } }
-            7 -> withTransform({ scale(w/1254f*1.02f,h/1254f*1.02f,Offset.Zero) }) { drawPath(logo,Color.White) }
-            else -> { // kasety z miękkich kół
-                drawCircle(Color(0xFFFD037A),w*.24f,Offset(w*.36f,h*.42f))
-                drawCircle(Color(0xFF2B2350),w*.24f,Offset(w*.64f,h*.58f),blendMode=BlendMode.Multiply)
+    val art=presets[index.mod(PresetCount)]
+    Canvas(modifier.clipToBounds()) {
+        val all=Size(100f,100f)
+        fun glow(color:Color,x:Float,y:Float,r:Float,a:Float)=drawRect(Brush.radialGradient(0f to color.copy(alpha=a),.5f to color.copy(alpha=a*.45f),1f to color.copy(alpha=0f),center=Offset(x,y),radius=r),Offset.Zero,all)
+        scale(size.width/100f,size.height/100f,Offset.Zero) {
+            drawRect(Brush.linearGradient(listOf(art.main,art.deep),Offset.Zero,Offset(100f,100f)),Offset.Zero,all)
+            glow(art.light,12f,4f,68f,.9f)
+            glow(Color(0xFF0B0912),0f,112f,72f,.7f)
+            rotate(-9f,Offset(50f,50f)) {
+                drawPath(art.shape,Color.White)
+                drawPath(art.shape,Color.White,style=Stroke(art.edge,cap=StrokeCap.Round,join=StrokeJoin.Round))
+                drawPath(art.ink,lerp(art.main,art.deep,.35f),style=Stroke(3f,cap=StrokeCap.Round))
             }
         }
     }
