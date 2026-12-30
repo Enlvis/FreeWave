@@ -278,7 +278,8 @@ class Player(val audio:Audio,private val store:Store=NoStore,internal val now:()
 
     init { restore(); if(tuned) shape(); if(spacious) surround() }
 
-    fun poll() { look(); doze() }
+    /** Odtwarzacz systemu potrafi rzucić błędem w trakcie zamykania. Stan odczyta wtedy następne odpytanie, a aplikacja działa dalej. */
+    fun poll() { try { look() } catch(_:Exception) { }; doze() }
     private fun look() {
         val film=tube
         if(film!=null) {

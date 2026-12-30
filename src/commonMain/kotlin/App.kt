@@ -140,7 +140,7 @@ fun App(audio:Audio,store:Store,embed:((String)->Unit)?=null,blur:Boolean=true,t
     // Okładka na ekran blokady wczytuje się także wtedy, gdy aplikacji nie widać.
     if(remote!=null) LaunchedEffect(player) { snapshotFlow { player.current }.collectLatest { if(it!=null) loadCover(player,web,it) } }
     val updates=remember(updater) { updater?.let { Updates(it,Internet) } }
-    LaunchedEffect(updates) { while(updates!=null) { updates.check(); delay(6*60*60*1000L) } }
+    LaunchedEffect(updates) { while(updates!=null) { updates.check(); delay(if(updates.reached) 6*60*60*1000L else 10*60*1000L) } }
     val fresh=player.language.isEmpty()
     if(!fresh && !nav.asking) back(nav.canGoBack,nav::back)
     if(desk!=null) SideEffect { desk.key={ shortcut(player,nav,it) }; desk.drop=player::add }

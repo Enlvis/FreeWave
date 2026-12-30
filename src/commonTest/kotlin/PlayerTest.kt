@@ -10,7 +10,10 @@ internal class FakeAudio:Audio {
     override var playing=false
     override var ended=false
     override var failed=false
+    /** Udaje odtwarzacz JavaFX zamykany w chwili pytania o czas. */
+    var closing=false
     override var time=0.0
+        get() { check(!closing) { "zamykany" }; return field }
     override var duration=0.0
     var level=1f
     override fun volume(level:Float) { this.level=level }
@@ -56,6 +59,13 @@ class PlayerTest {
         p.play(p.newest,b)
         finish(p,audio); assertEquals(a,p.current)
         finish(p,audio); p.poll(); assertEquals(listOf("b","a"),audio.started)
+    }
+    @Test fun closingPlayerDoesNotStopTheApp() {
+        val audio=FakeAudio(); val p=ready(audio)
+        p.play(p.newest,b)
+        audio.closing=true; p.poll()
+        audio.closing=false; audio.time=5.0; p.poll(); assertEquals(5.0,p.time)
+        finish(p,audio); assertEquals(a,p.current)
     }
     @Test fun repeatModes() {
         val audio=FakeAudio(); val p=ready(audio)

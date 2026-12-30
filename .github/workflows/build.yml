@@ -213,9 +213,9 @@ jobs:
         with: { name: "${{ matrix.name }}", path: out/*, if-no-files-found: error }
 
   release:
-    # GitHubowi czasem brakuje Maców. Reszta plików wychodzi wtedy bez nich, a brakujące dojdą po ponowieniu builda.
+    # GitHubowi czasem brakuje Maców. Reszta plików wychodzi wtedy bez nich, a IPA dochodzi osobno w attach-ios.
     if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.android.result == 'success' }}
-    needs: [android, ios, desktop]
+    needs: [android, desktop]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -256,8 +256,8 @@ jobs:
 
   # Na Maca do builda iPhone'a czeka się najdłużej, więc IPA dochodzi osobno.
   attach-ios:
-    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.ios.result == 'success' }}
-    needs: [ios, attach]
+    if: ${{ !cancelled() && needs.ios.result == 'success' && (needs.attach.result == 'success' || needs.release.result == 'success') }}
+    needs: [ios, attach, release]
     runs-on: ubuntu-latest
     permissions:
       contents: write
