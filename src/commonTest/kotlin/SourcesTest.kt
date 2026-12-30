@@ -37,6 +37,7 @@ internal object FakeWeb:Web {
         "a-v2.sndcdn.com" in url -> "x={client_id:\"$CloudClient\"}"
         "/search/tracks" in url || "/related" in url -> CloudSearchSample
         "/search/albums" in url -> CloudAlbumsSample
+        "/resolve" in url -> cloudRow(101,"Night Bus")
         else -> error("nieznany adres")
     },url)
     override suspend fun text(url:String)=when {
