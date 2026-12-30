@@ -2,21 +2,21 @@
   <img src="assets/logo_wo_bg.png" width="62" align="absmiddle" alt="MetroWave"> FreeWave
 </h1>
 
-Odtwarzacz na telefon, tablet, telewizor i komputer: Twoje pliki oraz muzyka z otwartych serwisów, bez reklam. Wspólny interfejs w Kotlinie
-i Compose Multiplatform jest w src/commonMain. Kod jest na [licencji GNU GPL 3.0 z wyjątkiem dla Google Cast](#licencja).
+A player for your phone, tablet, TV and computer: your own files and music from open services, without ads. The shared interface, written in Kotlin
+and Compose Multiplatform, is in src/commonMain. The code is under the [GNU GPL 3.0 with an exception for Google Cast](#license).
 
-<p align="center"><img src="assets/screens/podglad.webp" width="100%" alt="Trzy ekrany FreeWave: Start z wybranymi miksami, odtwarzacz z okładką na całą szerokość i Biblioteka"></p>
+<p align="center"><img src="assets/screens/podglad.webp" width="100%" alt="Three FreeWave screens: Home with featured mixes, the player with full-width cover art, and the Library"></p>
 
-Biblioteka, ulubione, playlisty i kolejka działają na plikach z urządzenia. Tytuły, artystów
-i okładki FreeWave odczytuje z tagów, a gdy ich brakuje, z nazwy "Artysta - Tytuł".
-Aplikacja mówi po polsku i po angielsku. Język wybierasz przy pierwszym uruchomieniu, a później zmieniasz w Ustawieniach.
-Dane zostają na urządzeniu. Zobacz [politykę prywatności](PRIVACY.md) i [regulamin](TERMS.md).
+The library, favorites, playlists and queue work with files from your device. FreeWave reads titles, artists
+and covers from tags or, when those are missing, from an "Artist - Title" file name.
+The app speaks Polish and English. You choose the language on first launch and can change it later in Settings.
+Your data stays on your device. See the [privacy policy](PRIVACY.md) and the [terms of use](TERMS.md).
 
-## Skąd gra muzyka
+## Where the music comes from
 
-| Nazwa | Wyszukiwarka | Albumy | Odtwarzanie |
+| Name | Search | Albums | Playback |
 | --- | :---: | :---: | :---: |
-| Pliki z urządzenia | ✅ | ✅ | ✅ |
+| Files on your device | ✅ | ✅ | ✅ |
 | [Audius](https://docs.audius.co/api) | ✅ | ✅ | ✅ |
 | [Internet Archive](https://archive.org/developers/) | ✅ | ✅ | ✅ |
 | [Jamendo](https://developer.jamendo.com/v3.0) (1) | ✅ | ✅ | ✅ |
@@ -24,170 +24,169 @@ Dane zostają na urządzeniu. Zobacz [politykę prywatności](PRIVACY.md) i [reg
 | [SoundCloud](https://soundcloud.com) (3) | ✅ | ✅ | ✅ |
 | Spotify (4) | ❌ | ❌ | ❌ |
 
-1. Po wklejeniu darmowego Client ID w Ustawieniach. Bezpłatny plan jest dla aplikacji niekomercyjnych.
-2. Szuka przez podany serwer Invidious. Na telefonie i tablecie gra w oficjalnym odtwarzaczu, razem z kolejką i playlistami, czasem z reklamami. Film musi być widoczny, więc nie gra w tle. Na komputerze otwiera przeglądarkę.
-3. Bez konta, w zwykłej kolejce i w tle. Utwory, z których SoundCloud daje tylko 30 sekund albo nic, nie pojawiają się w wynikach.
-4. Tylko otwiera wyszukiwarkę Spotify.
+1. After you paste a free Client ID in Settings. The free plan is for non-commercial apps.
+2. Searches through the Invidious server you enter. On phones and tablets it plays in the official player, including the queue and playlists, sometimes with ads. The video has to stay visible, so it doesn't play in the background. On computers it opens the browser.
+3. Without an account, in the regular queue and in the background. Songs that SoundCloud limits to 30 seconds or doesn't offer at all don't appear in the results.
+4. Only opens Spotify search.
 
-Utwory z sieci zapisują się w bibliotece jako adresy w stylu `audius:x5dg3`, a kod jest w Sources.kt i Cloud.kt.
-FreeWave nie pobiera dźwięku z YouTube poza oficjalnym odtwarzaczem.
+Online songs are saved in the library as addresses such as `audius:x5dg3`, and the code is in Sources.kt and Cloud.kt.
+FreeWave doesn't get audio from YouTube outside the official player.
 
-Teksty utworów pochodzą z otwartej bazy [LRCLIB](https://lrclib.net). Zapytanie z tytułem
-i artystą jest wysyłane dopiero po otwarciu widoku tekstu.
+Lyrics come from the open [LRCLIB](https://lrclib.net) database. The request with the title
+and artist is sent only when you open the lyrics view.
 
-Aplikacja sama sprawdza, czy jest nowa wersja. Windows pobiera ją w tle i instaluje po kliknięciu, a inne systemy pokazują powiadomienie.
-APK zaktualizuje się na starą wersję dopiero ze stałym kluczem w sekretach `ANDROID_KEYSTORE` i `ANDROID_KEY_PASSWORD`.
+The app checks for new versions by itself. Windows downloads them in the background and installs them when you click, and other systems show a notification.
+An APK can update over an older version only with a permanent key in the `ANDROID_KEYSTORE` and `ANDROID_KEY_PASSWORD` secrets.
 
-Gotowe pliki na wszystkie urządzenia są w zakładce Releases. Buduje je .github/workflows/build.yml
-po wypchnięciu taga zaczynającego się od v.
+Ready-made files for every device are in the Releases tab. They are built by .github/workflows/build.yml
+after you push a tag that starts with v.
 
-## Jak działa polecanie
+## How recommendations work
 
-FreeWave liczy polecane na urządzeniu, bez konta i bez wysyłania historii. Kod jest w Taste.kt.
+FreeWave works out recommendations on your device, without an account and without sending your history. The code is in Taste.kt.
 
-1. **Pyta:** przy pierwszym uruchomieniu wybierasz ulubione gatunki, więc polecane działają od razu. Zmienisz je w Ustawieniach.
-2. **Uczy się:** dosłuchany utwór dodaje punkty jego gatunkowi, nastrojowi, tagom i artyście, serce i playlista dodają więcej, a szybkie pominięcie odejmuje. Po 30 dniach punkty tracą połowę wartości.
-3. **Szuka:** bierze popularne utwory tylko z ulubionych gatunków i od ulubionych artystów. Muzyka klasyczna to nagrania [Musopen](https://archive.org/details/musopen-chopin) z domeny publicznej i utwory znanych kompozytorów z Audius.
-4. **Układa:** ocenia każdy utwór, odejmuje punkty za niedawno słuchane i pominięte, a potem dba o różnorodność: najwyżej dwa utwory jednego artysty i co piąte miejsce na nieznanego jeszcze artystę.
+1. **It asks:** on first launch you choose your favorite genres, so recommendations work right away. You can change them in Settings.
+2. **It learns:** a song played to the end adds points to its genre, mood, tags and artist, a heart or a playlist adds more, and a quick skip takes some away. Points lose half their value after 30 days.
+3. **It searches:** it takes popular songs only from your favorite genres and favorite artists. Classical music means public domain recordings from [Musopen](https://archive.org/details/musopen-chopin) and works by well-known composers from Audius.
+4. **It arranges:** it scores every song, takes points away for recently played and skipped ones, and then keeps things varied: at most two songs by one artist, and every fifth place for an artist you don't know yet.
 
-## Dźwięk przestrzenny
+## Spatial audio
 
-Włączysz go w Ustawieniach albo w menu odtwarzacza. Ma trzy siły i trzy zestawy:
+Turn it on in Settings or in the player menu. It has three strengths and three setups:
 
-- **Słuchawki:** muzyka gra tak, jakby głośniki stały wokół głowy. Działa w zwykłych słuchawkach.
-- **Głośniki 5.1 i 7.1:** każdy głośnik dostaje własny kanał. Zestaw musi być włączony w ustawieniach dźwięku systemu, a gdy ma mniej głośników, muzyka gra na tych, które są.
+- **Headphones:** music plays as if speakers stood around your head. Works on ordinary headphones.
+- **5.1 and 7.1 speakers:** each speaker gets its own channel. The setup has to be turned on in your system's sound settings. If the output has fewer speakers, music plays on the ones it has.
 
-Nagrania 5.1 i 7.1 (na przykład M4A i WAV) grają tak, jak je zmiksowano. Zwykłe stereo FreeWave rozkłada sam: to, co wspólne dla obu kanałów, idzie na środek, a pogłos i szerokie dźwięki także do tyłu.
-Kod jest w Surround.kt, a jego wersja na iPhone'a w Surround.swift.
+5.1 and 7.1 recordings (such as M4A and WAV) play the way they were mixed. FreeWave spreads ordinary stereo itself: what both channels share goes to the center, and reverb and wide sounds also go to the back.
+The code is in Surround.kt, and its iPhone version is in Surround.swift.
 
-| System | Słuchawki | 5.1 i 7.1 |
+| System | Headphones | 5.1 and 7.1 |
 | --- | :---: | :---: |
-| Android i Android TV | ✅ | ✅ |
+| Android and Android TV | ✅ | ✅ |
 | Windows, macOS, Linux | ✅ | ✅ |
-| iPhone i iPad | ✅ (1) | tylko nagrania 5.1 i 7.1, przez AirPlay lub HDMI |
+| iPhone and iPad | ✅ (1) | only 5.1 and 7.1 recordings, over AirPlay or HDMI |
 
-1. W AirPods i innych słuchawkach z dźwiękiem przestrzennym Apple robi to system. W pozostałych liczy go FreeWave, ale nie na muzyce z SoundCloud.
+1. On AirPods and other headphones with Apple's Spatial Audio, the system does it. On other headphones FreeWave does, but not for music from SoundCloud.
 
-Na komputerze utwór z sieci najpierw się pobiera, więc z dźwiękiem przestrzennym rusza chwilę później. Linux potrzebuje programu `ffmpeg`, a bez niego gra zwyczajnie.
-Nie działa na YouTube i przez Chromecast. Test na prawdziwych dekoderach i wyjściach: .github/workflows/space-test.yml.
+On computers an online track is downloaded first, so with spatial audio on it starts a moment later. Linux needs `ffmpeg`, and without it music plays normally.
+It doesn't work with YouTube or over Chromecast. Test on real decoders and outputs: .github/workflows/space-test.yml.
 
-## Wyłącznik, korektor, kopia i import
+## Sleep timer, equalizer, backup and import
 
-- **Wyłącznik czasowy** zatrzyma muzykę po wybranym czasie albo po bieżącym utworze. Może powoli ściszać i dograć piosenkę do końca. W pokoju wychodzisz sam, a inni słuchają dalej. Kod jest w Model.kt i Sleep.kt.
-- **Korektor** ma dziesięć pasm i gotowe ustawienia. Android używa wbudowanego Equalizer, komputer JavaFX, a iPhone własnych filtrów z Equalizer.swift. Nie działa na YouTube i przez Chromecast, a na iPhonie także na muzyce z SoundCloud.
-- **Kopia zapasowa** to jeden plik JSON z biblioteką, playlistami, okładkami i ustawieniami. Przywracanie dokłada brakujące rzeczy i niczego nie usuwa. Plik z urządzenia dodany ponownie wraca na swoje playlisty.
-- **Import playlist** czyta CSV (na przykład z Exportify, TuneMyMusic i MetroWave) oraz M3U. Szuka w bibliotece, na dysku, a potem w SoundCloud, Audius i Jamendo. Linki YouTube działają na telefonie i tablecie.
+- **The sleep timer** stops the music after a chosen time or after the current song. It can fade out slowly and play the song to the end. In a room, only you leave and the others keep listening. The code is in Model.kt and Sleep.kt.
+- **The equalizer** has ten bands and presets. Android uses the built-in Equalizer, computers use JavaFX, and iPhone uses its own filters from Equalizer.swift. It doesn't work with YouTube or over Chromecast, and on iPhone also not for music from SoundCloud.
+- **The backup** is one JSON file with your library, playlists, covers and settings. Restoring adds what is missing and deletes nothing. A file from your device returns to its playlists when you add it again.
+- **Playlist import** reads CSV (for example from Exportify, TuneMyMusic and MetroWave) and M3U. It searches your library, your disk, and then SoundCloud, Audius and Jamendo. YouTube links work on phones and tablets.
 
-## Słuchanie razem
+## Listening together
 
-Załóż pokój, podaj kod w stylu `4N3E-E5D9` i słuchajcie tego samego w tej samej chwili. FreeWave nie ma do tego serwera ani bazy:
-wiadomości idą przez publiczne przekaźniki [Nostr](https://github.com/nostr-protocol/nips), zaszyfrowane kluczem wyliczonym z kodu.
-Pokojem nie płynie muzyka, tylko informacja, co gra i w której sekundzie, a każdy pobiera utwór sam. Gdy prowadzący wyjdzie, prowadzenie
-przejmuje osoba, która jest w pokoju najdłużej. Pliki z urządzenia słyszy tylko ich właściciel. Kod jest w Room.kt i Nostr.kt.
+Create a room, share a code such as `4N3E-E5D9` and listen to the same thing at the same moment. FreeWave has no server or database for this:
+messages travel through public [Nostr](https://github.com/nostr-protocol/nips) relays, encrypted with a key derived from the code.
+The room carries no music, only what is playing and at which second, and everyone fetches the song themselves. When the host leaves,
+the person who has been in the room the longest takes over. Files from a device are heard only by their owner. The code is in Room.kt and Nostr.kt.
 
-## Ekrany
+## Screens
 
-<p align="center"><img src="assets/screens/telefon-poziom.webp" width="100%" alt="Odtwarzacz na telefonie w poziomie: okładka rozpływa się w tło, a słowa tekstu zapalają się w rytm piosenki"></p>
+<p align="center"><img src="assets/screens/telefon-poziom.webp" width="100%" alt="The player on a phone in landscape: the cover melts into the background and the lyrics light up in time with the song"></p>
 <p align="center">
-  <img src="assets/screens/przegladaj.webp" width="32%" alt="Przeglądaj: pole wyszukiwania i kafelki gatunków">
-  <img src="assets/screens/tekst.webp" width="32%" alt="Tekst utworu z wyróżnionym bieżącym wersem">
-  <img src="assets/screens/kolejka.webp" width="32%" alt="Kolejka następnych utworów">
+  <img src="assets/screens/przegladaj.webp" width="32%" alt="Browse: a search field and genre tiles">
+  <img src="assets/screens/tekst.webp" width="32%" alt="Lyrics with the current line highlighted">
+  <img src="assets/screens/kolejka.webp" width="32%" alt="The queue of upcoming songs">
 </p>
 
-<p align="center"><b>Przeglądaj</b> gatunki i linki YouTube, śledź <b>tekst</b> wers po wersie i układaj <b>kolejkę</b>.</p>
+<p align="center"><b>Browse</b> genres and YouTube links, follow the <b>lyrics</b> line by line and arrange the <b>queue</b>.</p>
 
-## Komputer
+## Computer
 
-<p align="center"><img src="assets/screens/pc-start.webp" width="100%" alt="FreeWave na komputerze: panel boczny, baner i rzędy okładek"></p>
+<p align="center"><img src="assets/screens/pc-start.webp" width="100%" alt="FreeWave on a computer: a sidebar, a banner and rows of covers"></p>
 <p align="center">
-  <img src="assets/screens/pc-odtwarzacz.webp" width="49%" alt="Odtwarzacz na komputerze: okładka rozlana po lewej, tekst utworu po prawej">
-  <img src="assets/screens/pc-instalator.webp" width="49%" alt="Instalator na Windows w stylu aplikacji">
+  <img src="assets/screens/pc-odtwarzacz.webp" width="49%" alt="The player on a computer: cover art spread on the left, lyrics on the right">
+  <img src="assets/screens/pc-instalator.webp" width="49%" alt="The Windows installer in the style of the app">
 </p>
 
-- **Windows 10 i 11:** instalator `.exe`. Nie wymaga uprawnień administratora ani Javy.
-- **macOS:** osobny `.dmg` na Apple Silicon i na Intela.
-- **Linux:** `.deb` na Ubuntu i Debiana oraz `.tar.gz` na inne dystrybucje. Dźwięk potrzebuje bibliotek FFmpeg (libavcodec).
-- Muzykę dodasz też, upuszczając pliki lub cały folder na okno. Czyta MP3, M4A, WAV i AIFF.
-- Okno ma własny pasek. Podwójne kliknięcie je powiększa, a przeciągnięcie do krawędzi ekranu ustawia na całym ekranie lub połowie.
-- Discord pokazuje w Twoim statusie grany utwór z okładką. Wyłączysz to w Ustawieniach.
-- Skróty: spacja odtwarza i zatrzymuje, Ctrl i strzałki zmieniają utwór, Ctrl+F szuka, a Esc cofa. Na Macu zamiast Ctrl jest Cmd.
-- Linki YouTube otwierają się w przeglądarce. Do SoundCloud logujesz się, wklejając token z przeglądarki. Rzucania na telewizor na komputerze nie ma.
+- **Windows 10 and 11:** an `.exe` installer. It needs neither administrator rights nor Java.
+- **macOS:** separate `.dmg` files for Apple silicon and Intel.
+- **Linux:** a `.deb` for Ubuntu and Debian and a `.tar.gz` for other distributions. Sound needs the FFmpeg libraries (libavcodec).
+- You can also add music by dropping files or a whole folder onto the window. It reads MP3, M4A, WAV and AIFF.
+- The window has its own title bar. Double-clicking maximizes it, and dragging it to a screen edge fits it to the whole screen or half of it.
+- Discord shows the current song and its cover in your status. You can turn this off in Settings.
+- Shortcuts: Space plays and pauses, Ctrl and the arrows change the song, Ctrl+F searches and Esc goes back. On a Mac, use Cmd instead of Ctrl.
+- YouTube links open in the browser. You sign in to SoundCloud by pasting a token from the browser. There is no casting to a TV on computers.
 
-Okno jest w src/desktopMain, a instalatory w desktop/installer.
+The window is in src/desktopMain, and the installers are in desktop/installer.
 
-## Telewizor
+## TV
 
-<p align="center"><img src="assets/screens/tv-start.webp" width="100%" alt="Start na telewizorze: duży baner, stos okładek i rzędy kart sterowane pilotem"></p>
+<p align="center"><img src="assets/screens/tv-start.webp" width="100%" alt="Home on a TV: a large banner, a stack of covers and rows of cards controlled with the remote"></p>
 <p align="center">
-  <img src="assets/screens/tv-odtwarzacz.webp" width="49%" alt="Odtwarzacz na telewizorze: okładka po lewej, tekst utworu po prawej">
-  <img src="assets/screens/tv-biblioteka.webp" width="49%" alt="Biblioteka na telewizorze: siatka okładek z zaznaczoną kartą">
+  <img src="assets/screens/tv-odtwarzacz.webp" width="49%" alt="The player on a TV: cover art on the left, lyrics on the right">
+  <img src="assets/screens/tv-biblioteka.webp" width="49%" alt="The Library on a TV: a grid of covers with one card selected">
 </p>
 
-- **Android TV i Google TV:** osobny APK z układem sterowanym pilotem. Kod jest w Tv.kt, a wariant pakietu w androidApp/src/tv.
-- **Chromecast:** przycisk telewizora w odtwarzaczu na Androidzie pokazuje urządzenia z tej samej sieci Wi-Fi.
-  Zagra tam muzyka z SoundCloud, Audius, Internet Archive i Jamendo. Telewizor sam pobiera dźwięk, więc pliki z telefonu grają tylko na telefonie.
-  Korzysta z zamkniętej biblioteki Google Cast i wymaga Usług Google Play.
-- **iPhone:** ten sam przycisk otwiera AirPlay, który działa także z plikami.
-- Podgląd wersji na telewizor na komputerze: `.\gradlew.bat -PskipAndroid run --args="--tv"`. Strzałki i Enter działają jak pilot.
+- **Android TV and Google TV:** a separate APK with a layout made for the remote. The code is in Tv.kt, and the package variant is in androidApp/src/tv.
+- **Chromecast:** the TV button in the Android player shows devices on the same Wi-Fi network.
+  It plays music from SoundCloud, Audius, Internet Archive and Jamendo. The TV fetches the audio itself, so files from your phone play only on the phone.
+  It uses the closed-source Google Cast library and requires Google Play services.
+- **iPhone:** the same button opens AirPlay, which also works with files.
+- To preview the TV version on a computer: `.\gradlew.bat -PskipAndroid run --args="--tv"`. The arrows and Enter work like the remote.
 
 ## Tablet
 
-<p align="center"><img src="assets/screens/tablet-start.webp" width="100%" alt="Start na tablecie: szklany panel boczny, baner i rzędy okładek"></p>
+<p align="center"><img src="assets/screens/tablet-start.webp" width="100%" alt="Home on a tablet: a glass sidebar, a banner and rows of covers"></p>
 <p align="center">
-  <img src="assets/screens/tablet-odtwarzacz.webp" width="49%" alt="Odtwarzacz na tablecie: okładka rozlana po lewej, obok sterowanie i tekst">
-  <img src="assets/screens/tablet-biblioteka.webp" width="49%" alt="Biblioteka na tablecie z panelem bocznym i siatką okładek">
+  <img src="assets/screens/tablet-odtwarzacz.webp" width="49%" alt="The player on a tablet: cover art spread on the left, controls and lyrics beside it">
+  <img src="assets/screens/tablet-biblioteka.webp" width="49%" alt="The Library on a tablet with a sidebar and a grid of covers">
 </p>
 
-Od szerokości 720 dp aplikacja pokazuje panel boczny, więcej kafelków w rzędzie i odtwarzacz w dwóch kolumnach.
-Na tablety z Androidem jest ten sam APK co na telefony, a IPA działa też na iPadzie. Kod jest w Tablet.kt.
+From a width of 720 dp the app shows a sidebar, more tiles per row and a two-column player.
+Android tablets use the same APK as phones, and the IPA also works on iPad. The code is in Tablet.kt.
 
-## Budowanie
+## Building
 
-- Android: JDK 21 lub 25, Android SDK 36, ANDROID_HOME lub sdk.dir w local.properties.
-  Uruchom `.\gradlew.bat :androidApp:assembleMobileDebug` (telefon i tablet) albo `:androidApp:assembleTvDebug` w katalogu projektu.
-  Moduł androidApp kompiluje wspólny kod razem z odtwarzaczem ExoPlayer z Media3. Na iOS gra AVPlayer.
-- iOS: na macOS z Xcode, JDK 21 i XcodeGen wykonaj `cd iosApp && xcodegen generate && open FreeWave.xcodeproj`.
-  Wybierz symulator lub skonfiguruj podpis na urządzeniu. Skrypt Xcode buduje framework Shared.
-- Komputer: `.\gradlew.bat -PskipAndroid run`, a gotowy folder aplikacji robi `createDistributable`.
-- Testy i zrzuty ekranów (folder screenshots): `.\gradlew.bat -PskipAndroid desktopTest`.
-- Na systemach innych niż Windows pomiń ustawienia magazynu certyfikatów Windows,
-  przekazując `-Dorg.gradle.jvmargs=-Xmx3g` (skrypt Xcode już to robi).
+- Android: JDK 21 or 25, Android SDK 36, and ANDROID_HOME or sdk.dir in local.properties.
+  Run `.\gradlew.bat :androidApp:assembleMobileDebug` (phone and tablet) or `:androidApp:assembleTvDebug` in the project folder.
+  The androidApp module compiles the shared code together with the ExoPlayer player from Media3. On iOS, AVPlayer does the playback.
+- iOS: on macOS with Xcode, JDK 21 and XcodeGen, run `cd iosApp && xcodegen generate && open FreeWave.xcodeproj`.
+  Choose a simulator or set up signing for your device. The Xcode script builds the Shared framework.
+- Computer: `.\gradlew.bat -PskipAndroid run`, and `createDistributable` makes the finished app folder.
+- Tests and screenshots (the screenshots folder): `.\gradlew.bat -PskipAndroid desktopTest`.
+- On systems other than Windows, skip the Windows certificate store settings
+  by passing `-Dorg.gradle.jvmargs=-Xmx3g` (the Xcode script already does this).
 
-## Usługi zewnętrzne
+## External services
 
-Obsługa SoundCloud pochodzi z [MetroWave](https://github.com/metrowave-app/metrowave) i jest w Cloud.kt. FreeWave pyta to samo API co strona soundcloud.com
-i czyta z niej publiczny identyfikator, a gdy się zmieni, pobiera nowy. To nie jest oficjalne API dla programistów, więc po zmianach w SoundCloud może przestać działać.
+SoundCloud support comes from [MetroWave](https://github.com/metrowave-app/metrowave) and is in Cloud.kt. FreeWave asks the same API as the soundcloud.com website
+and reads the public client ID from it, fetching a new one when it changes. This is not the official developer API, so it may stop working after changes at SoundCloud.
 
-- **Logowanie** jest w Ustawieniach. Na telefonie i tablecie otwiera się strona SoundCloud i wpisujesz tam e-mail i hasło. Logowanie przez Google, Apple i Facebooka
-  w tym oknie nie działa. Możesz wtedy zalogować się w przeglądarce i wkleić ciasteczko `oauth_token`. Tak samo jest na komputerze.
-- **Synchronizacja** dokłada do Biblioteki polubione (najnowsze 2000) i do 100 playlist z konta, po zalogowaniu i po każdym uruchomieniu. Działa w jedną stronę: FreeWave niczego na koncie nie zmienia.
-- **Dźwięk** to strumień HLS z AAC. Android odtwarza go w ExoPlayerze, iPhone w AVPlayerze, a komputer najpierw składa go w plik M4A (Gather.kt), więc długie miksy ruszają z opóźnieniem.
-- **Sesja** zostaje na urządzeniu i nie trafia do kopii zapasowej.
-- Test na prawdziwym serwisie: .github/workflows/cloud-test.yml.
+- **Signing in** is in Settings. On phones and tablets the SoundCloud page opens and you type your email and password there. Signing in with Google, Apple or Facebook
+  doesn't work in this window. You can then sign in in a browser and paste the `oauth_token` cookie. It works the same way on computers.
+- **Sync** adds your likes (the newest 2000) and up to 100 playlists from your account to the Library, after you sign in and on every launch. It works one way: FreeWave changes nothing in your account.
+- **Audio** is an HLS stream with AAC. Android plays it in ExoPlayer and iPhone in AVPlayer, while computers first assemble it into an M4A file (Gather.kt), so long mixes start with a delay.
+- **The session** stays on your device and doesn't go into the backup.
+- Test against the real service: .github/workflows/cloud-test.yml.
 
-W zakładce Przeglądaj podaj frazę. W Ustawieniach wpisz adres HTTPS zaufanej instancji
-[Invidious](https://docs.invidious.io/api/) z aktywnym API. Serwer otrzyma wyszukiwaną frazę.
-Publiczne serwery mogą odrzucać żądania. Na Androidzie i iOS wyniki otwierają osadzony odtwarzacz YouTube. Link YouTube wklejony w zakładce Przeglądaj działa bez serwera Invidious. Na komputerze otwiera przeglądarkę.
-[Serwer Invidious](https://github.com/iv-org/invidious) jest na AGPL-3.0.
-FreeWave używa HTTP i nie zawiera kodu tego serwera. Licencja oprogramowania
-nie zapewnia praw do muzyki. Uwzględnij [warunki YouTube](https://www.youtube.com/static?template=terms).
+Type your search in the Browse tab. In Settings, enter the HTTPS address of a trusted
+[Invidious](https://docs.invidious.io/api/) instance with an active API. The server receives what you search for.
+Public servers may reject requests. On Android and iOS the results open the embedded YouTube player. A YouTube link pasted in the Browse tab works without an Invidious server. On computers it opens the browser.
+The [Invidious server](https://github.com/iv-org/invidious) is under AGPL-3.0.
+FreeWave uses HTTP and doesn't contain that server's code. A software license
+doesn't give you rights to music. Keep the [YouTube terms](https://www.youtube.com/static?template=terms) in mind.
 
-Skrót Spotify otwiera wyszukiwanie w Spotify. FreeWave nie importuje katalogu
-ani strumieni Spotify. Zobacz [Spotify Developer Policy](https://developer.spotify.com/policy).
+The Spotify shortcut opens a search in Spotify. FreeWave doesn't import Spotify's catalog
+or streams. See the [Spotify Developer Policy](https://developer.spotify.com/policy).
 
-Loga serwisów pochodzą z zestawu [Simple Icons](https://simpleicons.org) (CC0) i są znakami towarowymi swoich właścicieli.
-FreeWave nie jest z nimi powiązany.
+Service logos come from [Simple Icons](https://simpleicons.org) (CC0) and are trademarks of their owners.
+FreeWave is not affiliated with them.
 
-## Licencja
+## License
 
 Copyright (C) 2026 Enlvis_
 
-FreeWave jest na licencji [GNU GPL w wersji 3](LICENSE) (GPL-3.0-only) z dodatkowym zezwoleniem na Google Cast.
-Możesz używać kodu, zmieniać go i rozpowszechniać. Jeśli rozpowszechniasz zmienioną wersję, udostępnij jej kod na tej samej licencji.
-Program jest udostępniany bez żadnej gwarancji.
+FreeWave is under the [GNU GPL version 3](LICENSE) (GPL-3.0-only) with an additional permission for Google Cast.
+You may use, change and distribute the code. If you distribute a modified version, share its code under the same license.
+The program comes without any warranty.
 
-Wyjątek pozwala rozpowszechniać FreeWave razem z zamkniętą biblioteką Google Cast, której używa wersja na telefony i tablety.
-Wiążąca jest wersja angielska:
+The exception allows FreeWave to be distributed together with the closed-source Google Cast library used by the phone and tablet version:
 
 > Additional permission under GNU GPL version 3 section 7
 >
@@ -198,4 +197,4 @@ Wiążąca jest wersja angielska:
 > you additional permission to convey the resulting work. Corresponding Source for a non-source form of such
 > a combination need not include the source code for those libraries.
 
-Kod opublikowany wcześniej na licencji MIT pozostaje dostępny na jej warunkach.
+Code published earlier under the MIT license remains available under its terms.

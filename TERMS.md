@@ -1,21 +1,21 @@
-# Regulamin FreeWave
+# FreeWave Terms of Use
 
-## Czym jest FreeWave
+## What FreeWave is
 
-To darmowy odtwarzacz muzyki o otwartym kodzie na licencji GNU GPL 3.0 z wyjątkiem dla Google Cast. Pełny tekst jest na github.com/Enlvis/FreeWave. Wersja beta może zawierać błędy.
+It's a free, open-source music player under the GNU GPL 3.0 with an exception for Google Cast. The full text is at github.com/Enlvis/FreeWave. The beta may have bugs.
 
-## Twoja muzyka
+## Your music
 
-Dodawaj tylko pliki i okładki, z których możesz legalnie korzystać. Utwory z SoundCloud, Audius, Internet Archive i Jamendo należą do ich twórców i mają własne licencje. FreeWave ich nie przechowuje i nie daje do nich praw.
+Add only files and covers you may legally use. Songs from SoundCloud, Audius, Internet Archive and Jamendo belong to their creators and have their own licenses. FreeWave doesn't store them or give you rights to them.
 
-## Inne serwisy
+## Other services
 
-Audius, Internet Archive, Jamendo, YouTube, Spotify, SoundCloud, LRCLIB i Invidious to niezależne usługi z własnymi regulaminami. FreeWave nie jest z nimi powiązany. Z SoundCloud łączy się bez jego oficjalnego API, więc ta część może przestać działać.
+Audius, Internet Archive, Jamendo, YouTube, Spotify, SoundCloud, LRCLIB and Invidious are independent services with their own terms. FreeWave isn't affiliated with them. It connects to SoundCloud without the official API, so that part may stop working.
 
-## Odpowiedzialność
+## Liability
 
-Aplikacja jest udostępniana bez gwarancji, w zakresie dozwolonym przez prawo. Nie ogranicza to praw, które przysługują Ci jako konsumentowi.
+The app is provided without warranty, to the extent the law allows. This doesn't limit your rights as a consumer.
 
-## Kontakt
+## Contact
 
-github.com/Enlvis/FreeWave/issues. Stan na 30 grudnia 2026.
+github.com/Enlvis/FreeWave/issues. As of December 30, 2026.
