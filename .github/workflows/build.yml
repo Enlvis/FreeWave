@@ -192,6 +192,19 @@ jobs:
           if kill -0 $pid 2>/dev/null; then kill $pid; code=124; else wait $pid || code=$?; fi
           { echo "kod $code"; cat check.txt; grep -iE 'exception|error|warn' app.log | head -5; } 2>/dev/null | while IFS= read -r line; do echo "::notice title=${{ matrix.name }}::$line"; done
           test $code = 0
+      # Za rogiem okna ma być widać pulpit, w zwykłym i w prostszym trybie.
+      - name: Check the rounded corners
+        if: matrix.name == 'windows'
+        run: |
+          build/compose/binaries/main/app/FreeWave/FreeWave.exe --simple --check "$PWD/simple.txt" > simple.log 2>&1 & pid=$!
+          for i in $(seq 90); do kill -0 $pid 2>/dev/null || break; sleep 2; done
+          kill $pid 2>/dev/null || true
+          for file in check.txt simple.txt; do
+            line=$(grep '^pasek: ' $file); echo "::notice title=$file::$line"
+            # Tapeta ma gradient, więc kolory mogą się odrobinę różnić.
+            echo "$line" | sed -E 's/^pasek: [^0-9]*([0-9]+),([0-9]+),([0-9]+), [^0-9]*([0-9]+),([0-9]+),([0-9]+),.*/\1 \2 \3 \4 \5 \6/' |
+              awk 'NF!=6 { exit 1 } { for(i=1;i<4;i++) { d=$i-$(i+3); if(d>8 || d<-8) exit 1 } }'
+          done
       - name: Show errors
         if: failure()
         run: |
