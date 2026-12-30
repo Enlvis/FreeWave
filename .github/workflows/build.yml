@@ -2,6 +2,8 @@ name: Build
 on:
   push:
     branches: [main]
+    # Zmiany samych opisów (README, regulamin itp.) nie uruchamiają budowania.
+    paths-ignore: ["**.md", "LICENSE", "docs/**", ".github/ISSUE_TEMPLATE/**"]
     tags: ["v*"]
   # Ręczne uruchomienie podmienia pliki i opis w istniejącym wydaniu.
   workflow_dispatch:
